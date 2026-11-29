@@ -35,6 +35,9 @@
                 <label style="display:flex;flex-direction:column;gap:4px">Email
                     <input name="email" type="email" value="{{ old('email') }}" required style="height:32px;min-width:200px">
                 </label>
+                <label style="display:flex;flex-direction:column;gap:4px">Phone
+                    <input name="phone" type="tel" value="{{ old('phone') }}" maxlength="32" style="height:32px;min-width:140px">
+                </label>
                 <label style="display:flex;flex-direction:column;gap:4px">Password
                     <input name="password" type="password" required minlength="8" autocomplete="new-password" style="height:32px;min-width:140px">
                 </label>
@@ -69,6 +72,7 @@
                         <th>First name</th>
                         <th>Last name</th>
                         <th>Email</th>
+                        <th>Phone</th>
                         <th>School or organization</th>
                         <th>Role in that place</th>
                         <th>Role on site</th>
@@ -79,10 +83,11 @@
                         <td><input data-col="0" placeholder="First"></td>
                         <td><input data-col="1" placeholder="Last"></td>
                         <td><input data-col="2" placeholder="Email"></td>
-                        <td><input data-col="3" placeholder="School"></td>
-                        <td><input data-col="4" placeholder="Role there"></td>
-                        <td><select data-col="5"><option value="">All</option>@foreach ($roles as $role => $label)<option>{{ $label }}</option>@endforeach</select></td>
-                        <td><input data-col="6" placeholder="Mashpia"></td>
+                        <td></td>
+                        <td><input data-col="4" placeholder="School"></td>
+                        <td><input data-col="5" placeholder="Role there"></td>
+                        <td><select data-col="6"><option value="">All</option>@foreach ($roles as $role => $label)<option>{{ $label }}</option>@endforeach</select></td>
+                        <td><input data-col="7" placeholder="Mashpia"></td>
                         <td></td>
                     </tr>
                 </thead>
@@ -92,6 +97,7 @@
                         <td class="primary">{{ $user->first_name ?: $user->name }}</td>
                         <td>{{ $user->last_name }}</td>
                         <td>{{ $user->email }}</td>
+                        <td>{{ $user->phone ?: '—' }}</td>
                         <td>{{ $user->organization ?: '—' }}</td>
                         <td>{{ $user->organization_role ?: '—' }}</td>
                         <td>
@@ -137,8 +143,65 @@
                                     </form>
                                 @endif
                             @endif
+                            @php
+                                $me = auth()->user();
+                                $canEdit = ! $user->isOwner() || $user->is($me) || $me->canRemoveOwner($user);
+                                $canDelete = ! $user->is($me) && ! $user->isOwnerByEmail() && (! $user->isOwner() || $me->canRemoveOwner($user)) && ! $user->isLastHqAdmin();
+                            @endphp
+                            @if ($canEdit)
+                                <button type="button" class="act text" title="Edit" onclick="var r=document.getElementById('edit-{{ $user->id }}');r.hidden=!r.hidden">Edit</button>
+                            @endif
+                            @if ($canDelete)
+                                <form method="POST" action="{{ route('admin.roles.destroy', $user) }}" onsubmit="return confirm('Delete {{ addslashes($user->email) }}? This cannot be undone.')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="act text" title="Delete user">Delete</button>
+                                </form>
+                            @endif
                         </td>
                     </tr>
+                    @if ($canEdit)
+                        <tr id="edit-{{ $user->id }}" class="edit-row" hidden>
+                            <td colspan="9">
+                                <form method="POST" action="{{ route('admin.roles.details', $user) }}" style="display:flex;gap:10px 14px;align-items:flex-end;flex-wrap:wrap;margin:0">
+                                    @csrf
+                                    @method('PUT')
+                                    <label style="display:flex;flex-direction:column;gap:4px">First name
+                                        <input name="first_name" value="{{ $user->first_name ?: $user->name }}" required maxlength="80" style="height:32px;min-width:140px">
+                                    </label>
+                                    <label style="display:flex;flex-direction:column;gap:4px">Last name
+                                        <input name="last_name" value="{{ $user->last_name }}" required maxlength="80" style="height:32px;min-width:140px">
+                                    </label>
+                                    <label style="display:flex;flex-direction:column;gap:4px">Email
+                                        <input name="email" type="email" value="{{ $user->email }}" required style="height:32px;min-width:200px" @readonly($user->isOwnerByEmail()) title="{{ $user->isOwnerByEmail() ? 'Set in the server settings' : 'Email' }}">
+                                    </label>
+                                    <label style="display:flex;flex-direction:column;gap:4px">Phone
+                                        <input name="phone" type="tel" value="{{ $user->phone }}" maxlength="32" style="height:32px;min-width:140px">
+                                    </label>
+                                    <label style="display:flex;flex-direction:column;gap:4px">School or organization
+                                        <input name="organization" value="{{ $user->organization }}" required maxlength="160" style="height:32px;min-width:180px">
+                                    </label>
+                                    <label style="display:flex;flex-direction:column;gap:4px">Role in that place
+                                        <input name="organization_role" value="{{ $user->organization_role }}" required maxlength="120" style="height:32px;min-width:160px">
+                                    </label>
+                                    <label style="display:flex;flex-direction:column;gap:4px">Role on site
+                                        <select name="role" style="height:32px" @disabled($locked)>
+                                            @foreach ($roles as $role => $label)
+                                                <option value="{{ $role }}" @selected($user->role === $role)>{{ $label }}</option>
+                                            @endforeach
+                                        </select>
+                                    </label>
+                                    <label style="display:flex;flex-direction:column;gap:4px">New password
+                                        <input name="password" type="password" minlength="8" autocomplete="new-password" placeholder="Leave blank to keep" style="height:32px;min-width:140px">
+                                    </label>
+                                    <label style="display:flex;flex-direction:column;gap:4px">Confirm new password
+                                        <input name="password_confirmation" type="password" minlength="8" autocomplete="new-password" style="height:32px;min-width:140px">
+                                    </label>
+                                    <button type="submit" class="btn">Save</button>
+                                </form>
+                            </td>
+                        </tr>
+                    @endif
                 @endforeach
                 </tbody>
             </table>

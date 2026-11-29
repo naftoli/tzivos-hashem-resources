@@ -12,7 +12,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use RuntimeException;
 
-#[Fillable(['name', 'first_name', 'last_name', 'organization', 'organization_role', 'email', 'password', 'role', 'mashpia_role', 'role_locked'])]
+#[Fillable(['name', 'first_name', 'last_name', 'organization', 'organization_role', 'email', 'phone', 'password', 'role', 'mashpia_role', 'role_locked'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
