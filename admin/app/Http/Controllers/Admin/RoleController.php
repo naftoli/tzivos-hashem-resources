@@ -29,6 +29,7 @@ class RoleController extends Controller
             'organization' => ['required', 'string', 'max:160'],
             'organization_role' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:32'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'role' => ['required', Rule::in(array_keys(User::ROLES))],
         ]);
@@ -48,6 +49,7 @@ class RoleController extends Controller
             'organization' => trim($data['organization']),
             'organization_role' => trim($data['organization_role']),
             'email' => $email,
+            'phone' => ($phone = trim((string) ($data['phone'] ?? ''))) !== '' ? $phone : null,
             'password' => $data['password'],
             'role' => $data['role'],
             'role_locked' => true,
@@ -77,6 +79,98 @@ class RoleController extends Controller
 
         return redirect()->route('admin.roles')
             ->with('status', "{$user->email} is now " . User::roleLabel($data['role']) . ' (set by hand, so Mashpia login will not change it).');
+    }
+
+    /** Edit everything on someone's account. A blank password keeps the old one. */
+    public function details(Request $request, User $user)
+    {
+        $me = $request->user();
+        if ($user->isOwner() && ! $user->is($me) && ! $me->canRemoveOwner($user)) {
+            return back()->withErrors(['role' => "Nothing was changed: only {$user->email} or the Owner who made them an Owner can edit this Owner account."]);
+        }
+        $data = $request->validate([
+            'first_name' => ['required', 'string', 'max:80'],
+            'last_name' => ['required', 'string', 'max:80'],
+            'organization' => ['required', 'string', 'max:160'],
+            'organization_role' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:32'],
+            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
+            'role' => ['nullable', Rule::in(array_keys(User::ROLES))],
+        ]);
+        $email = strtolower(trim($data['email']));
+        if ($email !== strtolower($user->email)) {
+            if (User::whereRaw('lower(email) = ?', [$email])->where('id', '!=', $user->id)->exists()) {
+                throw ValidationException::withMessages(['email' => 'An account with that email already exists.']);
+            }
+            if ($user->isOwnerByEmail()) {
+                return back()->withErrors(['email' => 'Nothing was changed: this Owner\'s email is set in the server settings.']);
+            }
+            if ($user->isOwnerByEmail($email)) {
+                return back()->withErrors(['email' => 'Nothing was changed: that email is an Owner in the server settings.']);
+            }
+        }
+        $role = $data['role'] ?? $user->role;
+        if ($role !== $user->role) {
+            if ($user->isOwner()) {
+                return back()->withErrors(['role' => 'Nothing was changed: ' . User::ownerMessage($user->email)]);
+            }
+            if ($user->is($me)) {
+                return back()->withErrors(['role' => "Nothing was changed: you can't change your own level. Ask another HQ admin."]);
+            }
+            if ($user->role === 'hq_admin' && $user->isLastHqAdmin()) {
+                return back()->withErrors(['role' => 'Nothing was changed: there must always be at least one HQ admin.']);
+            }
+        }
+
+        $first = trim($data['first_name']);
+        $last = trim($data['last_name']);
+        $phone = trim((string) ($data['phone'] ?? ''));
+        $user->fill([
+            'first_name' => $first,
+            'last_name' => $last,
+            'name' => trim($first.' '.$last),
+            'organization' => trim($data['organization']),
+            'organization_role' => trim($data['organization_role']),
+            'email' => $email,
+            'phone' => $phone !== '' ? $phone : null,
+        ]);
+        if ($role !== $user->role) {
+            $user->role = $role;
+            $user->role_locked = true;
+        }
+        if (($data['password'] ?? '') !== '') {
+            $user->password = $data['password'];
+        }
+        $user->save();
+
+        return redirect()->route('admin.roles')->with('status', "Saved {$user->email}.");
+    }
+
+    /** Delete someone's account. Not yourself, not an Owner from the server settings, not the last HQ admin. */
+    public function destroy(Request $request, User $user)
+    {
+        $me = $request->user();
+        if ($user->is($me)) {
+            return back()->withErrors(['role' => "Nothing was deleted: you can't delete your own account."]);
+        }
+        if ($user->isOwnerByEmail()) {
+            return back()->withErrors(['role' => 'Nothing was deleted: this Owner is set in the server settings.']);
+        }
+        if ($user->isOwner() && ! $me->canRemoveOwner($user)) {
+            return back()->withErrors(['role' => "Nothing was deleted: only the Owner who made {$user->email} an Owner can remove them."]);
+        }
+        if ($user->isLastHqAdmin()) {
+            return back()->withErrors(['role' => 'Nothing was deleted: there must always be at least one HQ admin.']);
+        }
+
+        $email = $user->email;
+        if ($user->isOwner()) {
+            $user->forceFill(['is_owner' => false, 'owner_by' => null])->save();
+        }
+        $user->delete();
+
+        return redirect()->route('admin.roles')->with('status', "Deleted {$email}.");
     }
 
     /** Clear the "set by hand" flag and use the Mashpia role again. */

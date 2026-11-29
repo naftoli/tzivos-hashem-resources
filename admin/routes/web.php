@@ -43,6 +43,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/admin/roles', [RoleController::class, 'store'])->name('admin.roles.store');
         Route::put('/admin/roles/{user}', [RoleController::class, 'update'])->name('admin.roles.update');
         Route::post('/admin/roles/{user}/automatic', [RoleController::class, 'reset'])->name('admin.roles.reset');
+        Route::put('/admin/roles/{user}/details', [RoleController::class, 'details'])->name('admin.roles.details');
+        Route::delete('/admin/roles/{user}', [RoleController::class, 'destroy'])->name('admin.roles.destroy');
         Route::post('/admin/roles/{user}/owner', [RoleController::class, 'setOwner'])->name('admin.roles.owner');
         Route::get('/admin/mashpia-roles', [MashpiaRoleMapController::class, 'index'])->name('admin.mashpia-roles');
         Route::post('/admin/mashpia-roles', [MashpiaRoleMapController::class, 'store'])->name('admin.mashpia-roles.store');
