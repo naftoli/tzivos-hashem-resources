@@ -416,11 +416,11 @@ class PageFileControlsTest extends TestCase
         // 2 feature cards + 2 whole-feature cards + 1 Hachayol (666) + 1 (667) + 3 features in a Hachayol + single file results
         $this->assertGreaterThanOrEqual(9, substr_count($html, 'class="fx-rm"'));
         $this->assertStringContainsString('data-confirm="Remove Hachayol #666 · Parshas Noach from the site?', $html);
-        $this->assertStringContainsString('data-confirm="Remove Orders from Our General (all weeks) from the site?', $html);
-        $this->assertStringContainsString('data-confirm="Remove Orders from Our General · Hachayol #666 · Parshas Noach from the site?', $html);
+        $this->assertStringContainsString('data-confirm="Close Orders from Our General (all weeks)? It is hidden on the site for everyone until you reopen it. Its files are kept.', $html);
+        $this->assertStringContainsString('data-confirm="Close Orders from Our General · Hachayol #666 · Parshas Noach? It is hidden on the site for everyone until you reopen it. Its files are kept.', $html);
         $this->assertStringContainsString('action="'.route('admin.pages.block.files.remove', [$this->page, $this->block]).'"', $html);
         $this->assertStringContainsString('name="ref" value="link:guides/story.pdf"', $html);
-        $this->assertStringContainsString('Remove takes a box off the site (Restore brings it back). No file is deleted from the server.', $html);
+        $this->assertStringContainsString('Remove takes a Hachayol off the site (Restore brings it back). On a feature, Close hides it and keeps its files (Reopen brings it back), and Delete files deletes only its files and keeps the feature. No file is deleted from the server.', $html);
     }
 
     public function test_only_hq_admin_can_remove_or_restore(): void
@@ -482,7 +482,7 @@ class PageFileControlsTest extends TestCase
         $this->weeklyParts();
         $this->removeScope(['scope' => 'feature', 'key' => 'orders'])
             ->assertRedirect(route('admin.files').'#feature-orders')
-            ->assertSessionHas('status', 'Removed Orders from Our General (all weeks) from the site. You can restore it here.');
+            ->assertSessionHas('status', 'Closed Orders from Our General (all weeks). Its files are kept. You can reopen it here.');
 
         foreach (['teach@example.org', 'hq@example.org'] as $who) {
             $this->asPerson($who)->getJson('/api/content/pages/i666orders')->assertNotFound();
@@ -500,7 +500,7 @@ class PageFileControlsTest extends TestCase
         $this->weeklyParts();
         $this->removeScope(['scope' => 'part', 'key' => 'i666orders'])
             ->assertRedirect(route('admin.files').'#part-i666orders')
-            ->assertSessionHas('status', 'Removed Orders from Our General · Hachayol #666 · Parshas Noach from the site. You can restore it here.');
+            ->assertSessionHas('status', 'Closed Orders from Our General · Hachayol #666 · Parshas Noach. Its files are kept. You can reopen it here.');
 
         $this->asPerson('hq@example.org')->getJson('/api/content/pages/i666orders')->assertNotFound();
         $this->assertStringNotContainsString('data-go="i666orders"', $this->pageAs('teach@example.org'));
