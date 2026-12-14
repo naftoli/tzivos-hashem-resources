@@ -81,6 +81,8 @@ Route::middleware('auth')->group(function () {
         Route::put('/admin/pages/{page}/blocks/{block}', [PageController::class, 'update'])->name('admin.pages.block.update');
         Route::put('/admin/pages/{page}/blocks/{block}/text', [PageController::class, 'updateText'])->name('admin.pages.block.text');
         Route::post('/admin/pages/{page}/blocks/{block}/undo', [PageController::class, 'undo'])->name('admin.pages.block.undo');
+        Route::post('/admin/pages/{page}/blocks/{block}/rally-boxes', [PageController::class, 'addRallyBox'])->name('admin.pages.block.rally.add');
+        Route::delete('/admin/pages/{page}/blocks/{block}/rally-boxes/{n}', [PageController::class, 'deleteRallyBox'])->whereNumber('n')->name('admin.pages.block.rally.delete');
         Route::get('/admin/search', [PageController::class, 'search'])->name('admin.pages.search');
         Route::get('/admin/pages/{page}/blocks/{block}/files', [\App\Http\Controllers\Admin\PageFileController::class, 'index'])->name('admin.pages.block.files');
         Route::put('/admin/pages/{page}/blocks/{block}/files', [\App\Http\Controllers\Admin\PageFileController::class, 'update'])->name('admin.pages.block.files.update');

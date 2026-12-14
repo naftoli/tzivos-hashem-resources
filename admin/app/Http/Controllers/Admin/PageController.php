@@ -10,6 +10,7 @@ use App\Support\AutoWeekFields;
 use App\Support\HtmlLayout;
 use App\Support\HtmlMove;
 use App\Support\HtmlText;
+use App\Support\RallyBoxes;
 use App\Support\CurrentSite;
 use Illuminate\Http\Request;
 
@@ -84,6 +85,7 @@ class PageController extends Controller
             'locked' => AutoWeekFields::segmentIndexes($block->html, $segments),
             'savedUndo' => $block->revisions()->stillUndoable()->count(),
             'base' => hash('sha256', $block->html),
+            'rally' => RallyBoxes::boxes($block->html),
         ]);
     }
 
@@ -139,13 +141,60 @@ class PageController extends Controller
         return redirect()->route('admin.pages.block', [$page, $block])->with('status', 'Undone.');
     }
 
-    private function store(Request $request, Page $page, PageBlock $block, string $html, bool $code)
+    /** TH Rally page: add a new box (date, subtitle, Suggested on/off) at the end of the grid. */
+    public function addRallyBox(Request $request, Page $page, PageBlock $block)
+    {
+        abort_unless($block->page_id === $page->id, 404);
+        $data = $request->validate([
+            'date' => ['required', 'string', 'max:120'],
+            'subtitle' => ['required', 'string', 'max:200'],
+            'suggested' => ['nullable', 'boolean'],
+            'base' => ['required', 'string'],
+        ]);
+        if ($stale = $this->staleRally($block, $data['base'])) {
+            return $stale;
+        }
+        try {
+            $html = RallyBoxes::add($block->html, $data['date'], $data['subtitle'], (bool) ($data['suggested'] ?? false));
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['rally' => $e->getMessage()]);
+        }
+
+        return $this->store($request, $page, $block, $html, false, 'Box added.');
+    }
+
+    /** TH Rally page: delete one box (the form asks to confirm first). */
+    public function deleteRallyBox(Request $request, Page $page, PageBlock $block, int $n)
+    {
+        abort_unless($block->page_id === $page->id, 404);
+        $data = $request->validate(['base' => ['required', 'string']]);
+        if ($stale = $this->staleRally($block, $data['base'])) {
+            return $stale;
+        }
+        try {
+            $html = RallyBoxes::delete($block->html, $n);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['rally' => $e->getMessage()]);
+        }
+
+        return $this->store($request, $page, $block, $html, false, 'Box deleted.');
+    }
+
+    private function staleRally(PageBlock $block, string $base)
+    {
+        if (! hash_equals(hash('sha256', $block->html), $base)) {
+            return back()->withErrors(['rally' => 'This part was changed by someone else since you opened it. Nothing was changed. Reload the page and try again.']);
+        }
+        return null;
+    }
+
+    private function store(Request $request, Page $page, PageBlock $block, string $html, bool $code, string $saved = 'Saved.')
     {
         $html = AutoWeekFields::preserve($block->html, $html);
         if ($html !== $block->html) {
             PageBlockRevision::record($block, $block->html, $request->user()->id);
             $block->update(['html' => $html, 'edited_at' => now(), 'edited_by' => $request->user()->id]);
-            $msg = 'Saved.';
+            $msg = $saved;
         } else {
             $msg = 'No changes to save.';
         }

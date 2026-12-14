@@ -26,6 +26,16 @@
         .hidden-list label { font-weight: 400; font-size: 12px; color: #7e8299; margin: 10px 0 4px; }
         .hidden-list input { width: 100%; }
         .hidden-list input.changed { background: #fff3b0; }
+        .rally { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin-bottom: 14px; }
+        .rally h3 { margin: 0 0 6px; font-size: 15px; }
+        .rally .rows { margin: 10px 0 14px; }
+        .rally .row { display: flex; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+        .rally .row form { margin: 0; margin-left: auto; }
+        .rally .row .sug { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #7e8299; background: #eff2f5; border-radius: 4px; padding: 2px 6px; }
+        .rally .add { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; border-top: 1px solid var(--line); padding-top: 12px; }
+        .rally .add label { display: block; font-size: 12px; color: #7e8299; margin-bottom: 4px; }
+        .rally .add input[type=text] { height: 38px; padding: 0 10px; border: 1px solid #e4e6ef; border-radius: 6px; font: inherit; }
+        .rally .add .chk { display: flex; align-items: center; gap: 6px; height: 38px; margin: 0; color: #3f4254; font-size: 13px; }
         textarea { width: 100%; min-height: 60vh; padding: 12px; border: 1px solid #e4e6ef; border-radius: 8px; background: #f9fafc; font: 13px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
     </style>
     <div class="crumbs"><a href="{{ route('admin.pages') }}">Site pages</a> › <a href="{{ route('admin.pages.show', $page) }}">{{ ucfirst($page->slug) }}</a> › {{ $block->block_key }}</div>
@@ -77,6 +87,36 @@
         <div class="card-body">
             <div class="help" id="helpWords">Click on any words below and type to change them. Only the words change; the layout stays the same. Links and buttons don't open here. When you're done, press <b>Save</b>.</div>
             <div class="help" id="helpMove" hidden><span data-only="free"><b>Move freely:</b> hold the mouse down on any line of text or box and drag it a little, or as far as you like, in any direction. Or click it and use the arrow keys (1 pixel per press, hold <b>Shift</b> for 10). To move the bigger box it sits in, press <b>Pick the box around it</b>. <b>Reset position</b> puts it back exactly where it was.</span><span data-only="swap" hidden><b>Swap places:</b> click a box, button or piece of text (red outline marks what can swap). Then use <b>Earlier</b> / <b>Later</b>, or drag it onto a neighbor to swap them.</span> Nothing is added or removed. <b>Undo</b> / <b>Redo</b> go one step at a time. When you're done, press <b>Save</b>.</div>
+
+            @if ($rally !== null)
+                <div class="rally" id="rallyBoxes">
+                    <h3>TH Rally boxes ({{ count($rally) }})</h3>
+                    <div class="meta">Add or delete a box here. This saves right away (you don't need to press Save), and it can be undone for 24 hours. A new box goes at the end; use <b>Move things</b> to put it somewhere else.</div>
+                    <div class="rows">
+                        @foreach ($rally as $i => $box)
+                            <div class="row">
+                                <b>{{ $box['date'] }}</b>
+                                <span>{{ $box['subtitle'] }}</span>
+                                @if ($box['suggested'])<span class="sug">Suggested</span>@endif
+                                <form method="POST" action="{{ route('admin.pages.block.rally.delete', [$page, $block, $i]) }}" onsubmit="return confirm('Delete the box &quot;' + this.dataset.name + '&quot; from the TH Rally page?')" data-name="{{ $box['date'] }} – {{ $box['subtitle'] }}">
+                                    @csrf
+                                    @method('DELETE')
+                                    <input type="hidden" name="base" value="{{ $base }}">
+                                    <button type="submit" class="btn light">Delete</button>
+                                </form>
+                            </div>
+                        @endforeach
+                    </div>
+                    <form class="add" method="POST" action="{{ route('admin.pages.block.rally.add', [$page, $block]) }}">
+                        @csrf
+                        <input type="hidden" name="base" value="{{ $base }}">
+                        <div><label for="rallyDate">Date</label><input type="text" id="rallyDate" name="date" maxlength="120" required value="{{ old('date') }}" placeholder="e.g. 18 Elul"></div>
+                        <div><label for="rallySub">Subtitle</label><input type="text" id="rallySub" name="subtitle" maxlength="200" required value="{{ old('subtitle') }}" size="36"></div>
+                        <label class="chk"><input type="checkbox" name="suggested" value="1" @checked(old('suggested'))> Suggested</label>
+                        <button type="submit" class="btn">Add box</button>
+                    </form>
+                </div>
+            @endif
 
             <div id="previewWrap"><iframe id="preview" sandbox="allow-same-origin" title="Preview of {{ $block->block_key }}"></iframe></div>
 
