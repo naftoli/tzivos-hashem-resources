@@ -27,7 +27,7 @@
     <div class="card">
         <div class="card-head"><h2>Upload</h2></div>
         <div class="card-body">
-            <form method="POST" action="{{ route('admin.uploads.store') }}" enctype="multipart/form-data" style="max-width:900px">
+            <form method="POST" action="{{ route('admin.uploads.store') }}" enctype="multipart/form-data" style="max-width:900px" id="uploadForm">
                 @csrf
                 @include('admin.uploads._fields', ['upload' => null])
                 <div class="field">
@@ -38,7 +38,8 @@
                         <ul class="file-drop-names" hidden></ul>
                     </div>
                 </div>
-                <button type="submit" class="btn">Upload</button>
+                <button type="submit" class="btn" id="uploadGo">Upload</button>
+                <span id="uploadProgress" aria-live="polite" style="margin-left:12px;color:#5e6278"></span>
             </form>
         </div>
     </div>
@@ -297,6 +298,23 @@
         if (!input) return;
         e.preventDefault();
         setFiles(input, files, true);
+    });
+})();
+</script>
+@endpush
+
+@include('admin._chunked')
+@push('scripts')
+<script>
+(function () {
+    // Send each file in small pieces first (no request goes over the server's upload size limit), then the form
+    var form = document.getElementById('uploadForm'), go = document.getElementById('uploadGo'), out = document.getElementById('uploadProgress');
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        go.disabled = true; out.style.color = '#5e6278'; out.textContent = 'Uploading… 0%';
+        window.chunkedSend(form, function (f) { out.textContent = 'Uploading… ' + Math.round(f * 100) + '%'; }).catch(function (err) {
+            go.disabled = false; out.style.color = '#d1213d'; out.textContent = err.message;
+        });
     });
 })();
 </script>

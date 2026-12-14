@@ -141,6 +141,7 @@
         <div class="swap-box" role="dialog" aria-modal="true" aria-labelledby="swapTitle">
             <h3 id="swapTitle">Replace the existing PDF, or add the new one beside it?</h3>
             <p id="swapName"></p>
+            <p id="swapProgress" aria-live="polite" style="margin:-8px 0 14px" hidden></p>
             <div class="swap-btns">
                 <button type="button" class="btn" id="swapReplace">Replace</button>
                 <button type="button" class="btn light" id="swapAdd">Add beside it</button>
@@ -153,18 +154,29 @@
         // A new PDF was chosen for an existing one: ask whether it replaces it or goes beside it
         const ask = document.getElementById('swapAsk');
         let form = null;
-        function close() { ask.hidden = true; if (form) { form.querySelector('input[type=file]').value = ''; } form = null; }
+        function close() { ask.hidden = true; document.getElementById('swapProgress').hidden = true; if (form) { form.querySelector('input[type=file]').value = ''; } form = null; }
         document.querySelectorAll('form[data-swap] input[type=file]').forEach(inp => inp.addEventListener('change', () => {
             if (!inp.files.length) return;
             form = inp.closest('form');
             document.getElementById('swapName').textContent = inp.files[0].name;
             ask.hidden = false;
         }));
-        function go(mode) { const f = form; f.querySelector('input[name=mode]').value = mode; form = null; ask.hidden = true; f.submit(); }
+        // the PDF goes in small pieces (no request over the server's size limit), then the choice is saved
+        function go(mode) {
+            const f = form, out = document.getElementById('swapProgress'), btns = ask.querySelectorAll('button');
+            f.querySelector('input[name=mode]').value = mode;
+            btns.forEach(b => b.disabled = true);
+            out.hidden = false; out.style.color = '#5e6278'; out.textContent = 'Uploading… 0%';
+            window.chunkedSend(f, p => { out.textContent = 'Uploading… ' + Math.round(p * 100) + '%'; }).catch(err => {
+                btns.forEach(b => b.disabled = false);
+                out.style.color = '#d1213d'; out.textContent = err.message;
+            });
+        }
         document.getElementById('swapReplace').addEventListener('click', () => go('replace'));
         document.getElementById('swapAdd').addEventListener('click', () => go('add'));
         document.getElementById('swapCancel').addEventListener('click', close);
-        document.addEventListener('keydown', e => { if (e.key === 'Escape' && !ask.hidden) close(); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && !ask.hidden && !document.getElementById('swapCancel').disabled) close(); });
     })();
     </script>
+@include('admin._chunked')
 @endsection
