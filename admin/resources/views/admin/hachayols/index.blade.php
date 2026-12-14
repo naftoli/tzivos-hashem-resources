@@ -17,4 +17,6 @@
             @include('admin.hachayols._picker')
         </div>
     </div>
+
+    @include('admin.hachayols._files')
 @endsection

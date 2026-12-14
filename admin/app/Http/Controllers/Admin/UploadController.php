@@ -90,6 +90,10 @@ class UploadController extends Controller
             ? "Uploaded {$saved} file(s) for " . SiteUrl::label($page['block']) . '. They will show on the site after an HQ admin approves them.'
             : "Uploaded {$saved} file(s) for " . SiteUrl::label($page['block']) . '.';
 
+        if ($request->expectsJson()) {   // Upload Full Hachayols › Many files sends them a few at a time
+            return response()->json(['ok' => true, 'saved' => $saved, 'message' => $status]);
+        }
+
         return redirect()->route('admin.uploads')->with('status', $status);
     }
 
@@ -292,7 +296,7 @@ class UploadController extends Controller
     }
 
     /** Values for the form: from the old input, the upload being edited, or blank */
-    private function formDefaults(?Upload $upload): array
+    public function formDefaults(?Upload $upload): array
     {
         $tz = config('admin.timezone');
         $out = [];

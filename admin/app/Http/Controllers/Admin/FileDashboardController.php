@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\FileScopeRule;
 use App\Models\PageBlock;
+use App\Models\PageFileRule;
+use App\Models\Upload;
 use App\Support\AccessForm;
 use App\Support\CurrentSite;
 use App\Support\FileScopes;
@@ -14,7 +16,8 @@ use Illuminate\Http\Request;
 /**
  * Files dashboard: who can see (and download), and when, for a whole Hachayol issue,
  * one feature in one week, or a whole feature across all weeks. Single files are set on Site pages › Files.
- * Remove takes one off the site (Restore brings it back); nothing here deletes a file from the server.
+ * Remove takes a Hachayol off the site (Restore brings it back). A feature is Closed (hidden, files kept; Reopen) or only its files are deleted.
+ * Nothing here erases a file from the server.
  */
 class FileDashboardController extends Controller
 {
@@ -107,7 +110,10 @@ class FileDashboardController extends Controller
         $rule = FileScopeRule::firstOrNew(['site_id' => CurrentSite::get()->id, 'scope' => $scope, 'scope_key' => $key]);
         $rule->fill(['removed' => true, 'updated_by' => $request->user()->id])->save();
 
-        return $this->back($scope, $key, 'Removed '.$name.' from the site. You can restore it here.');
+        // A feature is closed (hidden, files kept); a whole Hachayol is removed
+        return $this->back($scope, $key, $scope === 'issue'
+            ? 'Removed '.$name.' from the site. You can restore it here.'
+            : 'Closed '.$name.'. Its files are kept. You can reopen it here.');
     }
 
     public function restore(Request $request)
@@ -121,7 +127,56 @@ class FileDashboardController extends Controller
             }
         }
 
-        return $this->back($scope, $key, 'Restored '.$name.'.');
+        return $this->back($scope, $key, ($scope === 'issue' ? 'Restored ' : 'Reopened ').$name.'.');
+    }
+
+    /**
+     * Delete only the files of a feature (all weeks, or in one week); the feature itself stays and is not closed.
+     * Uploaded files go to Deleted on Upload files (restorable there); the files in the feature's own page are
+     * taken off with the same per-file Remove as on Site pages › Files (restorable there). Nothing is erased from the server.
+     */
+    public function deleteFiles(Request $request)
+    {
+        [$scope, $key, $name] = $this->target($request);
+        abort_unless(in_array($scope, ['feature', 'part'], true), 404);
+
+        $site = CurrentSite::get();
+        [$issues] = $this->structure($site->id);
+        $blocks = [];
+        foreach ($issues as $issue) {
+            foreach ($issue['parts'] as $part) {
+                if (! empty($part['picture'])) {
+                    continue;   // a picture card shares its page with other cards; it has no files of its own
+                }
+                if (($scope === 'part' && $part['key'] === $key) || ($scope === 'feature' && $part['feature'] === $key)) {
+                    $blocks[$part['block']->id] = $part['block'];
+                }
+            }
+        }
+
+        $count = 0;
+        foreach ($blocks as $block) {
+            $uploads = Upload::where('site_id', $site->id)
+                ->where(fn ($q) => $q->where('page_block_id', $block->id)->orWhere('page_key', $block->block_key))->get();
+            foreach ($uploads as $upload) {
+                $upload->forceFill(['deleted_by' => $request->user()->id, 'deleted_by_admin' => true])->save();
+                $upload->delete();
+                $count++;
+            }
+            foreach (PageFiles::list($block->html) as $f) {
+                $rule = PageFileRule::firstOrNew(['page_block_id' => $block->id, 'ref' => $f['ref']]);
+                if (! $rule->removed) {
+                    $rule->fill(['removed' => true, 'updated_by' => $request->user()->id])->save();
+                    $count++;
+                }
+            }
+        }
+
+        $anchor = $scope === 'feature' ? 'feature-'.$key : 'part-'.$key;
+
+        return redirect()->to(strtok(url()->previous(), '#').'#'.$anchor)->with('status', $count === 0
+            ? $name.' has no files to delete.'
+            : 'Deleted '.$count.' file(s) of '.$name.'. The feature stays.');
     }
 
     /** @return array{0: string, 1: string, 2: string} scope, key, name */

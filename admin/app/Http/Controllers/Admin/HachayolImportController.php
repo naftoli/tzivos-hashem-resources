@@ -13,6 +13,7 @@ use Illuminate\Support\Str;
 
 /**
  * Upload Full Hachayols (its own button in the sidebar): one or more whole Hachayol PDFs (or a folder of them).
+ * The same page also takes many files at once (a folder of pictures, split-up files) for one page or feature: those are saved as normal uploads (Upload files).
  * Each PDF is read (issue, date, Parsha, the "Peek inside" contents list) and split into its features,
  * shown in a preview where everything can be changed, and only then put on the site.
  * The PDFs wait in storage/app/hachayol-import/<batch>/ until they are published or discarded.
@@ -24,6 +25,7 @@ class HachayolImportController extends Controller
     {
         return view('admin.hachayols.index', [
             'hachayolTools' => ['text' => PdfTools::hasText(), 'pictures' => PdfTools::hasPictures()],
+            'perms' => app(UploadController::class)->formDefaults(null),   // the "Many files" form: who can see them
         ]);
     }
 

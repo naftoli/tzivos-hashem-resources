@@ -66,6 +66,7 @@ Route::middleware('auth')->group(function () {
         Route::delete('/admin/files', [\App\Http\Controllers\Admin\FileDashboardController::class, 'clear'])->name('admin.files.clear');
         Route::post('/admin/files/remove', [\App\Http\Controllers\Admin\FileDashboardController::class, 'remove'])->name('admin.files.remove');
         Route::post('/admin/files/restore', [\App\Http\Controllers\Admin\FileDashboardController::class, 'restore'])->name('admin.files.restore');
+        Route::post('/admin/files/delete-files', [\App\Http\Controllers\Admin\FileDashboardController::class, 'deleteFiles'])->name('admin.files.delete-files');
         Route::put('/admin/files/visibility', [\App\Http\Controllers\Admin\FileVisibilityController::class, 'update'])->name('admin.files.visibility.update');
         Route::get('/admin/stats', [StatsController::class, 'index'])->name('admin.stats');
         Route::get('/admin/stats.csv', [StatsController::class, 'csv'])->name('admin.stats.csv');
@@ -84,6 +85,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/admin/pages/{page}/blocks/{block}/files/remove', [\App\Http\Controllers\Admin\PageFileController::class, 'remove'])->name('admin.pages.block.files.remove');
         Route::delete('/admin/pages/{page}/blocks/{block}/files', [\App\Http\Controllers\Admin\PageFileController::class, 'clear'])->name('admin.pages.block.files.clear');
         Route::post('/admin/pages/{page}/blocks/{block}/files/restore', [\App\Http\Controllers\Admin\PageFileController::class, 'restore'])->name('admin.pages.block.files.restore');
+        Route::post('/admin/pages/{page}/blocks/{block}/files/replace', [\App\Http\Controllers\Admin\PageFileController::class, 'replace'])->name('admin.pages.block.files.replace');
         // Upload Full Hachayols (its own page)
         Route::get('/admin/hachayols', [\App\Http\Controllers\Admin\HachayolImportController::class, 'index'])->name('admin.hachayols');
         Route::post('/admin/hachayols', [\App\Http\Controllers\Admin\HachayolImportController::class, 'analyze'])->name('admin.hachayols.analyze');

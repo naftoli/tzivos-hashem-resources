@@ -131,7 +131,7 @@
             <div class="fx-hero-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="2.2"/><path d="M7.5 13s1.8-3.2 4.5-3.2 4.5 3.2 4.5 3.2-1.8 3.2-4.5 3.2-4.5-3.2-4.5-3.2z"/></svg></div>
             <div>
                 <h1>Files</h1>
-                <p class="fx-hero-lead">Set who can see each Hachayol, each feature, and each single file on the site, and when. This only changes what the site shows. Remove takes a box off the site (Restore brings it back). No file is deleted from the server.</p>
+                <p class="fx-hero-lead">Set who can see each Hachayol, each feature, and each single file on the site, and when. This only changes what the site shows. Remove takes a Hachayol off the site (Restore brings it back). On a feature, Close hides it and keeps its files (Reopen brings it back), and Delete files deletes only its files and keeps the feature. No file is deleted from the server.</p>
             </div>
         </div>
         <details class="fx-help">
@@ -168,8 +168,8 @@
                         <span class="sw-ico">{!! $svgDoc !!}</span>
                         <div class="fx-title"><span class="fname">{{ $feature['name'] }}</span><span class="fsub">{{ $feature['weeks'] }} week(s)</span></div>
                         <div class="fx-meta">
-                            @if ($gone)<span class="fx-pill removed">Removed from the site</span>@elseif ($rule)<span class="fx-pill limited">Limited</span>@else<span class="fx-pill everyone">Everyone</span>@endif
-                            @include('admin.files._remove', ['action' => route('admin.files.remove'), 'restore' => route('admin.files.restore'), 'removed' => $gone, 'name' => $feature['name'].' (all weeks)', 'fields' => ['scope' => 'feature', 'key' => $key]])
+                            @if ($gone)<span class="fx-pill removed">Closed</span>@elseif ($rule)<span class="fx-pill limited">Limited</span>@else<span class="fx-pill everyone">Everyone</span>@endif
+                            @include('admin.files._remove', ['action' => route('admin.files.remove'), 'restore' => route('admin.files.restore'), 'closable' => true, 'removed' => $gone, 'name' => $feature['name'].' (all weeks)', 'fields' => ['scope' => 'feature', 'key' => $key]])
                         </div>
                     </div>
                     <form method="POST" action="{{ route('admin.files.update') }}" class="fx-item-body">
@@ -223,9 +223,9 @@
                                         <span class="fsub">{{ $part['title'] }}</span>
                                     </div>
                                     <div class="fx-meta">
-                                        @if ($pgone)<span class="fx-pill removed">Removed from the site</span>@elseif ($prule)<span class="fx-pill limited">Own setting</span>@else<span class="fx-pill muted">Uses the broader settings</span>@endif
+                                        @if ($pgone)<span class="fx-pill removed">Closed</span>@elseif ($prule)<span class="fx-pill limited">Own setting</span>@else<span class="fx-pill muted">Uses the broader settings</span>@endif
                                         <a class="fx-link" href="{{ route('admin.pages.block.files', [$part['block']->page, $part['block']]) }}">Single files →</a>
-                                        @include('admin.files._remove', ['action' => route('admin.files.remove'), 'restore' => route('admin.files.restore'), 'removed' => $pgone, 'name' => $pname, 'fields' => ['scope' => 'part', 'key' => $part['key']]])
+                                        @include('admin.files._remove', ['action' => route('admin.files.remove'), 'restore' => route('admin.files.restore'), 'closable' => true, 'removed' => $pgone, 'name' => $pname, 'fields' => ['scope' => 'part', 'key' => $part['key']]])
                                     </div>
                                 </div>
                                 <form method="POST" action="{{ route('admin.files.update') }}" class="fx-item-body">
