@@ -90,3 +90,19 @@
 
 .sw-card-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 0; padding-top: 10px; border-top: 1px solid #f0f1f6; }
 .sw-card-foot .fx-pill { margin-right: auto; }
+
+/* Choose weeks of a feature: who can see and when, for each week or for the ticked weeks */
+.wk-feature { padding: 20px; }
+.wk-bulk { padding: 16px 18px; border-radius: 12px; background: #f8f9fc; border: 1px solid #eef0f6; margin-bottom: 16px; }
+.wk-bulk-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.wk-count { color: #5e6278; font-size: 12.5px; font-weight: 500; }
+.wk-all { margin-left: auto; }
+.wk-bulk .acc-save:disabled { opacity: .5; cursor: default; transform: none; }
+.wk-rows { display: flex; flex-direction: column; gap: 12px; }
+.wk-row { border: 1px solid #e7e9f2; border-radius: 12px; background: #fff; }
+.wk-row-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 14px; border-bottom: 1px solid #f0f1f6; }
+.wk-row-head .wk-tile { flex: 1; min-width: 200px; padding: 10px 14px; }
+.wk-pick, .wk-all { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px 0 9px; border: 1px solid #e1e4ee; border-radius: 999px; background: #fff; color: #5e6278; font-weight: 500; font-size: 12.5px; cursor: pointer; margin: 0; }
+.wk-pick:has(input:checked), .wk-all:has(input:checked) { background: #eef0ff; border-color: #c7caf5; color: #3f3fb8; }
+.wk-row-form { padding: 14px; }
+.wk-row .fclear { padding: 0 14px 12px; margin: 0; }

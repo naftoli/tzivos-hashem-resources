@@ -52,6 +52,7 @@ class FileDashboardController extends Controller
 
         return view('admin.files.index', [
             'switches' => FileVisibilityController::switchesFor($site->id, $issues, $features),
+            'featureWeeks' => $this->featureWeeks($issues),
             'issues' => $issues,
             'features' => $features,
             'rules' => $rules,
@@ -66,26 +67,30 @@ class FileDashboardController extends Controller
         $site = CurrentSite::get();
         [$issues, $features] = $this->structure($site->id);
         $scope = (string) $request->input('scope');
-        $key = (string) $request->input('key');
-        $ok = match ($scope) {
-            'issue' => isset($issues[$key]),
-            'feature' => isset($features[$key]),
-            'part' => FileScopes::partOf($key) !== null && isset($issues[FileScopes::partOf($key)[0]]['parts'][$key]),
-            default => false,
-        };
-        abort_unless($ok, 404);
+        $keys = $scope === 'part' && $request->has('keys')
+            ? array_values(array_unique(array_filter((array) $request->input('keys'), 'is_string')))
+            : [(string) $request->input('key')];
+        abort_if($keys === [], 404);
+        $key = $keys[0];
+        foreach ($keys as $k) {
+            abort_unless($this->known($scope, $k, $issues, $features), 404);
+        }
 
-        $rule = FileScopeRule::firstOrNew(['site_id' => $site->id, 'scope' => $scope, 'scope_key' => $key]);
-        $rule->fill(AccessForm::read($request, $scope === 'issue'));
-        $rule->updated_by = $request->user()->id;
-        // A whole Hachayol / whole feature with everything ticked is the same as no setting.
-        // A feature in one week is kept even then, so it can open up what a broader setting limits.
-        if ($scope !== 'part' && $rule->isPlain()) {
-            if ($rule->exists) {
-                $rule->delete();
+        $values = AccessForm::read($request, $scope === 'issue');
+        foreach ($keys as $k) {
+            $rule = FileScopeRule::firstOrNew(['site_id' => $site->id, 'scope' => $scope, 'scope_key' => $k]);
+            $rule->fill($values);
+            $rule->updated_by = $request->user()->id;
+            // A whole Hachayol / whole feature with everything ticked is the same as no setting.
+            // A feature in one week is kept even then, so it can open up what a broader setting limits.
+            if ($scope !== 'part' && $rule->isPlain()) {
+                if ($rule->exists) {
+                    $rule->delete();
+                }
+            } else {
+                $rule->save();
             }
-        } else {
-            $rule->save();
+
         }
 
         $name = match ($scope) {
@@ -95,6 +100,13 @@ class FileDashboardController extends Controller
         };
 
         $anchor = $scope === 'feature' ? 'switch-feature-'.$key : $scope.'-'.$key;   // back to the open feature
+        $weeks = $this->weeksBack($request, $scope);
+        if ($weeks !== null) {
+            $anchor = $weeks;
+            if (count($keys) > 1) {
+                $name = $features[FileScopes::partOf($key)[1]]['name'].' · '.count($keys).' weeks';
+            }
+        }
 
         return redirect()->to(strtok(url()->previous(), '#').'#'.$anchor)->with('status', 'Saved '.$name.'.');
     }
@@ -204,14 +216,47 @@ class FileDashboardController extends Controller
         return redirect()->to(strtok(url()->previous(), '#').'#'.$anchor)->with('status', $message);
     }
 
+    /** Choose weeks of a feature (Files › Full and features) sent this form: go back there */
+    private function weeksBack(Request $request, string $scope): ?string
+    {
+        $back = (string) $request->input('back', '');
+
+        return $scope === 'part' && preg_match('/^weeks-feature-[a-z]+$/', $back) ? $back : null;
+    }
+
+    private function known(string $scope, string $key, array $issues, array $features): bool
+    {
+        return match ($scope) {
+            'issue' => isset($issues[$key]),
+            'feature' => isset($features[$key]),
+            'part' => FileScopes::partOf($key) !== null && isset($issues[FileScopes::partOf($key)[0]]['parts'][$key]),
+            default => false,
+        };
+    }
+
+    /** Each feature's weeks, newest first like Choose weeks: feature => [week => [name, part keys]] */
+    private function featureWeeks(array $issues): array
+    {
+        $out = [];
+        foreach (array_reverse($issues, true) as $num => $issue) {
+            foreach ($issue['parts'] as $part) {
+                $out[$part['feature']][(string) $num]['name'] = $issue['label'];
+                $out[$part['feature']][(string) $num]['parts'][] = $part['key'];
+            }
+        }
+
+        return $out;
+    }
+
     /** Back to the broader settings (feature in one week only) */
     public function clear(Request $request)
     {
         $site = CurrentSite::get();
         $key = (string) $request->input('key');
         FileScopeRule::where('site_id', $site->id)->where('scope', 'part')->where('scope_key', $key)->delete();
+        $anchor = $this->weeksBack($request, 'part') ?? 'part-'.$key;
 
-        return redirect()->to(url()->previous().'#part-'.$key)->with('status', 'Cleared. The broader settings count again.');
+        return redirect()->to(strtok(url()->previous(), '#').'#'.$anchor)->with('status', 'Cleared. The broader settings count again.');
     }
 
     /**

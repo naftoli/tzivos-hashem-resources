@@ -93,6 +93,52 @@
             </span>
         </div>
         <div id="swWeekList"></div>
+        {{-- a feature: each week also has who can see it and when (the same setting as Files › each Hachayol › Features in this Hachayol) --}}
+        @foreach ($items as $it)
+            @continue($it['scope'] !== 'feature')
+            @php $weeks = $featureWeeks[$it['id']] ?? []; $back = 'weeks-feature-'.$it['id']; @endphp
+            <div class="wk-feature" data-week-feature="feature-{{ $it['id'] }}" hidden>
+                @include('admin.files._week_access', ['feature' => $it['id'], 'weeks' => $weeks, 'back' => $back])
+                <div class="wk-rows">
+                    @foreach ($weeks as $wk => $w)
+                        @php
+                            $own = collect($w['parts'])->map(fn ($k) => $rules['part:'.$k] ?? null)->filter()->first();
+                            $rule = $own ?? ($rules['feature:'.$it['id']] ?? null);
+                        @endphp
+                        <div class="wk-row" data-week-row="{{ $wk }}">
+                            <div class="wk-row-head">
+                                <button type="button" class="wk-tile" role="switch" aria-label="{{ $w['name'] }}" data-week="{{ $wk }}">
+                                    <span class="wk-tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+                                    <span class="wk-name">{{ $w['name'] }}</span>
+                                </button>
+                                <label class="wk-pick"><input type="checkbox" data-pick data-part="{{ implode(' ', $w['parts']) }}"> Tick</label>
+                                @if ($own)<span class="fx-pill limited">Own setting</span>@else<span class="fx-pill muted">Uses the broader settings</span>@endif
+                            </div>
+                            <form method="POST" action="{{ route('admin.files.update') }}" class="wk-row-form">
+                                @csrf
+                                @method('PUT')
+                                <input type="hidden" name="scope" value="part">
+                                <input type="hidden" name="back" value="{{ $back }}">
+                                @foreach ($w['parts'] as $k)<input type="hidden" name="keys[]" value="{{ $k }}">@endforeach
+                                @include('admin.files._access', ['rule' => $rule, 'levels' => $levels, 'download' => false])
+                            </form>
+                            @if ($own)
+                                @foreach ($w['parts'] as $k)
+                                    @continue(! ($rules['part:'.$k] ?? null))
+                                    <form method="POST" action="{{ route('admin.files.clear') }}" class="fclear">
+                                        @csrf
+                                        @method('DELETE')
+                                        <input type="hidden" name="key" value="{{ $k }}">
+                                        <input type="hidden" name="back" value="{{ $back }}">
+                                        <button class="act blue-text" type="submit">Clear this setting</button>
+                                    </form>
+                                @endforeach
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endforeach
     </div>
 </div>
 
@@ -103,6 +149,7 @@
     const CSRF = @json(csrf_token());
     let state = @json($switches['state']);
     let weeksFor = null;   // "full-hachayol" or "feature-orders" while Choose weeks is open
+    const featureWeeks = (key) => document.querySelector('[data-week-feature="' + key + '"]');
     let back = 'list';
     const status = document.getElementById('swStatus');
 
@@ -160,7 +207,7 @@
         if (weeksFor) {
             const ws = weeksOf(weeksFor);
             document.getElementById('swAllWeeks').setAttribute('aria-checked', ws.every(w => weekOn(weeksFor, w.id)) ? 'true' : 'false');
-            document.querySelectorAll('#swWeekList [data-week]').forEach(b => b.setAttribute('aria-checked', weekOn(weeksFor, b.dataset.week) ? 'true' : 'false'));
+            document.querySelectorAll('#swWeekList [data-week], .wk-feature:not([hidden]) [data-week]').forEach(b => b.setAttribute('aria-checked', weekOn(weeksFor, b.dataset.week) ? 'true' : 'false'));
         }
     }
 
@@ -194,11 +241,15 @@
     }));
     document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => show('switch-' + b.dataset.open)));
     document.querySelectorAll('[data-back="list"]').forEach(b => b.addEventListener('click', () => show('swList')));
-    document.querySelectorAll('[data-weeks]').forEach(b => b.addEventListener('click', () => {
+    function openWeeks(b) {
         weeksFor = b.dataset.weeks; back = 'switch-' + weeksFor;
         document.getElementById('swWeeksTitle').textContent = 'Choose weeks · ' + b.dataset.name;
         const list = document.getElementById('swWeekList');
+        const own = featureWeeks(weeksFor);   // a feature shows its weeks with who can see and when
+        document.querySelectorAll('[data-week-feature]').forEach(v => v.hidden = v !== own);
+        list.hidden = !!own;
         list.innerHTML = '';
+        if (own) { paint(); show('swWeeks'); return; }
         weeksOf(weeksFor).forEach(w => {
             // a week tile: click to turn this week on or off
             const tile = document.createElement('button');
@@ -216,7 +267,9 @@
         });
         paint();
         show('swWeeks');
-    }));
+    }
+    document.querySelectorAll('[data-weeks]').forEach(b => b.addEventListener('click', () => openWeeks(b)));
+    document.querySelectorAll('.wk-feature [data-week]').forEach(b => b.addEventListener('click', () => { setWeek(weeksFor, b.dataset.week, !weekOn(weeksFor, b.dataset.week)); save(); }));
     document.getElementById('swAllWeeks').addEventListener('click', () => {
         const ws = weeksOf(weeksFor);
         setAllWeeks(weeksFor, !ws.every(w => weekOn(weeksFor, w.id)));
@@ -226,6 +279,41 @@
 
     // after saving who can see, come back to the open feature
     if (location.hash.startsWith('#switch-') && document.getElementById(location.hash.slice(1))) show(location.hash.slice(1));
+    // after saving or clearing a week, come back to that feature's Choose weeks
+    if (location.hash.startsWith('#weeks-feature-')) {
+        const b = document.querySelector('[data-weeks="' + location.hash.slice(7) + '"]');
+        if (b) openWeeks(b);
+    }
+    @if ($errors->any() && preg_match('/^weeks-feature-[a-z]+$/', (string) old('back')))
+        // not saved (e.g. Until before From): stay on Choose weeks
+        const again = document.querySelector('[data-weeks="{{ substr(old('back'), 6) }}"]');
+        if (again) openWeeks(again);
+    @endif
+
+    // ticked weeks: save one who-can-see / when setting for all of them
+    document.querySelectorAll('[data-bulk]').forEach(box => {
+        const picks = () => Array.from(box.parentElement.querySelectorAll('[data-pick]'));
+        const form = box.querySelector('[data-bulk-form]');
+        const count = box.querySelector('[data-bulk-count]');
+        const all = box.querySelector('[data-bulk-all]');
+        const refresh = () => {
+            const on = picks().filter(p => p.checked);
+            const keys = box.querySelector('[data-bulk-keys]');
+            keys.innerHTML = '';
+            on.forEach(p => p.dataset.part.split(' ').forEach(k => {
+                const i = document.createElement('input');
+                i.type = 'hidden'; i.name = 'keys[]'; i.value = k;
+                keys.appendChild(i);
+            }));
+            count.textContent = on.length ? on.length + (on.length === 1 ? ' week ticked' : ' weeks ticked') : 'No weeks ticked';
+            form.querySelector('.acc-save').disabled = on.length === 0;
+            all.checked = on.length > 0 && on.length === picks().length;
+        };
+        picks().forEach(p => p.addEventListener('change', refresh));
+        all.addEventListener('change', () => { picks().forEach(p => p.checked = all.checked); refresh(); });
+        form.addEventListener('submit', e => { if (!picks().some(p => p.checked)) e.preventDefault(); });
+        refresh();
+    });
     paint();
 })();
 </script>
