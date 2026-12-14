@@ -50,7 +50,7 @@
     var form = document.getElementById('bfForm');
     if (!form) return;
     var queue = [], busy = false;
-    var CHUNK = 10;   // files sent together, so a big folder does not hit the server's limits at once
+    var CHUNK = 10;   // files saved together in one request (each file is sent in small pieces first)
     var note = document.getElementById('bfNote'), bar = document.getElementById('bfBar'), go = document.getElementById('bfGo');
 
     function size(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
@@ -104,10 +104,15 @@
         } else { add(e.dataTransfer.files); }
     });
 
-    function sendChunk(files) {
-        return new Promise(function (done) {
+    // Each file goes in small pieces first (no request over the server's size limit); then the form is saved with their ids
+    function sendChunk(files, onBytes) {
+        return new Promise(async function (done) {
+            var ids = [];
+            try {
+                for (var i = 0; i < files.length; i++) { ids.push(await window.chunkedUpload(files[i], onBytes)); }
+            } catch (err) { done({ ok: false, message: err.message }); return; }
             var fd = new FormData(form);
-            files.forEach(function (f) { fd.append('files[]', f, f.name); });
+            ids.forEach(function (id) { fd.append('chunked[files][]', id); });
             var x = new XMLHttpRequest();
             x.open('POST', form.action);
             x.setRequestHeader('Accept', 'application/json');
@@ -117,7 +122,6 @@
                 if (x.status === 200 && r.ok) { done({ ok: true, saved: r.saved, message: r.message }); return; }
                 var msg = r.message || 'Could not upload (' + x.status + ').';
                 if (r.errors) { msg = Object.values(r.errors)[0][0]; }
-                if (x.status === 413) { msg = 'The files are too big for this server.'; }
                 done({ ok: false, message: msg });
             };
             x.onerror = function () { done({ ok: false, message: 'The upload stopped. Check the connection and try again.' }); };
@@ -128,13 +132,14 @@
         if (!form.reportValidity()) return;
         busy = true; draw(); bar.hidden = false;
         var total = queue.length, sent = 0, last = '';
+        var allBytes = queue.reduce(function (a, f) { return a + f.size; }, 0), doneBytes = 0;
+        var onBytes = function (n) { doneBytes += n; bar.firstElementChild.style.width = Math.round(doneBytes / Math.max(1, allBytes) * 100) + '%'; };
         note.textContent = ''; note.className = 'bf-note';
         while (queue.length) {
             var part = queue.slice(0, CHUNK);
-            var r = await sendChunk(part);
+            var r = await sendChunk(part, onBytes);
             if (!r.ok) { note.textContent = r.message + (sent ? ' ' + sent + ' of ' + total + ' file(s) were uploaded. The rest are still in the list.' : ''); note.className = 'bf-note bad'; break; }
             queue = queue.slice(part.length); sent += r.saved; last = r.message;
-            bar.firstElementChild.style.width = Math.round(sent / total * 100) + '%';
         }
         busy = false; draw();
         if (!queue.length) { note.textContent = sent + ' file(s) uploaded. ' + last.replace(/^Uploaded \d+ file\(s\) /, ''); bar.hidden = true; bar.firstElementChild.style.width = '0'; }
@@ -142,3 +147,5 @@
 })();
 </script>
 @endpush
+
+@include('admin._chunked')

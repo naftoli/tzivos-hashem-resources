@@ -136,11 +136,9 @@
             var fd = new FormData();
             fd.append('_token', token);
             fd.append('batch', root.dataset.batch);
-            fd.append('pdf', q.file, q.file.name);
             var x = new XMLHttpRequest();
             x.open('POST', root.dataset.analyze);
             x.setRequestHeader('Accept', 'application/json');
-            x.upload.onprogress = function (e) { if (e.lengthComputable) { q.pct = Math.round(e.loaded / e.total * 100); if (q.pct >= 100) { q.state = 'read'; q.msg = 'Reading the pages…'; } draw(); } };
             x.onload = function () {
                 var r = {};
                 try { r = JSON.parse(x.responseText); } catch (e) {}
@@ -156,7 +154,13 @@
             };
             x.onerror = function () { q.state = 'bad'; q.msg = 'The upload stopped. Check the connection and try again.'; done(); };
             q.state = 'send'; q.msg = 'Uploading…'; q.pct = 0; draw();
-            x.send(fd);
+            // the PDF goes in small pieces (no request over the server's size limit); the pieces are put together here, then read
+            var sent = 0;
+            window.chunkedUpload(q.file, function (n) { sent += n; q.pct = Math.round(sent / Math.max(1, q.file.size) * 100); draw(); }).then(function (id) {
+                fd.append('chunked[pdf][]', id);
+                q.state = 'read'; q.msg = 'Reading the pages…'; draw();
+                x.send(fd);
+            }).catch(function (err) { q.state = 'bad'; q.msg = err.message; done(); });
         });
     }
 
@@ -212,3 +216,5 @@
     });
 })();
 </script>
+
+@include('admin._chunked')

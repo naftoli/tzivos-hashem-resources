@@ -22,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'hq' => \App\Http\Middleware\EnsureUserIsHQ::class,
             'owner' => \App\Http\Middleware\EnsureUserIsOwner::class,
             'role' => \App\Http\Middleware\EnsureUserHasRole::class,
+            'chunked' => \App\Http\Middleware\AssembleChunkedUploads::class,
             'admin.site' => \App\Http\Middleware\EnsureUserCanAccessAdminSite::class,
         ]);
         // Page HTML must be saved exactly as typed

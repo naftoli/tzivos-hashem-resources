@@ -73,6 +73,8 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::middleware('role:hq_admin,hq_staff')->group(function () {
+        // One piece of a big file, sent in small pieces so no request goes over the server's upload size limit
+        Route::post('/admin/uploads/chunk', [\App\Http\Controllers\Admin\ChunkedUploadController::class, 'store'])->name('admin.uploads.chunk');
         Route::get('/admin/pages', [PageController::class, 'index'])->name('admin.pages');
         Route::get('/admin/pages/{page}', [PageController::class, 'show'])->name('admin.pages.show');
         Route::get('/admin/pages/{page}/blocks/{block}', [PageController::class, 'edit'])->name('admin.pages.block');
@@ -85,10 +87,10 @@ Route::middleware('auth')->group(function () {
         Route::post('/admin/pages/{page}/blocks/{block}/files/remove', [\App\Http\Controllers\Admin\PageFileController::class, 'remove'])->name('admin.pages.block.files.remove');
         Route::delete('/admin/pages/{page}/blocks/{block}/files', [\App\Http\Controllers\Admin\PageFileController::class, 'clear'])->name('admin.pages.block.files.clear');
         Route::post('/admin/pages/{page}/blocks/{block}/files/restore', [\App\Http\Controllers\Admin\PageFileController::class, 'restore'])->name('admin.pages.block.files.restore');
-        Route::post('/admin/pages/{page}/blocks/{block}/files/replace', [\App\Http\Controllers\Admin\PageFileController::class, 'replace'])->name('admin.pages.block.files.replace');
+        Route::post('/admin/pages/{page}/blocks/{block}/files/replace', [\App\Http\Controllers\Admin\PageFileController::class, 'replace'])->middleware('chunked:pdf')->name('admin.pages.block.files.replace');
         // Upload Full Hachayols (its own page)
         Route::get('/admin/hachayols', [\App\Http\Controllers\Admin\HachayolImportController::class, 'index'])->name('admin.hachayols');
-        Route::post('/admin/hachayols', [\App\Http\Controllers\Admin\HachayolImportController::class, 'analyze'])->name('admin.hachayols.analyze');
+        Route::post('/admin/hachayols', [\App\Http\Controllers\Admin\HachayolImportController::class, 'analyze'])->middleware('chunked:pdf')->name('admin.hachayols.analyze');
         Route::get('/admin/hachayols/{batch}', [\App\Http\Controllers\Admin\HachayolImportController::class, 'preview'])->name('admin.hachayols.preview');
         Route::get('/admin/hachayols/{batch}/{id}/{page}.jpg', [\App\Http\Controllers\Admin\HachayolImportController::class, 'thumb'])->whereNumber('page')->name('admin.hachayols.thumb');
         Route::post('/admin/hachayols/{batch}/publish', [\App\Http\Controllers\Admin\HachayolImportController::class, 'publish'])->name('admin.hachayols.publish');
@@ -99,7 +101,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/admin/site-switcher', [SiteController::class, 'search'])->name('admin.sites.search');
         Route::post('/admin/site-switcher', [SiteController::class, 'switch'])->name('admin.sites.switch');
         Route::get('/admin/uploads', [UploadController::class, 'index'])->name('admin.uploads');
-        Route::post('/admin/uploads', [UploadController::class, 'store'])->name('admin.uploads.store');
+        Route::post('/admin/uploads', [UploadController::class, 'store'])->middleware('chunked:files,many')->name('admin.uploads.store');
         Route::get('/admin/uploads/{upload}/edit', [UploadController::class, 'edit'])->whereNumber('upload')->name('admin.uploads.edit');
         Route::put('/admin/uploads/{upload}', [UploadController::class, 'update'])->whereNumber('upload')->name('admin.uploads.update');
         Route::delete('/admin/uploads/{upload}', [UploadController::class, 'destroy'])->whereNumber('upload')->name('admin.uploads.destroy');
