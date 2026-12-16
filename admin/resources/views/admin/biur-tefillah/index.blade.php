@@ -33,7 +33,7 @@
         <div class="card-head">
             <div>
                 <h2>Biur Tefillah</h2>
-                <div class="meta">One PDF for each grade. A new PDF replaces the one the site opens for that grade.</div>
+                <div class="meta">One PDF for each grade. A new PDF replaces the one the site opens for that grade. The cover a school downloads is the first page of that PDF.</div>
             </div>
         </div>
         <div class="card-body" style="padding-top:6px">
