@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react';
 import { hkCardShouldHide } from '@/lib/contentFilters';
+import { downloadCoverFrom } from '@/lib/tefCover';
 import { openTefPdf } from '@/lib/tefPdf';
 import { openPdfViewer } from '@/lib/pdfViewer';
 import TEFN from '@/data/static/TEFN.json';
@@ -171,6 +172,15 @@ export function dispatchContentClick(
     event.stopPropagation();
     const slug = tefPdfBtn.getAttribute('data-tefpdf');
     if (slug) openTefPdf(slug);
+    return true;
+  }
+
+  // Covers: one grade, the first page of that grade's PDF only.
+  const coverBtn = el.closest<HTMLElement>('[data-tefcover]');
+  if (coverBtn) {
+    event.preventDefault();
+    event.stopPropagation();
+    downloadCoverFrom(coverBtn);
     return true;
   }
 

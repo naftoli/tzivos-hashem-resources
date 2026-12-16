@@ -598,6 +598,13 @@ h2.heb-h2{font-family:"Frank Ruhl Libre","Times New Roman",serif;direction:rtl;t
 .bt-btn:hover{background:var(--red)}
 .bt-btn.bt-pdf{background:var(--blue)}
 .bt-btn.bt-pdf:hover{background:var(--navy)}
+.btcovers{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-top:16px;background:#fff;border:1px solid var(--line);border-radius:11px;padding:12px 14px;box-shadow:var(--shadow)}
+.btcovers-name{font-family:'Saira Condensed','Arial Narrow',system-ui,sans-serif;font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:15px;color:var(--navy)}
+.btcovers select{font:inherit;font-size:15px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:7px;padding:6px 10px;min-width:9.5em}
+.bt-btn.bt-cover{background:var(--teal)}
+.bt-btn.bt-cover:hover{background:var(--navy)}
+.bt-btn.bt-cover:disabled{opacity:.65;cursor:wait}
+.bt-btn.bt-cover:disabled:hover{background:var(--teal)}
 .titlerow{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .titlerow h1{margin:0}
 .titlerow h1.heb{direction:rtl;text-align:left;order:-1;margin-right:auto}

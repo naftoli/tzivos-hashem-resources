@@ -7,6 +7,7 @@ import { fetchRemotePageHtml } from '@/lib/siteApi';
 import { applyWeekState } from '@/lib/applyWeekState';
 import { hydrateImages } from '@/lib/hydrateImages';
 import { dispatchContentClick } from '@/lib/dispatchContentClick';
+import { ensureBiurCovers } from '@/lib/tefCover';
 import { useScheduleModal } from '@/components/ScheduleModal';
 import { useLightbox } from '@/components/Lightbox';
 import { navigateBack, setCtxFrom, wantedBranch } from '@/lib/navState';
@@ -95,6 +96,7 @@ export function ContentPage({ pageId }: ContentPageProps) {
     // AJAX result painted into a detached portal while the page kept showing
     // the static "Loading…" placeholders.
     container.innerHTML = html;
+    if (pageId === 'cBiurTefillah') ensureBiurCovers(container);
     hydrateImages(container);
     applyWeekState(container);
     applyAltCrumb(container, pageId, branch ?? pageId);

@@ -65,7 +65,9 @@ class BiurTefillahTest extends TestCase
                 ->assertSee('No file yet', false)
                 ->assertSee('window.chunkedSend(f', false)
                 ->assertSee('id="swapReplace"', false)
+                ->assertSee('The cover a school downloads is the first page of that PDF.', false)
                 ->assertDontSee('Add beside', false)
+                ->assertDontSee('name="cover"', false)
                 ->assertDontSee('>Covers<', false);
             $html = $page->getContent();
             $this->assertSame(1, substr_count($html, 'window.chunkedUpload = async function'));

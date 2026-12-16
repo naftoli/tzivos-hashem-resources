@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\File;
  * The eight Biur Tefillah grade PDFs. The public site opens pirush-hamilos/<slug>.pdf
  * (see src/data/static/TEFPDF.json), so each grade keeps that one filename.
  * A new PDF replaces the one already there. The previous PDF is kept, so it can be put back.
+ *
+ * The cover a school downloads is the first page of this same PDF, taken when they
+ * download it. Replacing the PDF replaces the cover. There is no separate cover file.
  */
 class BiurTefillah
 {
