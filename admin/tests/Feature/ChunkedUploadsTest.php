@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Page;
 use App\Models\PageBlock;
+use App\Models\PageFileRule;
 use App\Models\Site;
 use App\Models\Upload;
 use App\Models\User;
@@ -22,8 +23,11 @@ class ChunkedUploadsTest extends TestCase
     use RefreshDatabase;
 
     private User $admin;
+
     private User $staff;
+
     private PageBlock $block;
+
     private Page $page;
 
     protected function setUp(): void
@@ -256,7 +260,7 @@ class ChunkedUploadsTest extends TestCase
 
         $new = Upload::where('original_name', 'fresh.pdf')->firstOrFail();
         $this->assertSame($pdf, Storage::disk('public')->get($new->stored_path));
-        $this->assertTrue((bool) \App\Models\PageFileRule::where('ref', 'link:pdfs/i666orders.pdf')->first()->removed);
+        $this->assertTrue((bool) PageFileRule::where('ref', 'link:pdfs/i666orders.pdf')->first()->removed);
         $this->assertSame([], glob(ChunkedUploads::root().'/*/*') ?: []);
 
         $id2 = $this->sendInPieces($this->admin, 'extra.pdf', $this->pdf(2100));
@@ -310,5 +314,9 @@ class ChunkedUploadsTest extends TestCase
         $pdfs = $this->actingAs($this->admin)->get(route('admin.pages.block.files', [$this->page, $this->block]))->assertOk()->getContent();
         $this->assertStringContainsString('window.chunkedSend(f', $pdfs);
         $this->assertStringContainsString('id="swapProgress"', $pdfs);
+
+        $biur = $this->actingAs($this->admin)->get(route('admin.biur-tefillah'))->assertOk()->getContent();
+        $this->assertSame(1, substr_count($biur, 'window.chunkedUpload = async function'), 'one copy of the helper');
+        $this->assertStringContainsString('window.chunkedSend(f', $biur);
     }
 }
