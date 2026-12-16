@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminAccessRequestController;
+use App\Http\Controllers\Admin\LanguageController;
 use App\Http\Controllers\Admin\MashpiaRoleMapController;
 use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\RoleController;
@@ -75,6 +76,12 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:hq_admin,hq_staff')->group(function () {
         // One piece of a big file, sent in small pieces so no request goes over the server's upload size limit
         Route::post('/admin/uploads/chunk', [\App\Http\Controllers\Admin\ChunkedUploadController::class, 'store'])->name('admin.uploads.chunk');
+        Route::get('/admin/languages', [LanguageController::class, 'index'])->name('admin.languages');
+        Route::post('/admin/languages', [LanguageController::class, 'store'])->name('admin.languages.store');
+        Route::get('/admin/languages/{language}', [LanguageController::class, 'show'])->name('admin.languages.show');
+        Route::get('/admin/languages/{language}/sheet', [LanguageController::class, 'sheet'])->name('admin.languages.sheet');
+        Route::post('/admin/languages/{language}', [LanguageController::class, 'upload'])->name('admin.languages.upload');
+        Route::put('/admin/languages/{language}/files/{upload}', [LanguageController::class, 'updateFile'])->name('admin.languages.files.update');
         Route::get('/admin/library', [\App\Http\Controllers\Admin\LibraryController::class, 'index'])->name('admin.library');
         Route::post('/admin/library/topics', [\App\Http\Controllers\Admin\LibraryController::class, 'addTopic'])->name('admin.library.topics.add');
         Route::delete('/admin/library/topics', [\App\Http\Controllers\Admin\LibraryController::class, 'removeTopic'])->name('admin.library.topics.remove');
@@ -148,6 +155,8 @@ Route::middleware(\App\Http\Middleware\ApiPageAccess::class)->group(function () 
     Route::get('/api/content/search', [ApiContentController::class, 'search'])->name('api.content.search');
     Route::get('/api/content/files/{upload}', [ApiContentController::class, 'file'])->whereNumber('upload')->name('api.content.file');
     Route::get('/api/content/bar', [ApiContentController::class, 'bar'])->name('api.content.bar');
+    Route::get('/api/content/languages', [ApiContentController::class, 'languages'])->name('api.content.languages');
+    Route::get('/api/content/languages/{language}', [ApiContentController::class, 'language'])->whereNumber('language')->name('api.content.language');
 });
 
 // Uploaded files, at the address the app gives them (signed in + allowed level + inside its dates)

@@ -53,11 +53,27 @@
     @endif
 
     <div class="tiles">
+        @php
+            $languageNotices = $u->canEditPages()
+                ? \App\Models\Language::query()->where('site_id', $siteNow->id)->orderBy('name')->get()->filter(function ($language) use ($u) {
+                    return $language->sheetUsers()->where('users.id', $u->id)->exists() && $language->missingEnglishCount() > 0;
+                })
+                : collect();
+        @endphp
+        @foreach ($languageNotices as $notice)
+            <div class="error">English words on the site changed for {{ $notice->name }}. <a href="{{ route('admin.languages.show', $notice) }}">Download a new sheet</a> so the new words can be translated.</div>
+        @endforeach
+
         @if ($u->canEditPages())
             <a class="tile" href="{{ route('admin.pages') }}">
                 <div class="ic" style="background:#e1f0ff;color:#3699ff"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg></div>
                 <h3>Site pages</h3>
                 <p>{{ $siteNow->name }}: {{ \App\Models\Page::where('site_id', $siteNow->id)->count() }} pages · {{ \App\Models\PageBlock::where('site_id', $siteNow->id)->count() }} parts</p>
+            </a>
+            <a class="tile" href="{{ route('admin.languages') }}">
+                <div class="ic" style="background:#eee5ff;color:#8950fc"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.8 3.8 6 3.8 9s-1.3 6.2-3.8 9c-2.5-2.8-3.8-6-3.8-9s1.3-6.2 3.8-9z"/></svg></div>
+                <h3>Languages</h3>
+                <p>{{ \App\Models\Language::where('site_id', $siteNow->id)->count() }} added · English is the default</p>
             </a>
         @endif
         @if ($u->canUpload())

@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { HashRouter, Navigate, Route, Routes, useParams, useSearchParams } from 'react-router-dom';
 import { Header } from '@/components/Header';
+import { LanguageProvider } from '@/components/LanguageProvider';
 import { ScheduleModalProvider } from '@/components/ScheduleModal';
 import { LightboxProvider } from '@/components/Lightbox';
 import { ContentPage } from '@/components/pages/ContentPage';
@@ -65,15 +66,17 @@ function AppShell() {
 export function App() {
   return (
     <HashRouter>
-      <ScheduleModalProvider>
-        <LightboxProvider>
-          <Routes>
-            <Route path="/" element={<Navigate to="/home" replace />} />
-            <Route path="/:pageId" element={<AppShell />} />
-            <Route path="*" element={<Navigate to="/home" replace />} />
-          </Routes>
-        </LightboxProvider>
-      </ScheduleModalProvider>
+      <LanguageProvider>
+        <ScheduleModalProvider>
+          <LightboxProvider>
+            <Routes>
+              <Route path="/" element={<Navigate to="/home" replace />} />
+              <Route path="/:pageId" element={<AppShell />} />
+              <Route path="*" element={<Navigate to="/home" replace />} />
+            </Routes>
+          </LightboxProvider>
+        </ScheduleModalProvider>
+      </LanguageProvider>
     </HashRouter>
   );
 }

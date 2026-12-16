@@ -19,6 +19,16 @@
                 @csrf
                 @method('PUT')
                 @include('admin.uploads._fields', ['upload' => $upload])
+                <div class="field">
+                    <label for="language_label">Language</label>
+                    <p style="margin:0 0 8px;color:#7e8299">Detected from the file: {{ $upload->detected_language ?: 'Not set' }}. A picture or a scan has no text to read, so it stays unset until you choose one.</p>
+                    <select id="language_label" name="language_label" style="width:320px;max-width:100%">
+                        <option value="" @selected(old('language_label', $upload->language_label) === null || old('language_label', $upload->language_label) === '')>Not set</option>
+                        @foreach ($languageChoices as $choice)
+                            <option value="{{ $choice }}" @selected(old('language_label', $upload->language_label) === $choice)>{{ $choice }}</option>
+                        @endforeach
+                    </select>
+                </div>
                 <button type="submit" class="btn">Save</button>
                 <a href="{{ route('admin.uploads') }}" class="btn light" style="text-decoration:none">Cancel</a>
             </form>

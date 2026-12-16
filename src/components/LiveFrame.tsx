@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLanguage } from '@/components/LanguageProvider';
 
 interface LiveFrameProps {
   /** Iframe src. Passing null/undefined keeps the frame unmounted (e.g. marking before a tool is picked). */
@@ -24,6 +25,7 @@ interface LiveFrameProps {
  * shows a "still loading, open in a new tab" fallback after 8s.
  */
 export function LiveFrame({ src, title, label, openHref, injectCss, fitMode = 'default', className }: LiveFrameProps) {
+  const { t } = useLanguage();
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [loaded, setLoaded] = useState(false);
   const [slow, setSlow] = useState(false);
@@ -98,7 +100,7 @@ export function LiveFrame({ src, title, label, openHref, injectCss, fitMode = 'd
           <span className="lf-lab">{label}</span>
           {openHref && (
             <a className="lf-open" href={openHref} target="_blank" rel="noopener">
-              Open full screen &#8599;
+              {t('Open full screen')} &#8599;
             </a>
           )}
         </div>
@@ -107,16 +109,16 @@ export function LiveFrame({ src, title, label, openHref, injectCss, fitMode = 'd
             <div className="lf-msg">
               {slow ? (
                 <>
-                  Still loading&hellip; if nothing appears,{' '}
+                  {t('Still loading… if nothing appears,')}{' '}
                   <a href={openHref ?? src ?? '#'} target="_blank" rel="noopener">
-                    open it in a new tab
+                    {t('open it in a new tab')}
                   </a>
                   .
                 </>
               ) : src ? (
-                'Loading…'
+                t('Loading…')
               ) : (
-                'Pick a tool above to open it here.'
+                t('Pick a tool above to open it here.')
               )}
             </div>
           )}

@@ -1,3 +1,4 @@
+import type { LanguageFile, LanguagePack, SiteLanguage } from '@/lib/languages';
 import { phpUrl } from '@/lib/phpUrl';
 import type { SearchEntry } from '@/lib/search';
 
@@ -45,6 +46,38 @@ export async function fetchRemotePageHtml(pageId: string): Promise<string | null
  * Search results the signed-in person is allowed to see, or null when the admin
  * can't be reached (the caller then uses the built-in search list).
  */
+/** Languages staff added, or null when the admin can't be reached. */
+export async function fetchLanguages(): Promise<SiteLanguage[] | null> {
+  const response = await ask('languages=1');
+  if (!response?.ok) return null;
+  try {
+    const data = (await response.json()) as { languages?: SiteLanguage[] };
+    return Array.isArray(data.languages) ? data.languages : null;
+  } catch {
+    return null;
+  }
+}
+
+/** One language's translations and files, or null when the admin can't be reached. */
+export async function fetchLanguage(id: number): Promise<LanguagePack | null> {
+  const response = await ask(`language=${encodeURIComponent(String(id))}`);
+  if (!response?.ok) return null;
+  try {
+    const data = (await response.json()) as Partial<LanguagePack>;
+    if (typeof data.name !== 'string' || !data.strings || typeof data.strings !== 'object') return null;
+    const files: LanguageFile[] = Array.isArray(data.files) ? data.files : [];
+    return {
+      id: typeof data.id === 'number' ? data.id : id,
+      name: data.name,
+      rtl: Boolean(data.rtl),
+      strings: data.strings,
+      files,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchRemoteSearch(query: string): Promise<RemoteSearchHit[] | null> {
   const response = await ask(`q=${encodeURIComponent(query)}`);
   if (!response?.ok) return null;

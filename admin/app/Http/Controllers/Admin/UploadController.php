@@ -8,6 +8,7 @@ use App\Models\Upload;
 use App\Models\UploadPermission;
 use App\Models\User;
 use App\Support\CurrentSite;
+use App\Support\FileLanguage;
 use App\Support\HebrewDate;
 use App\Support\SiteUrl;
 use Carbon\Carbon;
@@ -158,10 +159,15 @@ class UploadController extends Controller
     public function edit(Request $request, Upload $upload)
     {
         $this->authorizeEdit($request, $upload);
+        if ($upload->language_checked_at === null) {
+            FileLanguage::inspect($upload);
+            $upload->refresh();
+        }
 
         return view('admin.uploads.edit', [
             'upload' => $upload->load(['permissions', 'pageBlock.page']),
             'perms' => $this->formDefaults($upload),
+            'languageChoices' => FileLanguage::choices($upload->site_id),
         ]);
     }
 
@@ -180,6 +186,9 @@ class UploadController extends Controller
             $upload->update(['page_url' => $page['url'], 'page_key' => $page['key'], 'page_block_id' => $this->pickedBlock($request, $page), 'file_type' => $request->input('file_type') ?: null]);
             $upload->permissions()->delete();
             $upload->permissions()->createMany($rows);
+            if ($request->exists('language_label')) {
+                app(LanguageController::class)->assign($request, $upload);
+            }
         });
 
         return redirect()->route('admin.uploads')->with('status', "Saved {$upload->original_name}.");

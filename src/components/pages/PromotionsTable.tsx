@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useLanguage } from '@/components/LanguageProvider';
 import { fetchPromotions, sortPromotions, type Promotion, type PromotionSortKey } from '@/lib/promotions';
 
 /**
@@ -19,11 +20,18 @@ import { fetchPromotions, sortPromotions, type Promotion, type PromotionSortKey 
 
 const SORT_KEYS: PromotionSortKey[] = ['sort_name', 'was_ord', 'now_ord', 'when_jd'];
 
+function showPromotionError(error: string, t: (english: string) => string): string {
+  const prefix = 'No promotions yet this month';
+  if (error.startsWith(prefix)) return t(prefix) + error.slice(prefix.length);
+  return t(error);
+}
+
 function isSortKey(v: string | null): v is PromotionSortKey {
   return v !== null && (SORT_KEYS as string[]).includes(v);
 }
 
 export function PromotionsTable() {
+  const { t } = useLanguage();
   const [monthLabel, setMonthLabel] = useState('');
   const [rows, setRows] = useState<Promotion[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +73,7 @@ export function PromotionsTable() {
   return (
     <>
       <div className="sh" id="promoMonth">
-        {monthLabel || 'This month'}
+        {monthLabel.startsWith('This month') ? t('This month') + monthLabel.slice('This month'.length) : t('This month')}
       </div>
       <table className="tbl">
         <thead>
@@ -76,7 +84,7 @@ export function PromotionsTable() {
               aria-sort={sortKey === 'sort_name' ? (sortDir > 0 ? 'ascending' : 'descending') : undefined}
               onClick={() => onHeaderClick('sort_name')}
             >
-              Soldier
+              {t('Soldier')}
               <span className="so">{sortKey === 'sort_name' ? (sortDir > 0 ? '▲' : '▼') : ''}</span>
             </th>
             <th
@@ -85,7 +93,7 @@ export function PromotionsTable() {
               aria-sort={sortKey === 'was_ord' ? (sortDir > 0 ? 'ascending' : 'descending') : undefined}
               onClick={() => onHeaderClick('was_ord')}
             >
-              Was
+              {t('Was')}
               <span className="so">{sortKey === 'was_ord' ? (sortDir > 0 ? '▲' : '▼') : ''}</span>
             </th>
             <th
@@ -94,7 +102,7 @@ export function PromotionsTable() {
               aria-sort={sortKey === 'now_ord' ? (sortDir > 0 ? 'ascending' : 'descending') : undefined}
               onClick={() => onHeaderClick('now_ord')}
             >
-              Now
+              {t('Now')}
               <span className="so">{sortKey === 'now_ord' ? (sortDir > 0 ? '▲' : '▼') : ''}</span>
             </th>
             <th
@@ -103,7 +111,7 @@ export function PromotionsTable() {
               aria-sort={sortKey === 'when_jd' ? (sortDir > 0 ? 'ascending' : 'descending') : undefined}
               onClick={() => onHeaderClick('when_jd')}
             >
-              When
+              {t('When')}
               <span className="so">{sortKey === 'when_jd' ? (sortDir > 0 ? '▲' : '▼') : ''}</span>
             </th>
           </tr>
@@ -111,12 +119,12 @@ export function PromotionsTable() {
         <tbody id="promoRows">
           {loading && (
             <tr>
-              <td colSpan={4}>Loading this month’s promotions…</td>
+              <td colSpan={4}>{t('Loading this month’s promotions…')}</td>
             </tr>
           )}
           {error && rows && rows.length === 0 && (
             <tr>
-              <td colSpan={4}>{error}</td>
+              <td colSpan={4}>{showPromotionError(error, t)}</td>
             </tr>
           )}
           {!loading &&

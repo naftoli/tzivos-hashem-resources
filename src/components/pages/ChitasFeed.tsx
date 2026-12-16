@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLanguage } from '@/components/LanguageProvider';
 
 const ENDPOINT = '/mobile/news/ajax/getPosts.php';
 
@@ -20,6 +21,7 @@ function fmtDate(s: string | undefined): string {
  * monolith's news script, rendered as React instead of innerHTML patching.
  */
 export function ChitasFeed() {
+  const { t } = useLanguage();
   const [posts, setPosts] = useState<ChitasPost[] | null>(null);
   const [error, setError] = useState(false);
   const [empty, setEmpty] = useState(false);
@@ -69,11 +71,11 @@ export function ChitasFeed() {
     return (
       <div className="chfeed" id="chFeed">
         <div className="note" id="chFeedMsg">
-          <b>Couldn’t load</b>The feed didn’t answer —{' '}
+          <b>{t('Couldn’t load')}</b>{t('The feed didn’t answer —')}{' '}
           <a href="/mobile/news/" target="_blank" rel="noopener">
-            open the news page
+            {t('open the news page')}
           </a>{' '}
-          instead.
+          {t('instead.')}
         </div>
       </div>
     );
@@ -83,7 +85,7 @@ export function ChitasFeed() {
     return (
       <div className="chfeed" id="chFeed">
         <div className="note" id="chFeedMsg">
-          <b>Nothing posted yet</b>The feed has no posts right now.
+          <b>{t('Nothing posted yet')}</b>{t('The feed has no posts right now.')}
         </div>
       </div>
     );
@@ -93,7 +95,7 @@ export function ChitasFeed() {
     return (
       <div className="chfeed" id="chFeed">
         <div className="note" id="chFeedMsg">
-          <b>Loading</b>Pulling today’s Chitas from the news feed…
+          <b>{t('Loading')}</b>{t('Pulling today’s Chitas from the news feed…')}
         </div>
       </div>
     );
