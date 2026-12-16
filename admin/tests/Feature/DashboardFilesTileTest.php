@@ -30,7 +30,7 @@ class DashboardFilesTileTest extends TestCase
         $this->actingAs($admin)->get(route('dashboard'))->assertOk()
             ->assertSee('<a class="tile" href="'.route('admin.files').'">', false)
             ->assertSee('<h3>Files</h3>', false)
-            ->assertSeeInOrder(['<h3>Upload Full Hachayols</h3>', '<h3>Files</h3>', '<h3>User roles</h3>'], false);
+            ->assertSeeInOrder(['<h3>Mass Upload</h3>', '<h3>Files</h3>', '<h3>User roles</h3>'], false);
         $this->actingAs($admin)->get(route('admin.files'))->assertOk();
     }
 

@@ -1,7 +1,7 @@
 @extends('layouts.admin')
 
-@section('title', 'Upload Full Hachayols | Resources Admin')
-@section('page-title', 'Upload Full Hachayols')
+@section('title', 'Mass Upload | Resources Admin')
+@section('page-title', 'Mass Upload')
 
 @section('content')
     @if (session('status'))
@@ -12,7 +12,7 @@
     @endif
 
     <div class="card">
-        <div class="card-head"><h2>Upload Full Hachayols</h2></div>
+        <div class="card-head"><h2>Mass Upload</h2></div>
         <div class="card-body">
             @include('admin.hachayols._picker')
         </div>

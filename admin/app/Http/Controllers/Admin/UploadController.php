@@ -12,8 +12,10 @@ use App\Support\HebrewDate;
 use App\Support\SiteUrl;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class UploadController extends Controller
@@ -55,7 +57,7 @@ class UploadController extends Controller
     {
         $request->validate([
             'page_url' => ['required', 'string', 'max:1000'],
-            'file_type' => ['required', 'string', \Illuminate\Validation\Rule::in(array_keys(Upload::TYPES))],
+            'file_type' => ['required', 'string', Rule::in(array_keys(Upload::TYPES))],
             'files' => ['required', 'array', 'min:1'],
             'files.*' => ['file', 'max:102400'], // 100 MB each
         ], ['page_url.required' => 'Paste the address of the page on the site.', 'file_type.required' => 'Choose the file type.', 'file_type.in' => 'Choose the file type.']);
@@ -66,35 +68,75 @@ class UploadController extends Controller
 
         DB::transaction(function () use ($request, $page, $rows, &$saved) {
             foreach ($request->file('files') as $file) {
-                $name = basename(str_replace('\\', '/', $file->getClientOriginalName()));
-                $stored = $file->storeAs('uploads/' . $page['key'], Str::random(8) . '-' . $name, 'public');
-                $upload = Upload::create([
-                    'site_id' => $page['block']->site_id,
-                    'original_name' => $name,
-                    'stored_path' => $stored,
-                    'size' => $file->getSize(),
-                    'mime_type' => $file->getClientMimeType(),
-                    'page_url' => $page['url'],
-                    'page_key' => $page['key'],
-                    'page_block_id' => $this->pickedBlock($request, $page),
-                    'uploaded_by' => $request->user()->id,
-                    'file_type' => $request->input('file_type'),
-                    'approval_status' => Upload::approvalStatusFor($request->user()),
-                ]);
-                $upload->permissions()->createMany($rows);
+                $this->keep($request, $file, $page, $rows);
                 $saved++;
             }
         });
 
         $status = Upload::approvalStatusFor($request->user()) === Upload::APPROVAL_PENDING
-            ? "Uploaded {$saved} file(s) for " . SiteUrl::label($page['block']) . '. They will show on the site after an HQ admin approves them.'
-            : "Uploaded {$saved} file(s) for " . SiteUrl::label($page['block']) . '.';
+            ? "Uploaded {$saved} file(s) for ".SiteUrl::label($page['block']).'. They will show on the site after an HQ admin approves them.'
+            : "Uploaded {$saved} file(s) for ".SiteUrl::label($page['block']).'.';
 
-        if ($request->expectsJson()) {   // Upload Full Hachayols › Many files sends them a few at a time
+        if ($request->expectsJson()) {   // Mass Upload › one page sends them a few at a time
             return response()->json(['ok' => true, 'saved' => $saved, 'message' => $status]);
         }
 
         return redirect()->route('admin.uploads')->with('status', $status);
+    }
+
+    /**
+     * Save files that Mass Upload has already placed, each on its own page.
+     *
+     * @param  list<array{file:UploadedFile, page_url:string, name:string}>  $placed
+     */
+    public function saveOntoPages(Request $request, array $placed): int
+    {
+        $request->validate([
+            'file_type' => ['required', 'string', Rule::in(array_keys(Upload::TYPES))],
+        ], ['file_type.required' => 'Choose the file type.', 'file_type.in' => 'Choose the file type.']);
+        $rows = $this->permissionRows($request);
+        $ready = [];
+        foreach ($placed as $one) {
+            $page = SiteUrl::parse($one['page_url']);
+            if (is_string($page)) {
+                throw ValidationException::withMessages(['rows' => $one['name'].': '.$page]);
+            }
+            $ready[] = [$one, $page];
+        }
+        $saved = 0;
+
+        DB::transaction(function () use ($request, $ready, $rows, &$saved) {
+            foreach ($ready as [$one, $page]) {
+                $this->keep($request, $one['file'], $page, $rows, $one['name']);
+                $saved++;
+            }
+        });
+
+        return $saved;
+    }
+
+    /** @param  array{url:string, key:string, block:PageBlock}  $page */
+    private function keep(Request $request, UploadedFile $file, array $page, array $rows, ?string $name = null): Upload
+    {
+        $name = basename(str_replace('\\', '/', $name ?? $file->getClientOriginalName()));
+        $stored = $file->storeAs('uploads/'.$page['key'], Str::random(8).'-'.$name, 'public');
+
+        $upload = Upload::create([
+            'site_id' => $page['block']->site_id,
+            'original_name' => $name,
+            'stored_path' => $stored,
+            'size' => $file->getSize(),
+            'mime_type' => $file->getClientMimeType(),
+            'page_url' => $page['url'],
+            'page_key' => $page['key'],
+            'page_block_id' => $this->pickedBlock($request, $page),
+            'uploaded_by' => $request->user()->id,
+            'file_type' => $request->input('file_type'),
+            'approval_status' => Upload::approvalStatusFor($request->user()),
+        ]);
+        $upload->permissions()->createMany($rows);
+
+        return $upload;
     }
 
     public function approve(Request $request, Upload $upload)
@@ -116,6 +158,7 @@ class UploadController extends Controller
     public function edit(Request $request, Upload $upload)
     {
         $this->authorizeEdit($request, $upload);
+
         return view('admin.uploads.edit', [
             'upload' => $upload->load(['permissions', 'pageBlock.page']),
             'perms' => $this->formDefaults($upload),
@@ -128,7 +171,7 @@ class UploadController extends Controller
         // Older uploads have no type yet: they may stay "Not set" until someone picks one
         $request->validate([
             'page_url' => ['required', 'string', 'max:1000'],
-            'file_type' => [$upload->file_type === null ? 'nullable' : 'required', 'string', \Illuminate\Validation\Rule::in(array_keys(Upload::TYPES))],
+            'file_type' => [$upload->file_type === null ? 'nullable' : 'required', 'string', Rule::in(array_keys(Upload::TYPES))],
         ], ['page_url.required' => 'Paste the address of the page on the site.', 'file_type.required' => 'Choose the file type.', 'file_type.in' => 'Choose the file type.']);
         $page = $this->page($request);
         $rows = $this->permissionRows($request);
@@ -175,6 +218,7 @@ class UploadController extends Controller
     public function checkUrl(Request $request)
     {
         $r = SiteUrl::parse($request->query('url'));
+
         return is_string($r)
             ? response()->json(['ok' => false, 'message' => $r])
             : response()->json(['ok' => true, 'label' => SiteUrl::label($r['block']), 'key' => $r['key']]);
@@ -184,6 +228,7 @@ class UploadController extends Controller
     public function sitePart(string $key)
     {
         $b = PageBlock::with('page')->where('site_id', CurrentSite::id())->where('block_key', $key)->firstOrFail();
+
         return response()->json(['key' => $b->block_key, 'id' => $b->id, 'label' => SiteUrl::label($b), 'url' => SiteUrl::forKey($b->block_key), 'html' => $b->html]);
     }
 
@@ -198,10 +243,10 @@ class UploadController extends Controller
     public function hebrew(Request $request)
     {
         $d = HebrewDate::toSecular((int) $request->query('d'), (int) $request->query('m'), (int) $request->query('y'));
+
         return response()->json($d ? ['ok' => true, 'date' => $d, 'label' => Carbon::parse($d)->format('D, M j, Y')]
             : ['ok' => false, 'message' => "That Hebrew date doesn't exist in that year."]);
     }
-
 
     private function authorizeDelete(Request $request, Upload $upload): void
     {
@@ -235,6 +280,7 @@ class UploadController extends Controller
         if (is_string($r)) {
             throw ValidationException::withMessages(['page_url' => $r]);
         }
+
         return $r;
     }
 
@@ -242,6 +288,7 @@ class UploadController extends Controller
     private function pickedBlock(Request $request, array $page): int
     {
         $id = (int) $request->input('page_block_id');
+
         return ($id && $id === $page['block']->id) ? $id : $page['block']->id;
     }
 
@@ -273,7 +320,7 @@ class UploadController extends Controller
                     if (! $date) {
                         throw ValidationException::withMessages(['perm' => "{$label}: the Hebrew {$what} date doesn't exist. Check the day, month and year."]);
                     }
-                    $row[$which . '_hebrew'] = HebrewDate::label((int) $f['hd'], (int) $f['hm'], (int) $f['hy']);
+                    $row[$which.'_hebrew'] = HebrewDate::label((int) $f['hd'], (int) $f['hm'], (int) $f['hy']);
                 } else {
                     $date = $f['date'] ?? '';
                     if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || ! strtotime($date)) {
@@ -285,13 +332,14 @@ class UploadController extends Controller
                     throw ValidationException::withMessages(['perm' => "{$label}: choose the {$what} time."]);
                 }
                 $row[$col] = Carbon::createFromFormat('Y-m-d H:i', "{$date} {$time}", $tz)->utc();
-                $row[$which . '_entered_as'] = $hebrew ? 'hebrew' : 'secular';
+                $row[$which.'_entered_as'] = $hebrew ? 'hebrew' : 'secular';
             }
             if ($mode === 'limited' && $row['ends_at']->lte($row['starts_at'])) {
                 throw ValidationException::withMessages(['perm' => "{$label}: the end has to be after the start."]);
             }
             $rows[] = $row;
         }
+
         return $rows;
     }
 
@@ -307,7 +355,7 @@ class UploadController extends Controller
                 $dt = $p?->{$col}?->copy()->timezone($tz);
                 $heb = $dt ? HebrewDate::fromSecular($dt->toDateString()) : [null, null, null];
                 $v[$which] = [
-                    'kind' => $p?->{$which . '_entered_as'} ?? 'secular',
+                    'kind' => $p?->{$which.'_entered_as'} ?? 'secular',
                     'date' => $dt?->toDateString() ?? '',
                     'time' => $dt?->format('H:i') ?? ($which === 'start' ? '00:00' : '23:59'),
                     'hd' => $heb[0], 'hm' => $heb[1], 'hy' => $heb[2],
@@ -315,6 +363,7 @@ class UploadController extends Controller
             }
             $out[$role] = $v;
         }
+
         return $out;
     }
 }

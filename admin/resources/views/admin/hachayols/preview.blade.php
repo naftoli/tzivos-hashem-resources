@@ -1,7 +1,7 @@
 @extends('layouts.admin')
 
-@section('title', 'Hachayol preview | Resources Admin')
-@section('page-title', 'Upload Full Hachayols')
+@section('title', 'Mass Upload | Resources Admin')
+@section('page-title', 'Mass Upload')
 
 @push('head')
 <style>

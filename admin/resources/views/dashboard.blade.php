@@ -70,7 +70,7 @@
         @if ($u->isHQ())
             <a class="tile" href="{{ route('admin.hachayols') }}">
                 <div class="ic" style="background:#ffe2e5;color:#f64e60"><svg viewBox="0 0 24 24"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H11v17H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 4.5A1.5 1.5 0 0 0 18.5 3H13v17h5.5a1.5 1.5 0 0 0 1.5-1.5z"/><path d="M7 7h1.5M7 10.5h1.5M15.5 7H17"/></svg></div>
-                <h3>Upload Full Hachayols</h3>
+                <h3>Mass Upload</h3>
                 <p>PDFs or a whole folder</p>
             </a>
         @endif

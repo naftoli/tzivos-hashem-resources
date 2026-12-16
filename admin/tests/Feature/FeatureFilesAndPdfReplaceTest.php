@@ -24,7 +24,9 @@ class FeatureFilesAndPdfReplaceTest extends TestCase
     use RefreshDatabase;
 
     private Page $page;
+
     private User $admin;
+
     private Site $site;
 
     protected function setUp(): void
@@ -311,7 +313,10 @@ class FeatureFilesAndPdfReplaceTest extends TestCase
         $html = $this->actingAs($this->admin)->get(route('admin.hachayols'))->assertOk()->getContent();
 
         $this->assertStringContainsString('Choose PDFs', $html);   // whole Hachayols, as before
-        $this->assertStringContainsString('Many files for one feature', $html);
+        $this->assertStringContainsString('Many files', $html);
+        $this->assertStringContainsString('Send all of these to one page', $html);
+        $this->assertStringContainsString('Not sure', $html);
+        $this->assertStringContainsString(route('admin.hachayols.files.sort'), $html);
         $this->assertStringContainsString('id="bfFiles" multiple', $html);
         $this->assertStringContainsString('id="bfFolder" webkitdirectory', $html);
         $this->assertStringContainsString('action="'.route('admin.uploads.store').'"', $html);

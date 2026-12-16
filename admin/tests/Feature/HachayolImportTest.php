@@ -10,8 +10,8 @@ use App\Support\CurrentSite;
 use App\Support\Hachayol\HachayolParser;
 use App\Support\Hachayol\HachayolSite;
 use App\Support\Hachayol\PdfTools;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -103,10 +103,11 @@ class HachayolImportTest extends TestCase
     {
         foreach (['hq_admin', 'hq_staff'] as $role) {
             $page = $this->actingAs($this->user($role))->get('/admin/hachayols')->assertOk();
-            $page->assertSee('<title>Upload Full Hachayols | Resources Admin</title>', false)
+            $page->assertSee('<title>Mass Upload | Resources Admin</title>', false)
                 ->assertSee('webkitdirectory', false)->assertSee('Choose a folder')->assertSee('Choose PDFs')
-                ->assertSee('data-analyze="'.route('admin.hachayols.analyze').'"', false);
-            $this->assertMatchesRegularExpression('#<a class="item\s+on\s*" href="'.preg_quote(route('admin.hachayols'), '#').'" title="Upload Full Hachayols">#', $page->getContent(), 'its sidebar button is lit');
+                ->assertSee('data-analyze="'.route('admin.hachayols.analyze').'"', false)
+                ->assertDontSee('Upload Full Hachayols', false);
+            $this->assertMatchesRegularExpression('#<a class="item\s+on\s*" href="'.preg_quote(route('admin.hachayols'), '#').'" title="Mass Upload">#', $page->getContent(), 'its sidebar button is lit');
             $this->assertMatchesRegularExpression('#<a class="item\s*" href="'.preg_quote(route('admin.uploads'), '#').'" title="Upload files">#', $page->getContent(), 'Upload files is not lit');
         }
         $this->post('/logout');
@@ -118,11 +119,11 @@ class HachayolImportTest extends TestCase
         foreach (['hq_admin', 'hq_staff'] as $role) {
             $this->actingAs($this->user($role))->get(route('dashboard'))->assertOk()
                 ->assertSee('<a class="tile" href="'.route('admin.hachayols').'">', false)
-                ->assertSee('<h3>Upload Full Hachayols</h3>', false);
+                ->assertSee('<h3>Mass Upload</h3>', false);
         }
         foreach (['teacher', 'base'] as $role) {
             $res = $this->actingAs($this->user($role))->get(route('dashboard'));
-            $this->assertStringNotContainsString('Upload Full Hachayols', (string) $res->getContent());
+            $this->assertStringNotContainsString('Mass Upload', (string) $res->getContent());
             $this->assertStringNotContainsString(route('admin.hachayols'), (string) $res->getContent());
         }
     }
@@ -131,7 +132,7 @@ class HachayolImportTest extends TestCase
     {
         $page = $this->actingAs($this->user('hq_admin'))->get(route('admin.uploads'))->assertOk();
         $page->assertDontSee('data-mode="hachayol"', false)->assertDontSee('webkitdirectory', false)->assertDontSee('Read and split')
-            ->assertSee('href="'.route('admin.hachayols').'" title="Upload Full Hachayols"', false);   // only the sidebar button
+            ->assertSee('href="'.route('admin.hachayols').'" title="Mass Upload"', false);   // only the sidebar button
     }
 
     public function test_teachers_and_bases_cannot_open_upload_full_hachayols(): void
@@ -148,6 +149,8 @@ class HachayolImportTest extends TestCase
             $this->actingAs($user)->post(route('admin.hachayols.analyze'), ['batch' => self::BATCH])->assertRedirect(route('login'));
             $this->actingAs($user)->get(route('admin.hachayols.preview', self::BATCH))->assertRedirect(route('login'));
             $this->actingAs($user)->post(route('admin.hachayols.publish', self::BATCH))->assertRedirect(route('login'));
+            $this->actingAs($user)->post(route('admin.hachayols.files.sort'), ['batch' => self::BATCH])->assertRedirect(route('login'));
+            $this->actingAs($user)->post(route('admin.hachayols.files.publish', self::BATCH))->assertRedirect(route('login'));
         }
         $this->post(route('admin.hachayols.analyze'), ['batch' => self::BATCH])->assertRedirect(route('login'));
     }
@@ -236,7 +239,7 @@ class HachayolImportTest extends TestCase
         $full = Upload::where('destination', 'pdfs')->where('original_name', '681.pdf')->first();
         $this->assertNotNull($full);
         Storage::disk('public')->assertExists($full->stored_path);
-        $this->assertSame(count(\App\Models\User::ROLES), $full->permissions()->count());
+        $this->assertSame(count(User::ROLES), $full->permissions()->count());
         $this->assertGreaterThanOrEqual(9, Upload::where('mime_type', 'image/jpeg')->count());
 
         // the public site gets them through the content API

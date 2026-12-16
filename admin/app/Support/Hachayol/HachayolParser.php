@@ -32,8 +32,8 @@ class HachayolParser
     }
 
     /**
-     * @param list<string> $raw  page texts in content order (pdftotext -raw)
-     * @param list<string> $read page texts in reading order (pdftotext)
+     * @param  list<string>  $raw  page texts in content order (pdftotext -raw)
+     * @param  list<string>  $read  page texts in reading order (pdftotext)
      */
     public static function parse(array $raw, array $read, string $fileName = ''): array
     {
@@ -43,13 +43,13 @@ class HachayolParser
 
         $issue = null;
         foreach ([$cover, $read[$pages - 1] ?? ''] as $page) {
-            if (preg_match('/^\s*(\d{3,4})\s*$/m', $page, $m)) {
-                $issue = $m[1];
+            if ($n = self::issueOnPage($page)) {
+                $issue = $n;
                 break;
             }
         }
-        if ($issue === null && preg_match('/(?<!\d)(\d{3,4})(?!\d)/', $fileName, $m)) {
-            $issue = $m[1];
+        if ($issue === null && ($n = self::issueInFileName($fileName))) {
+            $issue = $n;
             $warnings[] = 'The issue number was taken from the file name.';
         }
         if ($issue === null) {
@@ -92,6 +92,18 @@ class HachayolParser
         ];
     }
 
+    /** A line that is only the issue number, as printed on the cover and on a feature page */
+    public static function issueOnPage(string $page): ?string
+    {
+        return preg_match('/^\s*(\d{3,4})\s*$/m', $page, $m) ? $m[1] : null;
+    }
+
+    /** The first 3 or 4 digit number in a file name, when the page itself has none */
+    public static function issueInFileName(string $fileName): ?string
+    {
+        return preg_match('/(?<!\d)(\d{3,4})(?!\d)/', $fileName, $m) ? $m[1] : null;
+    }
+
     /** Which feature a contents-list name is, or null for a section that has no page of its own */
     public static function featureOf(string $label): ?string
     {
@@ -126,6 +138,7 @@ class HachayolParser
                     $entries[] = $cur;
                 }
                 $cur = ['start' => (int) $m[1], 'first' => $m[2], 'lines' => []];
+
                 continue;
             }
             if ($cur) {
@@ -198,6 +211,7 @@ class HachayolParser
                 return trim($r2);
             }
         }
+
         // no match: put spaces back between joined words
         return preg_match('/\p{Ll}\p{Lu}/u', $line) && ! str_contains($line, ' ')
             ? (string) preg_replace('/(\p{Ll})(\p{Lu})/u', '$1 $2', $line)
@@ -230,7 +244,7 @@ class HachayolParser
      * A section's text as paragraphs: one paragraph per block of lines; a short line on its own (or starting a block) is a heading.
      * Hebrew lines with vowel points come out jumbled from a PDF, so they are left out (and counted).
      *
-     * @param list<string> $pages
+     * @param  list<string>  $pages
      * @return array{0: list<array{h:bool, text:string}>, 1: int}
      */
     public static function body(array $pages, array $section = []): array
@@ -252,6 +266,7 @@ class HachayolParser
                 }
                 if (self::isPointedHebrew($l)) {
                     $dropped++;
+
                     continue;
                 }
                 if (in_array(self::key($l), $skip, true) && self::key($l) !== '') {
@@ -270,6 +285,7 @@ class HachayolParser
             $k = count($merged) - 1;
             if ($k >= 0 && preg_match('/^\p{Ll}/u', $lines[0]) && ! preg_match('/[.!?"”:]$/u', (string) end($merged[$k]))) {
                 $merged[$k] = array_merge($merged[$k], $lines);
+
                 continue;
             }
             $merged[] = $lines;
@@ -278,6 +294,7 @@ class HachayolParser
             $first = $lines[0];
             if (count($lines) === 1) {
                 $out[] = self::isHeading($first) ? ['h' => true, 'text' => $first] : ['h' => false, 'text' => $first];
+
                 continue;
             }
             if (self::isHeading($first) && ! self::isHeading($lines[1])) {

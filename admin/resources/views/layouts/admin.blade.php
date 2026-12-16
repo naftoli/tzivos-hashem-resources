@@ -26,7 +26,7 @@
         $nav['Content'][] = ['Upload files', route('admin.uploads'), 'uploads', $is('admin.uploads*')];
     }
     if ($u->isHQ()) {
-        $nav['Content'][] = ['Upload Full Hachayols', route('admin.hachayols'), 'hachayols', $is('admin.hachayols*')];
+        $nav['Content'][] = ['Mass Upload', route('admin.hachayols'), 'hachayols', $is('admin.hachayols*')];
     }
     if ($u->isHQAdmin()) {
         $nav['Content'][] = ['Files', route('admin.files'), 'files', $is('admin.files*')];
