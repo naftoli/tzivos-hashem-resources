@@ -91,6 +91,11 @@ Route::middleware('auth')->group(function () {
         Route::post('/admin/pages/{page}/blocks/{block}/files/restore', [\App\Http\Controllers\Admin\PageFileController::class, 'restore'])->name('admin.pages.block.files.restore');
         Route::post('/admin/pages/{page}/blocks/{block}/files', [\App\Http\Controllers\Admin\PageFileController::class, 'store'])->middleware('chunked:files,many')->name('admin.pages.block.files.store');
         Route::post('/admin/pages/{page}/blocks/{block}/files/replace', [\App\Http\Controllers\Admin\PageFileController::class, 'replace'])->middleware(['chunked:pdf', 'chunked:image'])->name('admin.pages.block.files.replace');
+        // Niggunim by the Hebrew year of the Hachayol issue
+        Route::get('/admin/niggunim', [\App\Http\Controllers\Admin\NiggunimController::class, 'index'])->name('admin.niggunim');
+        Route::post('/admin/niggunim/remove', [\App\Http\Controllers\Admin\NiggunimController::class, 'remove'])->name('admin.niggunim.remove');
+        Route::post('/admin/niggunim/restore', [\App\Http\Controllers\Admin\NiggunimController::class, 'restore'])->name('admin.niggunim.restore');
+        Route::post('/admin/niggunim/replace', [\App\Http\Controllers\Admin\NiggunimController::class, 'replace'])->middleware('chunked:file')->name('admin.niggunim.replace');
         // Mass Upload (its own page). The address stays /admin/hachayols.
         Route::get('/admin/hachayols', [\App\Http\Controllers\Admin\HachayolImportController::class, 'index'])->name('admin.hachayols');
         Route::post('/admin/hachayols/files', [\App\Http\Controllers\Admin\HachayolImportController::class, 'sortFile'])->middleware('chunked:file')->name('admin.hachayols.files.sort');
@@ -101,6 +106,11 @@ Route::middleware('auth')->group(function () {
         Route::get('/admin/hachayols/{batch}/{id}/{page}.jpg', [\App\Http\Controllers\Admin\HachayolImportController::class, 'thumb'])->whereNumber('page')->name('admin.hachayols.thumb');
         Route::post('/admin/hachayols/{batch}/publish', [\App\Http\Controllers\Admin\HachayolImportController::class, 'publish'])->name('admin.hachayols.publish');
         Route::delete('/admin/hachayols/{batch}', [\App\Http\Controllers\Admin\HachayolImportController::class, 'discard'])->name('admin.hachayols.discard');
+        // Biur Tefillah: one PDF per grade (Pre-1A through 7th), at the address the site already opens.
+        Route::get('/admin/biur-tefillah', [\App\Http\Controllers\Admin\BiurTefillahController::class, 'index'])->name('admin.biur-tefillah');
+        Route::get('/admin/biur-tefillah/{grade}/file', [\App\Http\Controllers\Admin\BiurTefillahController::class, 'file'])->where('grade', '[A-Za-z0-9]+')->name('admin.biur-tefillah.file');
+        Route::post('/admin/biur-tefillah/{grade}', [\App\Http\Controllers\Admin\BiurTefillahController::class, 'update'])->middleware('chunked:pdf')->where('grade', '[A-Za-z0-9]+')->name('admin.biur-tefillah.update');
+        Route::post('/admin/biur-tefillah/{grade}/restore', [\App\Http\Controllers\Admin\BiurTefillahController::class, 'restore'])->where('grade', '[A-Za-z0-9]+')->name('admin.biur-tefillah.restore');
     });
 
     Route::middleware('role:hq_admin,hq_staff,teacher,base')->group(function () {

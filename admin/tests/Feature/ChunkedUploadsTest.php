@@ -316,6 +316,10 @@ class ChunkedUploadsTest extends TestCase
         $this->assertStringContainsString('id="swapProgress"', $pdfs);
         $this->assertStringContainsString('id="addFiles"', $pdfs);
         $this->assertStringContainsString('window.chunkedSend(form', $pdfs);
+
+        $biur = $this->actingAs($this->admin)->get(route('admin.biur-tefillah'))->assertOk()->getContent();
+        $this->assertSame(1, substr_count($biur, 'window.chunkedUpload = async function'), 'one copy of the helper');
+        $this->assertStringContainsString('window.chunkedSend(f', $biur);
     }
 
     public function test_files_added_on_a_part_in_pieces_are_saved_on_that_part(): void
