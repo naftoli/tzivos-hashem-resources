@@ -73,6 +73,11 @@
                 <h3>Mass Upload</h3>
                 <p>PDFs or a whole folder</p>
             </a>
+            <a class="tile" href="{{ route('admin.biur-tefillah') }}">
+                <div class="ic" style="background:#e1f0ff;color:#3699ff"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M8 7h8M8 11h5"/></svg></div>
+                <h3>Biur Tefillah</h3>
+                <p>One PDF for each grade</p>
+            </a>
         @endif
         @if ($u->isHQAdmin())
             <a class="tile" href="{{ route('admin.files') }}">
