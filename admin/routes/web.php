@@ -90,6 +90,11 @@ Route::middleware('auth')->group(function () {
         Route::delete('/admin/pages/{page}/blocks/{block}/files', [\App\Http\Controllers\Admin\PageFileController::class, 'clear'])->name('admin.pages.block.files.clear');
         Route::post('/admin/pages/{page}/blocks/{block}/files/restore', [\App\Http\Controllers\Admin\PageFileController::class, 'restore'])->name('admin.pages.block.files.restore');
         Route::post('/admin/pages/{page}/blocks/{block}/files/replace', [\App\Http\Controllers\Admin\PageFileController::class, 'replace'])->middleware('chunked:pdf')->name('admin.pages.block.files.replace');
+        // Niggunim by the Hebrew year of the Hachayol issue
+        Route::get('/admin/niggunim', [\App\Http\Controllers\Admin\NiggunimController::class, 'index'])->name('admin.niggunim');
+        Route::post('/admin/niggunim/remove', [\App\Http\Controllers\Admin\NiggunimController::class, 'remove'])->name('admin.niggunim.remove');
+        Route::post('/admin/niggunim/restore', [\App\Http\Controllers\Admin\NiggunimController::class, 'restore'])->name('admin.niggunim.restore');
+        Route::post('/admin/niggunim/replace', [\App\Http\Controllers\Admin\NiggunimController::class, 'replace'])->middleware('chunked:file')->name('admin.niggunim.replace');
         // Mass Upload (its own page). The address stays /admin/hachayols.
         Route::get('/admin/hachayols', [\App\Http\Controllers\Admin\HachayolImportController::class, 'index'])->name('admin.hachayols');
         Route::post('/admin/hachayols/files', [\App\Http\Controllers\Admin\HachayolImportController::class, 'sortFile'])->middleware('chunked:file')->name('admin.hachayols.files.sort');

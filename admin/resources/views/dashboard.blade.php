@@ -78,6 +78,11 @@
                 <h3>Biur Tefillah</h3>
                 <p>One PDF for each grade</p>
             </a>
+            <a class="tile" href="{{ route('admin.niggunim') }}">
+                <div class="ic" style="background:#c9f7f5;color:#1bc5bd"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></div>
+                <h3>Niggunim</h3>
+                <p>By Hebrew year</p>
+            </a>
         @endif
         @if ($u->isHQAdmin())
             <a class="tile" href="{{ route('admin.files') }}">
