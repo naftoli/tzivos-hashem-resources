@@ -107,6 +107,9 @@ class LibraryController extends Controller
             'description' => ['nullable', 'string', 'max:200'],
             'base' => ['required', 'string', 'size:64'],
         ] + $this->demographicRules(), $this->demographicMessages());
+        if ($closed = $this->demographicsClosed($data['demographics'] ?? [])) {
+            return $closed;
+        }
         $name = trim(preg_replace('/\s+/u', ' ', strip_tags($data['name'])) ?? '');
         if ($name === '') {
             return back()->withErrors(['name' => 'Type a name.'])->withInput();
@@ -129,7 +132,8 @@ class LibraryController extends Controller
             return back()->withErrors(['library' => $e->getMessage()])->withInput();
         }
         try {
-            $this->save($request, $parent, $html, $key, $page, $data['demographics'] ?? []);
+            $ticks = CampaignDemographic::editable() ? ($data['demographics'] ?? []) : null;
+            $this->save($request, $parent, $html, $key, $page, $ticks);
         } catch (\InvalidArgumentException $e) {
             return back()->withErrors(['demographics' => $e->getMessage()])->withInput();
         }
@@ -139,6 +143,9 @@ class LibraryController extends Controller
 
     public function updateDemographics(Request $request)
     {
+        if ($closed = $this->demographicsClosed(['closed'])) {
+            return $closed;
+        }
         $data = $request->validate([
             'parent' => ['required', 'string', 'max:100'],
             'go' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9_-]+$/'],
@@ -321,6 +328,21 @@ class LibraryController extends Controller
         }
 
         return $out;
+    }
+
+    /**
+     * While the choice is greyed out, any attempt to set ticks is refused.
+     * An empty list is not a change (disabled boxes are not sent).
+     *
+     * @param  list<mixed>  $picked
+     */
+    private function demographicsClosed(array $picked)
+    {
+        if (CampaignDemographic::editable() || $picked === []) {
+            return null;
+        }
+
+        return back()->withErrors(['demographics' => 'This cannot be changed right now.'])->withInput();
     }
 
     /** @return array<string, mixed> */

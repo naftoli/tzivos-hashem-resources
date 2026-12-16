@@ -18,6 +18,12 @@ class CampaignDemographic extends Model
         'Chabad',
     ];
 
+    /** False while the Library choice is greyed out. config admin.campaign_demographics_editable turns it back on. */
+    public static function editable(): bool
+    {
+        return (bool) config('admin.campaign_demographics_editable');
+    }
+
     protected $fillable = ['site_id', 'campaign_key', 'demographics', 'updated_by'];
 
     protected $casts = ['demographics' => 'array'];

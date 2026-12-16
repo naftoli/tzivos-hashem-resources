@@ -25,6 +25,13 @@
         .lib .add label, .lib details label { display: block; font-size: 12px; color: #7e8299; margin-bottom: 4px; }
         .lib .add fieldset.demos, .lib details fieldset.demos { flex: 1 0 100%; }
         .lib .add fieldset.demos label, .lib details fieldset.demos label { display: inline-flex; align-items: center; gap: 4px; margin: 0 12px 4px 0; font-size: 13px; font-weight: 500; color: #3f4254; }
+        .lib fieldset.demos.is-off,
+        .lib fieldset.demos.is-off legend,
+        .lib fieldset.demos.is-off label { color: #b5b5c3; cursor: default; }
+        .lib fieldset.demos.is-off input { accent-color: #b5b5c3; }
+        .lib .demo-form.is-off .btn,
+        .lib .demo-form.is-off .btn:hover,
+        .lib .demo-form.is-off .btn:disabled { background: #ebedf3; color: #b5b5c3; cursor: default; }
         .lib input[type=text] { height: 38px; padding: 0 10px; border: 1px solid #e4e6ef; border-radius: 6px; font: inherit; }
         .lib details { margin: 6px 0 2px 28px; }
         .lib details form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-top: 8px; }

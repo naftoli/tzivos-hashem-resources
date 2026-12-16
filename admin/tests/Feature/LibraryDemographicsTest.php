@@ -25,6 +25,7 @@ class LibraryDemographicsTest extends TestCase
 
     public function test_staff_save_change_and_see_demographic_ticks_on_campaigns_and_sub_campaigns(): void
     {
+        $this->editingOn();
         $admin = User::factory()->create(['email' => 'hq-demo@example.org', 'role' => 'hq_admin']);
         $staff = User::factory()->create(['email' => 'staff-demo@example.org', 'role' => 'hq_staff']);
         $this->putPages([
@@ -73,9 +74,9 @@ class LibraryDemographicsTest extends TestCase
         $shown = $this->actingAs($admin)->get(route('admin.library'))->assertOk()->getContent();
         $this->assertStringContainsString('<b>Hiskashrus</b><span class="picked">Release Time · Chabad</span>', $shown);
         $hiskForm = $this->demoForm($shown, 'cHiskashrus');
-        $this->assertMatchesRegularExpression('/value="Release Time" checked/', $hiskForm);
-        $this->assertMatchesRegularExpression('/value="Chabad" checked/', $hiskForm);
-        $this->assertDoesNotMatchRegularExpression('/value="Frum" checked/', $hiskForm);
+        $this->assertMatchesRegularExpression('/value="Release Time"\s+checked/', $hiskForm);
+        $this->assertMatchesRegularExpression('/value="Chabad"\s+checked/', $hiskForm);
+        $this->assertDoesNotMatchRegularExpression('/value="Frum"\s+checked/', $hiskForm);
 
         $this->actingAs($admin)->put(route('admin.library.campaigns.demographics'), [
             'parent' => 'cHiskashrus',
@@ -87,8 +88,8 @@ class LibraryDemographicsTest extends TestCase
         $this->assertStringContainsString('<b>The Rebbe Will Find A Way</b><span class="picked">Hebrew school · Heimishe</span>', $shown);
         $this->assertStringContainsString('<b>Hiskashrus</b><span class="picked">Release Time · Chabad</span>', $shown);
         $subForm = $this->demoForm($shown, $sub['go']);
-        $this->assertMatchesRegularExpression('/value="Hebrew school" checked/', $subForm);
-        $this->assertMatchesRegularExpression('/value="Heimishe" checked/', $subForm);
+        $this->assertMatchesRegularExpression('/value="Hebrew school"\s+checked/', $subForm);
+        $this->assertMatchesRegularExpression('/value="Heimishe"\s+checked/', $subForm);
 
         $this->actingAs($admin)->put(route('admin.library.campaigns.demographics'), [
             'parent' => 'campaign',
@@ -147,6 +148,7 @@ class LibraryDemographicsTest extends TestCase
 
     public function test_ticks_stay_on_the_same_campaign_when_the_cards_change(): void
     {
+        $this->editingOn();
         $user = User::factory()->create(['email' => 'hq-keep@example.org', 'role' => 'hq_admin']);
         $this->putPages([
             'campaign' => $this->jsonPage('campaign')['campaign'],
@@ -197,6 +199,7 @@ class LibraryDemographicsTest extends TestCase
 
     public function test_the_public_site_does_not_show_demographics(): void
     {
+        $this->editingOn();
         $staff = User::factory()->create(['email' => 'staff-public@example.org', 'role' => 'hq_staff']);
         $this->putPages([
             'campaign' => $this->jsonPage('campaign')['campaign'],
@@ -237,6 +240,7 @@ class LibraryDemographicsTest extends TestCase
 
     public function test_unknown_mission_types_are_rejected_and_other_roles_cannot_change_ticks(): void
     {
+        $this->editingOn();
         $staff = User::factory()->create(['email' => 'staff-deny@example.org', 'role' => 'hq_staff']);
         $admin = User::factory()->create(['email' => 'hq-deny@example.org', 'role' => 'hq_admin']);
         $this->putPages([
@@ -305,6 +309,97 @@ class LibraryDemographicsTest extends TestCase
         $this->actingAs($staff)->get(route('admin.library'))->assertOk()->assertSee('<b>Hiskashrus</b><span class="picked">Release Time</span>', false);
     }
 
+    public function test_the_demographic_choice_is_grey_and_cannot_be_changed(): void
+    {
+        $this->assertFalse(CampaignDemographic::editable());
+        $staff = User::factory()->create(['email' => 'staff-off@example.org', 'role' => 'hq_staff']);
+        $admin = User::factory()->create(['email' => 'hq-off@example.org', 'role' => 'hq_admin']);
+        $this->putPages([
+            'home' => $this->jsonPage('home')['home'],
+            'campaign' => $this->jsonPage('campaign')['campaign'],
+            'cHiskashrus' => $this->jsonPage('campaign')['cHiskashrus'],
+        ]);
+        $siteId = Site::where('slug', 'resources')->value('id');
+        $sub = Campaigns::subs(PageBlock::where('block_key', 'cHiskashrus')->firstOrFail()->html)[0];
+        CampaignDemographic::put($siteId, 'cHiskashrus', ['Release Time', 'Hebrew school'], $staff->id);
+        CampaignDemographic::put($siteId, $sub['go'], ['Frum'], $staff->id);
+
+        $html = $this->actingAs($staff)->get(route('admin.library'))->assertOk()->getContent();
+        $this->assertStringContainsString('For which demographic', $html);
+        $this->assertStringContainsString('fieldset class="demos is-off"', $html);
+        $this->assertStringContainsString('.lib fieldset.demos.is-off', $html);
+        $this->assertStringContainsString('<b>Hiskashrus</b><span class="picked">Release Time · Hebrew school</span>', $html);
+        $this->assertStringContainsString('<b>'.$sub['name'].'</b><span class="picked">Frum</span>', $html);
+        $this->assertStringContainsString('<button type="submit" class="btn">Add campaign</button>', $html);
+        foreach (CampaignDemographic::CHOICES as $choice) {
+            $this->assertStringContainsString($choice, $html);
+        }
+
+        $form = $this->demoForm($html, 'cHiskashrus');
+        $this->assertMatchesRegularExpression('/<button type="submit" class="btn light" disabled>Save<\/button>/', $form);
+        preg_match_all('/<input[^>]*name="demographics\[\]"[^>]*>/', $form, $inputs);
+        $this->assertCount(7, $inputs[0]);
+        foreach ($inputs[0] as $input) {
+            $this->assertStringContainsString('disabled', $input);
+        }
+        $this->assertMatchesRegularExpression('/value="Release Time"[^>]*disabled[^>]*checked/', $form);
+        $this->assertMatchesRegularExpression('/value="Chabad"[^>]*disabled/', $form);
+        $this->assertDoesNotMatchRegularExpression('/value="Chabad"[^>]*checked/', $form);
+
+        $subForm = $this->demoForm($html, $sub['go']);
+        $this->assertMatchesRegularExpression('/value="Frum"[^>]*disabled[^>]*checked/', $subForm);
+        $this->assertMatchesRegularExpression('/<button type="submit" class="btn light" disabled>Save<\/button>/', $subForm);
+
+        $this->actingAs($admin)->from(route('admin.library'))->put(route('admin.library.campaigns.demographics'), [
+            'parent' => 'campaign', 'go' => 'cHiskashrus', 'demographics' => ['Chabad'],
+        ])->assertRedirect(route('admin.library'))->assertSessionHasErrors([
+            'demographics' => 'This cannot be changed right now.',
+        ]);
+        $this->actingAs($staff)->put(route('admin.library.campaigns.demographics'), [
+            'parent' => 'cHiskashrus', 'go' => $sub['go'],
+        ])->assertSessionHasErrors('demographics');
+        $this->assertSame(['Release Time', 'Hebrew school'], CampaignDemographic::where('campaign_key', 'cHiskashrus')->firstOrFail()->demographics);
+        $this->assertSame(['Frum'], CampaignDemographic::where('campaign_key', $sub['go'])->firstOrFail()->demographics);
+
+        $campaign = PageBlock::where('block_key', 'campaign')->firstOrFail();
+        $this->actingAs($staff)->post(route('admin.library.campaigns.add'), [
+            'base' => hash('sha256', $campaign->html),
+            'parent' => 'campaign',
+            'name' => 'Should Not Exist',
+            'description' => '',
+            'demographics' => ['Day School'],
+        ])->assertSessionHasErrors(['demographics' => 'This cannot be changed right now.']);
+        $this->assertNull(PageBlock::all()->first(fn ($b) => str_contains($b->html, 'Should Not Exist')));
+        $this->assertSame(2, CampaignDemographic::count());
+
+        $this->actingAs($admin)->post(route('admin.library.campaigns.add'), [
+            'base' => hash('sha256', $campaign->fresh()->html),
+            'parent' => 'campaign',
+            'name' => 'Alpha',
+            'description' => 'A line',
+        ])->assertSessionHas('status', 'Campaign added.');
+        $alpha = PageBlock::all()->first(fn ($b) => str_contains($b->html, '<h2>Alpha</h2>'));
+        $this->assertNotNull($alpha);
+        $this->assertNull(CampaignDemographic::where('campaign_key', $alpha->block_key)->first());
+
+        $served = $this->person()->getJson('/api/content/pages/campaign')->assertOk()->json('html');
+        $this->assertStringNotContainsString('For which demographic', $served);
+        $this->assertStringNotContainsString('Release Time', $served);
+
+        $teacher = User::factory()->create(['email' => 'teacher-off@example.org', 'role' => 'teacher']);
+        $this->actingAs($teacher)->put(route('admin.library.campaigns.demographics'), [
+            'parent' => 'campaign', 'go' => 'cHiskashrus', 'demographics' => ['Chabad'],
+        ])->assertRedirect(route('login'));
+        $this->assertGuest();
+        $this->assertSame(['Release Time', 'Hebrew school'], CampaignDemographic::where('campaign_key', 'cHiskashrus')->firstOrFail()->demographics);
+    }
+
+    private function editingOn(): void
+    {
+        config(['admin.campaign_demographics_editable' => true]);
+        $this->assertTrue(CampaignDemographic::editable());
+    }
+
     /** @param array<string, string> $blocks */
     private function putPages(array $blocks): void
     {
@@ -336,7 +431,7 @@ class LibraryDemographicsTest extends TestCase
 
     private function demoForm(string $html, string $go): string
     {
-        preg_match_all('/<form class="demo-form"[\s\S]*?<\/form>/', $html, $forms);
+        preg_match_all('/<form class="demo-form[^"]*"[\s\S]*?<\/form>/', $html, $forms);
         foreach ($forms[0] as $form) {
             if (str_contains($form, 'name="go" value="'.$go.'"')) {
                 return $form;
