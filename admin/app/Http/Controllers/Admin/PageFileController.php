@@ -7,15 +7,16 @@ use App\Models\Page;
 use App\Models\PageBlock;
 use App\Models\PageFileRule;
 use App\Models\Upload;
+use App\Services\PageFileLinker;
 use App\Support\AccessForm;
 use App\Support\PageFiles;
-use App\Services\PageFileLinker;
 use App\Support\SiteUrl;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
-/** Site pages › a part › Files: remove (and restore) the part's own files, choose who can see them, and put a new PDF in the place of one (or beside it). */
+/** Site pages › a part › Files: add files to this part, remove (and restore) the part's own files, choose who can see them, and put a new PDF or picture in the place of one (or beside it). */
 class PageFileController extends Controller
 {
     public function index(Page $page, PageBlock $block)
@@ -86,17 +87,80 @@ class PageFileController extends Controller
     }
 
     /**
-     * A new PDF for an existing PDF of this part: Replace takes the old one off the site and puts the new one in its place;
-     * Add keeps the old one and puts the new one beside it. The old PDF is the part's own link (ref) or one of its uploaded files (upload).
-     * Replaced files are not erased: a link comes back with Restore on this page, an uploaded file from Deleted on Upload files.
+     * Add one or more new files to this part. Same files as Upload files (any kind, up to 100 MB each),
+     * sent in small pieces when they are big. They are attached to this part and show on the site the same way.
+     * A new file is open to every level, like a file of the part that has no own setting. Change that from Edit.
+     */
+    public function store(Request $request, Page $page, PageBlock $block)
+    {
+        abort_unless($block->page_id === $page->id, 404);
+        $request->validate([
+            'file_type' => ['required', 'string', Rule::in(array_keys(Upload::TYPES))],
+            'files' => ['required', 'array', 'min:1'],
+            'files.*' => ['file', 'max:102400'],   // 100 MB each, like Upload files
+        ], [
+            'file_type.required' => 'Choose the file type.',
+            'file_type.in' => 'Choose the file type.',
+            'files.required' => 'Choose a file.',
+            'files.min' => 'Choose a file.',
+        ]);
+
+        $rows = $this->everyoneRows();
+        $saved = 0;
+
+        DB::transaction(function () use ($request, $block, $rows, &$saved) {
+            foreach ($request->file('files') as $file) {
+                $name = basename(str_replace('\\', '/', $file->getClientOriginalName()));
+                $stored = $file->storeAs('uploads/'.$block->block_key, Str::random(8).'-'.$name, 'public');
+                $upload = Upload::create([
+                    'site_id' => $block->site_id,
+                    'original_name' => $name,
+                    'stored_path' => $stored,
+                    'size' => $file->getSize(),
+                    'mime_type' => $file->getClientMimeType(),
+                    'page_url' => SiteUrl::forKey($block->block_key),
+                    'page_key' => $block->block_key,
+                    'page_block_id' => $block->id,
+                    'uploaded_by' => $request->user()->id,
+                    'file_type' => $request->input('file_type'),
+                    'approval_status' => Upload::approvalStatusFor($request->user()),
+                ]);
+                $upload->permissions()->createMany($rows);
+                $saved++;
+            }
+        });
+
+        $status = "Uploaded {$saved} file(s).";
+        if (Upload::approvalStatusFor($request->user()) === Upload::APPROVAL_PENDING) {
+            $status .= ' They will show on the site after an HQ admin approves them.';
+        }
+
+        return back()->with('status', $status);
+    }
+
+    /**
+     * A new PDF or picture for an existing one of this part: Replace takes the old one off the site and puts the new one in its place;
+     * Add keeps the old one and puts the new one beside it. The old one is the part's own link or picture (ref) or one of its uploaded files (upload).
+     * Replaced files are not erased: a link or picture comes back with Restore on this page, an uploaded file from Deleted on Upload files.
      */
     public function replace(Request $request, Page $page, PageBlock $block, PageFileLinker $links)
     {
         abort_unless($block->page_id === $page->id, 404);
+        $picture = $this->replacingPicture($request, $block);
+        $field = $picture ? 'image' : 'pdf';
         $request->validate([
             'mode' => ['required', 'in:replace,add'],
-            'pdf' => ['required', 'file', 'mimes:pdf', 'max:102400'],   // 100 MB, like Upload files
-        ], ['mode.required' => 'Choose Replace or Add.', 'mode.in' => 'Choose Replace or Add.', 'pdf.required' => 'Choose a PDF.', 'pdf.mimes' => 'Choose a PDF.', 'pdf.max' => 'That PDF is bigger than 100 MB.']);
+            $field => ['required', 'file', 'mimes:'.($picture ? 'jpg,jpeg,png,gif,webp' : 'pdf'), 'max:102400'],   // 100 MB, like Upload files
+        ], [
+            'mode.required' => 'Choose Replace or Add.',
+            'mode.in' => 'Choose Replace or Add.',
+            'pdf.required' => 'Choose a PDF.',
+            'pdf.mimes' => 'Choose a PDF.',
+            'pdf.max' => 'That PDF is bigger than 100 MB.',
+            'image.required' => 'Choose a picture.',
+            'image.mimes' => 'Choose a picture.',
+            'image.max' => 'That picture is bigger than 100 MB.',
+        ]);
 
         $old = null;       // the uploaded file being replaced or added to
         $rule = null;      // the part's own link being replaced or added to
@@ -109,7 +173,7 @@ class PageFileController extends Controller
             $rule = PageFileRule::where('page_block_id', $block->id)->where('ref', $ref)->first();
         }
 
-        $file = $request->file('pdf');
+        $file = $request->file($field);
         $name = basename(str_replace('\\', '/', $file->getClientOriginalName()));
         $replace = $request->input('mode') === 'replace';
 
@@ -156,12 +220,14 @@ class PageFileController extends Controller
 
                 return;
             }
-            // a link of the page: take it off the site; an uploaded file with the same name behind it goes too
+            // a link or picture of the page: take it off the site; an uploaded file with the same name behind a link goes too
             $this->rule($block, $ref)->fill(['removed' => true, 'updated_by' => $request->user()->id])->save();
-            $behind = $links->uploadFor(substr($ref, 5), Upload::where('site_id', $block->site_id)->where('id', '!=', $upload->id)->get());
-            if ($behind) {
-                $behind->forceFill(['deleted_by' => $request->user()->id, 'deleted_by_admin' => true])->save();
-                $behind->delete();
+            if (is_string($ref) && str_starts_with($ref, 'link:')) {
+                $behind = $links->uploadFor(substr($ref, 5), Upload::where('site_id', $block->site_id)->where('id', '!=', $upload->id)->get());
+                if ($behind) {
+                    $behind->forceFill(['deleted_by' => $request->user()->id, 'deleted_by_admin' => true])->save();
+                    $behind->delete();
+                }
             }
         });
 
@@ -210,6 +276,42 @@ class PageFileController extends Controller
         }
 
         return 'the file';
+    }
+
+    /** Open to every level, always. HQ admin is included the same way Upload files does it. */
+    private function everyoneRows(): array
+    {
+        $rows = [['role' => 'hq_admin', 'mode' => 'always']];
+        foreach (array_keys(AccessForm::levels()) as $role) {
+            $rows[] = ['role' => $role, 'mode' => 'always'];
+        }
+
+        return $rows;
+    }
+
+    /** The thing being replaced is a picture (a page picture, or an uploaded picture). A PDF stays a PDF. */
+    private function replacingPicture(Request $request, PageBlock $block): bool
+    {
+        if (str_starts_with((string) $request->input('ref'), 'img:')) {
+            return true;
+        }
+        if (! $request->filled('upload')) {
+            return false;
+        }
+        $old = Upload::where('site_id', $block->site_id)->whereKey((int) $request->input('upload'))->first();
+
+        return $old !== null && $this->uploadIsPicture($old);
+    }
+
+    private function uploadIsPicture(Upload $upload): bool
+    {
+        if (preg_match('/\.pdf$/i', $upload->original_name)) {
+            return false;
+        }
+        $ext = strtolower(pathinfo($upload->original_name, PATHINFO_EXTENSION));
+
+        return str_starts_with(strtolower((string) $upload->mime_type), 'image/')
+            || in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true);
     }
 
     /** @return array<string, string> picture id => /resources/assets/img/... */

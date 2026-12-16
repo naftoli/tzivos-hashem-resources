@@ -89,7 +89,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/admin/pages/{page}/blocks/{block}/files/remove', [\App\Http\Controllers\Admin\PageFileController::class, 'remove'])->name('admin.pages.block.files.remove');
         Route::delete('/admin/pages/{page}/blocks/{block}/files', [\App\Http\Controllers\Admin\PageFileController::class, 'clear'])->name('admin.pages.block.files.clear');
         Route::post('/admin/pages/{page}/blocks/{block}/files/restore', [\App\Http\Controllers\Admin\PageFileController::class, 'restore'])->name('admin.pages.block.files.restore');
-        Route::post('/admin/pages/{page}/blocks/{block}/files/replace', [\App\Http\Controllers\Admin\PageFileController::class, 'replace'])->middleware('chunked:pdf')->name('admin.pages.block.files.replace');
+        Route::post('/admin/pages/{page}/blocks/{block}/files', [\App\Http\Controllers\Admin\PageFileController::class, 'store'])->middleware('chunked:files,many')->name('admin.pages.block.files.store');
+        Route::post('/admin/pages/{page}/blocks/{block}/files/replace', [\App\Http\Controllers\Admin\PageFileController::class, 'replace'])->middleware(['chunked:pdf', 'chunked:image'])->name('admin.pages.block.files.replace');
         // Mass Upload (its own page). The address stays /admin/hachayols.
         Route::get('/admin/hachayols', [\App\Http\Controllers\Admin\HachayolImportController::class, 'index'])->name('admin.hachayols');
         Route::post('/admin/hachayols/files', [\App\Http\Controllers\Admin\HachayolImportController::class, 'sortFile'])->middleware('chunked:file')->name('admin.hachayols.files.sort');

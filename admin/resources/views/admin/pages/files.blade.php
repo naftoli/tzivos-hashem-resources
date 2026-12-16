@@ -47,6 +47,26 @@
             <div class="right"><a class="btn light" href="{{ route('admin.pages.block', [$page, $block]) }}">Back to the page</a></div>
         </div>
         <div class="card-body" style="padding-top:6px">
+            <form method="POST" action="{{ route('admin.pages.block.files.store', [$page, $block]) }}" enctype="multipart/form-data" id="addFiles" style="max-width:640px;margin:10px 0 22px">
+                @csrf
+                <div class="field">
+                    <label for="file_type">File type</label>
+                    <select id="file_type" name="file_type" required style="width:320px;max-width:100%">
+                        <option value="" disabled @selected(old('file_type', '') === '')>Choose a type…</option>
+                        @foreach (\App\Models\Upload::TYPES as $t => $tLabel)
+                            <option value="{{ $t }}" @selected(old('file_type') === $t)>{{ $tLabel }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="addFilesInput">Files</label>
+                    <input id="addFilesInput" type="file" name="files[]" multiple required>
+                </div>
+                <button type="submit" class="btn" id="addFilesGo">Upload</button>
+                <span id="addFilesProgress" aria-live="polite" style="margin-left:12px;color:#5e6278"></span>
+            </form>
+
+            @if ($files !== [] || $uploads->isEmpty())
             <table class="tbl">
                 <thead><tr><th></th><th>File</th><th>Who can see it, and when</th><th>Status</th><th class="num"></th></tr></thead>
                 <tbody>
@@ -88,7 +108,14 @@
                                     <button class="act blue-text" type="submit">Restore</button>
                                 </form>
                             @else
-                                @if ($f['kind'] === 'file' && preg_match('/\.pdf$/i', $f['path']))
+                                @if ($f['kind'] === 'image')
+                                    <form method="POST" action="{{ route('admin.pages.block.files.replace', [$page, $block]) }}" enctype="multipart/form-data" class="pdf-swap" data-swap data-kind="picture">
+                                        @csrf
+                                        <input type="hidden" name="ref" value="{{ $f['ref'] }}">
+                                        <input type="hidden" name="mode" value="">
+                                        <label class="act blue-text">Upload new picture<input type="file" name="image" accept="image/jpeg,image/png,image/gif,image/webp,.jpg,.jpeg,.png,.gif,.webp"></label>
+                                    </form>
+                                @elseif ($f['kind'] === 'file' && preg_match('/\.pdf$/i', $f['path']))
                                     <form method="POST" action="{{ route('admin.pages.block.files.replace', [$page, $block]) }}" enctype="multipart/form-data" class="pdf-swap" data-swap>
                                         @csrf
                                         <input type="hidden" name="ref" value="{{ $f['ref'] }}">
@@ -109,6 +136,7 @@
                 @endforelse
                 </tbody>
             </table>
+            @endif
 
             @if ($uploads->isNotEmpty())
                 <h3 style="margin:26px 0 8px">Uploaded files for this part</h3>
@@ -125,6 +153,13 @@
                                         <input type="hidden" name="upload" value="{{ $u->id }}">
                                         <input type="hidden" name="mode" value="">
                                         <label class="act blue-text">Upload new PDF<input type="file" name="pdf" accept="application/pdf,.pdf"></label>
+                                    </form>
+                                @elseif (preg_match('/\.(jpe?g|png|gif|webp)$/i', $u->original_name))
+                                    <form method="POST" action="{{ route('admin.pages.block.files.replace', [$page, $block]) }}" enctype="multipart/form-data" class="pdf-swap" data-swap data-kind="picture">
+                                        @csrf
+                                        <input type="hidden" name="upload" value="{{ $u->id }}">
+                                        <input type="hidden" name="mode" value="">
+                                        <label class="act blue-text">Upload new picture<input type="file" name="image" accept="image/jpeg,image/png,image/gif,image/webp,.jpg,.jpeg,.png,.gif,.webp"></label>
                                     </form>
                                 @endif
                                 <a class="act blue-text" href="{{ route('admin.uploads.edit', $u) }}">Edit</a>
@@ -151,7 +186,7 @@
     </div>
     <script>
     (function () {
-        // A new PDF was chosen for an existing one: ask whether it replaces it or goes beside it
+        // A new PDF or picture was chosen for an existing one: ask whether it replaces it or goes beside it
         const ask = document.getElementById('swapAsk');
         let form = null;
         function close() { ask.hidden = true; document.getElementById('swapProgress').hidden = true; if (form) { form.querySelector('input[type=file]').value = ''; } form = null; }
@@ -159,6 +194,9 @@
             if (!inp.files.length) return;
             form = inp.closest('form');
             document.getElementById('swapName').textContent = inp.files[0].name;
+            document.getElementById('swapTitle').textContent = form.dataset.kind === 'picture'
+                ? 'Replace the existing picture, or add the new one beside it?'
+                : 'Replace the existing PDF, or add the new one beside it?';
             ask.hidden = false;
         }));
         // the PDF goes in small pieces (no request over the server's size limit), then the choice is saved
@@ -176,6 +214,16 @@
         document.getElementById('swapAdd').addEventListener('click', () => go('add'));
         document.getElementById('swapCancel').addEventListener('click', close);
         document.addEventListener('keydown', e => { if (e.key === 'Escape' && !ask.hidden && !document.getElementById('swapCancel').disabled) close(); });
+    })();
+    (function () {
+        var form = document.getElementById('addFiles'), go = document.getElementById('addFilesGo'), out = document.getElementById('addFilesProgress');
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            go.disabled = true; out.style.color = '#5e6278'; out.textContent = 'Uploading… 0%';
+            window.chunkedSend(form, function (f) { out.textContent = 'Uploading… ' + Math.round(f * 100) + '%'; }).catch(function (err) {
+                go.disabled = false; out.style.color = '#d1213d'; out.textContent = err.message;
+            });
+        });
     })();
     </script>
 @include('admin._chunked')

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Page;
 use App\Models\PageBlock;
+use App\Models\PageFileRule;
 use App\Models\Site;
 use App\Models\Upload;
 use App\Models\User;
@@ -22,8 +23,11 @@ class ChunkedUploadsTest extends TestCase
     use RefreshDatabase;
 
     private User $admin;
+
     private User $staff;
+
     private PageBlock $block;
+
     private Page $page;
 
     protected function setUp(): void
@@ -256,7 +260,7 @@ class ChunkedUploadsTest extends TestCase
 
         $new = Upload::where('original_name', 'fresh.pdf')->firstOrFail();
         $this->assertSame($pdf, Storage::disk('public')->get($new->stored_path));
-        $this->assertTrue((bool) \App\Models\PageFileRule::where('ref', 'link:pdfs/i666orders.pdf')->first()->removed);
+        $this->assertTrue((bool) PageFileRule::where('ref', 'link:pdfs/i666orders.pdf')->first()->removed);
         $this->assertSame([], glob(ChunkedUploads::root().'/*/*') ?: []);
 
         $id2 = $this->sendInPieces($this->admin, 'extra.pdf', $this->pdf(2100));
@@ -310,5 +314,31 @@ class ChunkedUploadsTest extends TestCase
         $pdfs = $this->actingAs($this->admin)->get(route('admin.pages.block.files', [$this->page, $this->block]))->assertOk()->getContent();
         $this->assertStringContainsString('window.chunkedSend(f', $pdfs);
         $this->assertStringContainsString('id="swapProgress"', $pdfs);
+        $this->assertStringContainsString('id="addFiles"', $pdfs);
+        $this->assertStringContainsString('window.chunkedSend(form', $pdfs);
+    }
+
+    public function test_files_added_on_a_part_in_pieces_are_saved_on_that_part(): void
+    {
+        $body = str_repeat('hello ', 400);
+        $id = $this->sendInPieces($this->admin, 'notes.txt', $body, 500);
+        $this->actingAs($this->admin)->from(route('admin.pages.block.files', [$this->page, $this->block]))
+            ->post(route('admin.pages.block.files.store', [$this->page, $this->block]), [
+                'file_type' => 'feature',
+                'chunked' => ['files' => [$id]],
+            ])->assertRedirect()->assertSessionHas('status', 'Uploaded 1 file(s).');
+
+        $u = Upload::where('original_name', 'notes.txt')->firstOrFail();
+        $this->assertSame($this->block->id, $u->page_block_id);
+        $this->assertSame('i666orders', $u->page_key);
+        $this->assertSame('feature', $u->file_type);
+        $this->assertSame('approved', $u->approval_status);
+        $this->assertSame($body, Storage::disk('public')->get($u->stored_path));
+        $this->assertSame([], glob(ChunkedUploads::root().'/*/*') ?: []);
+
+        $html = $this->withToken('site-token')->withHeaders(['X-Resources-Email' => 'teach@example.org', 'X-Resources-Role' => 'Teacher'])
+            ->getJson('/api/content/pages/i666orders')->assertOk()->json('html');
+        $this->assertStringContainsString('?file='.$u->id, $html);
+        $this->assertStringContainsString('pdfs/i666orders.pdf', $html);
     }
 }
