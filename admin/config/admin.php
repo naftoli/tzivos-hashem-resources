@@ -25,6 +25,13 @@ return [
     // Where the public site asks for a page, a search, or a file. Same folder as checkAuth.php.
     'site_api' => env('RESOURCES_SITE_API', '/resources/siteApi.php'),
 
+    // Biur Tefillah grade PDFs. The public site opens pirush-hamilos/<slug>.pdf from the built dist.
+    // Empty uses public/pirush-hamilos next to this admin (Vite copies that folder into dist on build).
+    // The dist folder is updated too when it already exists, so a replacement is what the live site serves.
+    // Set the dist value to "0" to leave dist alone.
+    'biur_tefillah_dir' => env('BIUR_TEFILLAH_DIR') ?: null,
+    'biur_tefillah_dist_dir' => env('BIUR_TEFILLAH_DIST_DIR'),
+
     // Upload Full Hachayols: the PDF tools on this server (poppler-utils). Full paths work too,
     // e.g. C:\poppler\Library\bin\pdftotext.exe on Windows. ImageMagick is only used when pdftoppm is missing.
     'pdftotext' => env('PDFTOTEXT_PATH', 'pdftotext'),
