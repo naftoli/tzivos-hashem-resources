@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\FileLanguage;
 use App\Support\SiteUrl;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,15 +14,30 @@ class Upload extends Model
     use SoftDeletes;
 
     public const APPROVAL_PENDING = 'pending';
+
     public const APPROVAL_APPROVED = 'approved';
+
     public const APPROVAL_REJECTED = 'rejected';
 
-    protected $fillable = ['site_id', 'original_name', 'stored_path', 'size', 'mime_type', 'page_url', 'page_key', 'page_block_id', 'destination', 'uploaded_by', 'file_type', 'approval_status', 'deleted_by', 'deleted_by_admin'];
+    protected $fillable = ['site_id', 'original_name', 'stored_path', 'size', 'mime_type', 'page_url', 'page_key', 'page_block_id', 'destination', 'uploaded_by', 'file_type', 'approval_status', 'deleted_by', 'deleted_by_admin', 'detected_language', 'language_label', 'language_id', 'language_staff_set', 'language_checked_at'];
 
     protected $casts = [
         'deleted_at' => 'datetime',
         'deleted_by_admin' => 'boolean',
+        'language_staff_set' => 'boolean',
+        'language_checked_at' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        static::created(function (Upload $upload) {
+            try {
+                FileLanguage::inspect($upload);
+            } catch (\Throwable) {
+                // A file with no readable text stays unset. Staff can set the language.
+            }
+        });
+    }
 
     /** File types, as listed in the Content Portal Build Brief. Stored key => shown name. */
     public const TYPES = [
@@ -97,18 +113,18 @@ class Upload extends Model
     /** The file's own address, made by the app: /files/{id}/{name} */
     public function publicPath(): string
     {
-        return '/files/' . $this->id . '/' . $this->original_name;
+        return '/files/'.$this->id.'/'.$this->original_name;
     }
 
     public function publicUrl(): string
     {
-        return url('/files/' . $this->id . '/' . rawurlencode($this->original_name));
+        return url('/files/'.$this->id.'/'.rawurlencode($this->original_name));
     }
 
     /** Older uploads only: the address they had before, e.g. /resources/guides/file.pdf (still works) */
     public function legacyPath(): ?string
     {
-        return $this->destination ? $this->destination . $this->original_name : null;
+        return $this->destination ? $this->destination.$this->original_name : null;
     }
 
     public function pageLabel(): ?string
@@ -163,7 +179,7 @@ class Upload extends Model
         $bytes = $this->size;
         foreach (['B', 'KB', 'MB', 'GB'] as $unit) {
             if ($bytes < 1024 || $unit === 'GB') {
-                return ($unit === 'B' ? $bytes : number_format($bytes, 1)) . ' ' . $unit;
+                return ($unit === 'B' ? $bytes : number_format($bytes, 1)).' '.$unit;
             }
             $bytes /= 1024;
         }
@@ -173,6 +189,7 @@ class Upload extends Model
     public static function normalizeDestination(string $path): string
     {
         $parts = array_filter(explode('/', str_replace('\\', '/', trim($path))), fn ($p) => $p !== '' && $p !== '.');
-        return '/' . (count($parts) ? implode('/', $parts) . '/' : '');
+
+        return '/'.(count($parts) ? implode('/', $parts).'/' : '');
     }
 }

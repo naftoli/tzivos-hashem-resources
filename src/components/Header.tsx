@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTzhUser } from '@/components/AuthGate';
+import { useLanguage } from '@/components/LanguageProvider';
 import { getWeekInfo } from '@/lib/hebrewWeek';
 import { setCtxFrom } from '@/lib/navState';
 import { buildSearchIndex, norm, searchSite, type SearchEntry, type SearchResult } from '@/lib/search';
@@ -50,6 +51,8 @@ function initialsOf(name: string | undefined): string {
 export function Header({ activeBranch }: { activeBranch: BranchId }) {
   const navigate = useNavigate();
   const user = useTzhUser();
+  const { languages, currentId, choose, files, t } = useLanguage();
+  const currentLanguage = languages.find((language) => language.id === currentId) ?? null;
   const [weekParsha, setWeekParsha] = useState('');
   const searchIndex = useMemo(() => buildSearchIndex(SIDX), []);
   const [query, setQuery] = useState('');
@@ -142,7 +145,7 @@ export function Header({ activeBranch }: { activeBranch: BranchId }) {
     <>
       <div className="topbar">
         <div className="wrap">
-          <span className="r">{weekParsha ? `Parshas ${weekParsha}` : ''}</span>
+          <span className="r">{weekParsha ? `${t('Parshas')} ${weekParsha}` : ''}</span>
         </div>
       </div>
       <header className="mast">
@@ -150,23 +153,23 @@ export function Header({ activeBranch }: { activeBranch: BranchId }) {
           <button className="brand" onClick={() => go('home')}>
             <span className="logo" />
             <span>
-              <b>Tzivos Hashem</b>
-              <span>Commander&rsquo;s Resources</span>
+              <b>{t('Tzivos Hashem')}</b>
+              <span>{t('Commander\u2019s Resources')}</span>
             </span>
           </button>
           <div className="search" id="siteSearch" ref={searchRef}>
             <span>&#9906;</span>
             <input
               type="search"
-              placeholder="Search the library…"
-              aria-label="Search the library"
+              placeholder={t('Search the library…')}
+              aria-label={t('Search the library')}
               autoComplete="off"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onFocus={() => setOpen(norm(query).length >= 2)}
             />
             <div className={`srchpanel${open ? ' open' : ''}`} id="srchPanel">
-              {open && results.length === 0 && <div className="sr-none">No matches</div>}
+              {open && results.length === 0 && <div className="sr-none">{t('No matches')}</div>}
               {open &&
                 results.map(({ entry }) => (
                   <button
@@ -181,6 +184,24 @@ export function Header({ activeBranch }: { activeBranch: BranchId }) {
                 ))}
             </div>
           </div>
+          {languages.length > 0 && (
+            <div className="langbar" role="group" aria-label={t('Language')}>
+              <button type="button" aria-pressed={currentLanguage == null} onClick={() => choose(null)}>
+                {t('English')}
+              </button>
+              {languages.map((language) => (
+                <button
+                  key={language.id}
+                  type="button"
+                  dir={language.rtl ? 'rtl' : 'ltr'}
+                  aria-pressed={currentLanguage?.id === language.id}
+                  onClick={() => choose(language.id)}
+                >
+                  {language.name}
+                </button>
+              ))}
+            </div>
+          )}
           <span className="spacer" />
           <button className="me" onClick={() => go('marking')}>
             <span className="av">{avatar}</span>
@@ -191,7 +212,7 @@ export function Header({ activeBranch }: { activeBranch: BranchId }) {
           </button>
         </div>
       </header>
-      <nav className="branchbar" aria-label="Branches">
+      <nav className="branchbar" aria-label={t('Branches')}>
         <div className="wrap">
           {BRANCHES.map((branch) => (
             <button
@@ -201,11 +222,22 @@ export function Header({ activeBranch }: { activeBranch: BranchId }) {
               aria-current={activeBranch === branch.id ? 'true' : undefined}
               onClick={() => go(branch.id)}
             >
-              {branch.label}
+              {t(branch.label)}
             </button>
           ))}
         </div>
       </nav>
+      {currentLanguage && files.length > 0 && (
+        <div className="langfiles">
+          <div className="wrap">
+            {files.map((file) => (
+              <a key={file.id} href={file.href} target="_blank" rel="noopener">
+                {file.name}
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
     </>
   );
 }

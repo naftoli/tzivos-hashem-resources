@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\ContentView;
+use App\Models\Language;
 use App\Models\PageBlock;
 use App\Models\PageFileRule;
 use App\Models\Site;
@@ -89,6 +90,54 @@ class ContentController extends Controller
 
             return $m[1].($n === 0 ? '0 available' : $n.' '.($n === 1 ? 'feature' : 'features')).$m[4];
         }, $html) ?? $html;
+    }
+
+    /** Languages staff added. English is the default and is not one of these. */
+    public function languages(Request $request)
+    {
+        $viewer = $this->viewer($request);
+        if ($viewer instanceof JsonResponse) {
+            return $viewer;
+        }
+        $site = $this->resources();
+        $languages = Language::query()->where('site_id', $site->id)->orderBy('name')->get(['id', 'name', 'rtl']);
+
+        return response()->json([
+            'languages' => $languages->map(fn (Language $language) => [
+                'id' => $language->id,
+                'name' => $language->name,
+                'rtl' => (bool) $language->rtl,
+            ])->values(),
+        ]);
+    }
+
+    /** Translated words, and the files that belong to this language. Empty translations are left out. */
+    public function language(Request $request, Language $language)
+    {
+        $viewer = $this->viewer($request);
+        if ($viewer instanceof JsonResponse) {
+            return $viewer;
+        }
+        $site = $this->resources();
+        if ($language->site_id !== $site->id) {
+            return response()->json(['message' => 'No language with that name.'], 404);
+        }
+        $strings = [];
+        foreach ($language->translations()->get(['english', 'translation']) as $row) {
+            $value = trim((string) $row->translation);
+            if ($value === '') {
+                continue;
+            }
+            $strings[$row->english] = $row->translation;
+        }
+
+        return response()->json([
+            'id' => $language->id,
+            'name' => $language->name,
+            'rtl' => (bool) $language->rtl,
+            'strings' => $strings,
+            'files' => $this->languageFiles($language, $viewer->role),
+        ]);
     }
 
     public function search(Request $request)
@@ -319,6 +368,35 @@ class ContentController extends Controller
         }
 
         return false;
+    }
+
+    /** @return list<array{id: int, name: string, href: string}> */
+    private function languageFiles(Language $language, string $role): array
+    {
+        $name = mb_strtolower($language->name);
+        $uploads = Upload::with('permissions')
+            ->where('site_id', $language->site_id)
+            ->where('approval_status', Upload::APPROVAL_APPROVED)
+            ->where(function ($q) use ($language, $name) {
+                $q->where('language_id', $language->id)
+                    ->orWhereRaw('lower(language_label) = ?', [$name]);
+            })
+            ->orderBy('original_name')
+            ->get();
+        $proxy = rtrim((string) config('admin.site_api'), '?');
+        $out = [];
+        foreach ($uploads as $upload) {
+            if (! $upload->visibleToRole($role)) {
+                continue;
+            }
+            $out[] = [
+                'id' => $upload->id,
+                'name' => $upload->original_name,
+                'href' => $proxy.'?file='.$upload->id,
+            ];
+        }
+
+        return $out;
     }
 
     private function viewer(Request $request): SiteViewer|JsonResponse

@@ -86,13 +86,15 @@
         <div class="card-body" style="padding-top:6px">
             <table class="tbl">
                 <thead>
-                    <tr><th>File</th><th>Type</th><th class="num">Size</th><th>Page on the site</th><th>Who can see it</th><th>Uploaded by</th><th class="num">Actions</th></tr>
+                    <tr><th>File</th><th>Type</th><th>Language</th><th class="num">Size</th><th>Page on the site</th><th>Who can see it</th><th>Uploaded by</th><th class="num">Actions</th></tr>
                     <tr class="filters">
                         <td><input data-col="0" placeholder="File"></td>
-                        <td><select data-col="1" data-exact="1"><option value="">All types</option>@foreach (\App\Models\Upload::TYPES as $tLabel)<option>{{ $tLabel }}</option>@endforeach<option>Not set</option></select></td><td></td>
-                        <td><input data-col="3" placeholder="Page"></td>
-                        <td><input data-col="4" placeholder="Level"></td>
-                        <td><input data-col="5" placeholder="Uploaded by"></td><td></td>
+                        <td><select data-col="1" data-exact="1"><option value="">All types</option>@foreach (\App\Models\Upload::TYPES as $tLabel)<option>{{ $tLabel }}</option>@endforeach<option>Not set</option></select></td>
+                        <td><input data-col="2" placeholder="Language"></td>
+                        <td></td>
+                        <td><input data-col="4" placeholder="Page"></td>
+                        <td><input data-col="5" placeholder="Level"></td>
+                        <td><input data-col="6" placeholder="Uploaded by"></td><td></td>
                     </tr>
                 </thead>
                 <tbody>
@@ -100,6 +102,7 @@
                     <tr class="row">
                         <td class="primary" style="word-break:break-all">{{ $upload->original_name }}@if ($upload->isPending()) <span class="pill orange">Waiting for approval</span>@elseif ($upload->isRejected()) <span class="pill grey">Rejected</span>@endif</td>
                         <td><span class="pill {{ $upload->file_type ? 'purple' : 'grey' }}">{{ $upload->typeLabel() }}</span></td>
+                        <td>{{ $upload->language_label ?: 'Not set' }}@if ($upload->detected_language !== $upload->language_label)<br><span style="font-size:11.5px;color:#7e8299">Detected: {{ $upload->detected_language ?: 'Not set' }}</span>@endif</td>
                         <td class="num">{{ $upload->humanSize() }}</td>
                         <td style="word-break:break-all">
                             @if ($upload->page_url)
@@ -132,7 +135,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="empty">No files uploaded yet.</td></tr>
+                    <tr><td colspan="8" class="empty">No files uploaded yet.</td></tr>
                 @endforelse
                 </tbody>
             </table>

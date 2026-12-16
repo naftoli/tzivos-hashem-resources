@@ -16,7 +16,7 @@ and only for the subdomain (it refuses any visit whose document root isn't `admi
 
 - **PHP 8.3 or newer** (Laravel 13). The lockfile is resolved for PHP 8.3, so 8.3 is enough; PHP 8.4 is not required. Mashpia's main server (PHP 7.2 / 8.1) is not enough.
 - PHP extensions: `ctype`, `curl`, `dom`, `fileinfo`, `filter`, `hash`, `mbstring`, `openssl`,
-  `pcre`, `pdo`, `pdo_sqlite`, `session`, `tokenizer`, `xml`, `zip` (zip only for Composer).
+  `pcre`, `pdo`, `pdo_sqlite`, `session`, `tokenizer`, `xml`, `zip` (Composer, and the language sheets).
 - [Composer](https://getcomposer.org) 2.
 - HTTPS certificate for the subdomain (Cloudflare is fine).
 - The web server's **document root must be the `admin/public/` folder**, not the admin folder.
@@ -177,8 +177,9 @@ Do these things on the Mashpia server, in the same folder as `checkAuth.php`
 3. Open `siteApi.php` and replace the sign-in block with the same lines `checkAuth.php` uses to find
    who is signed in. Set `$email`, `$name`, and `$role` (`$role` is the Mashpia words, such as `Teacher`
    or `Base Commander`). Leave `$email` empty when nobody is signed in.
-4. On the admin, run `php artisan migrate --force` so the stats table exists.
-5. The admin must already have the pages and the files (`resources:import-pages` and `resources:import-files`,
+4. On the admin, run `php artisan migrate --force`. That adds the language tables and any earlier tables that are not there yet.
+5. Copy the new public site build into `site/dist/` (the folder served at `/resources/site/dist/`). The language button is part of that build. It asks this `siteApi.php` for the languages, so the copied `siteApi.php` has to be this version.
+6. The admin must already have the pages and the files (`resources:import-pages` and `resources:import-files`,
    or the copy of the database and `storage/app/public/` from the computer where they were imported).
 
 The secret stays on the two servers. The browser never sees it. The site asks `siteApi.php`. That file

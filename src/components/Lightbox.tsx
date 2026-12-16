@@ -12,6 +12,7 @@ import {
 import IMG from '@/data/static/IMG.json';
 import { copyImageToClipboard, dataURItoFile, downloadFiles } from '@/lib/shareImage';
 import { useEscapeToClose } from '@/lib/useEscapeToClose';
+import { useLanguage } from '@/components/LanguageProvider';
 
 const IMG_TYPED = IMG as Record<string, string>;
 
@@ -39,6 +40,7 @@ export function useLightbox(): LightboxContextValue {
 type LightboxState = { open: false } | { open: true; ids: string[]; issue: string };
 
 export function LightboxProvider({ children }: { children: ReactNode }) {
+  const { t } = useLanguage();
   const [state, setState] = useState<LightboxState>({ open: false });
   const rootRef = useRef<HTMLDivElement>(null);
   const spreadRef = useRef<HTMLDivElement>(null);
@@ -163,14 +165,14 @@ export function LightboxProvider({ children }: { children: ReactNode }) {
     <LightboxContext.Provider value={ctxValue}>
       {children}
       <div className={`lb${state.open ? ' on' : ''}`} id="lb" ref={rootRef} onClick={onBackdropClick}>
-        <button className="lbwa" id="lbwa" type="button" aria-label="Share with WhatsApp" onClick={shareLightbox}>
+        <button className="lbwa" id="lbwa" type="button" aria-label={t('Share with WhatsApp')} onClick={shareLightbox}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M17.5 14.4c-.3-.15-1.7-.85-2-.95-.26-.1-.45-.15-.64.15-.19.28-.73.94-.9 1.13-.16.19-.33.21-.61.07-.3-.15-1.24-.46-2.36-1.46-.87-.78-1.46-1.73-1.63-2.02-.17-.29-.02-.44.13-.59.13-.13.29-.33.44-.5.15-.17.19-.29.29-.48.1-.19.05-.36-.02-.5-.08-.15-.64-1.55-.88-2.12-.23-.56-.47-.48-.64-.49h-.55c-.19 0-.5.07-.76.36-.26.28-1 .98-1 2.38s1.02 2.76 1.17 2.95c.15.19 2.02 3.08 4.9 4.32.68.29 1.22.47 1.63.6.69.22 1.31.19 1.81.11.55-.08 1.7-.69 1.94-1.36.24-.67.24-1.24.17-1.36-.07-.12-.26-.19-.55-.34zM12.05 21.5h-.01a9.44 9.44 0 0 1-4.8-1.32l-.34-.2-3.57.93.96-3.48-.22-.36a9.42 9.42 0 0 1-1.44-5.02c0-5.2 4.24-9.44 9.46-9.44 2.53 0 4.9.99 6.68 2.78a9.37 9.37 0 0 1 2.77 6.68c0 5.2-4.24 9.44-9.46 9.44zm8.05-17.49A11.36 11.36 0 0 0 12.05.5C5.8.5.72 5.58.72 11.82c0 2.08.55 4.11 1.58 5.9L.62 23.5l5.92-1.55a11.33 11.33 0 0 0 5.5 1.4h.01c6.24 0 11.32-5.08 11.32-11.32 0-3.03-1.18-5.87-3.32-8.02z" />
           </svg>
-          Share with WhatsApp
+          {t('Share with WhatsApp')}
         </button>
-        <button className="lbx" id="lbx" aria-label="Exit" onClick={close}>
-          &#10005; Exit
+        <button className="lbx" id="lbx" aria-label={t('Exit')} onClick={close}>
+          &#10005; {t('Exit')}
         </button>
         <div className={spreadClassName} id="lbspread" ref={spreadRef}>
           {state.open &&

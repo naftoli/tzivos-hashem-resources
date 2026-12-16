@@ -3,7 +3,9 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { altCrumbBranch, hasPage, isStaffPage, pageBranch, STAFF_CAMPAIGN_PAGE } from '@/data/pageMeta';
 import { loadPageHtml, markPageOn, peekPageHtml } from '@/data/pageBodies';
+import { applyTranslations } from '@/lib/languages';
 import { fetchRemotePageHtml } from '@/lib/siteApi';
+import { useLanguage } from '@/components/LanguageProvider';
 import { applyWeekState } from '@/lib/applyWeekState';
 import { hydrateImages } from '@/lib/hydrateImages';
 import { dispatchContentClick } from '@/lib/dispatchContentClick';
@@ -51,6 +53,7 @@ export function ContentPage({ pageId }: ContentPageProps) {
   const navigate = useNavigate();
   const { openSched, openOlder } = useScheduleModal();
   const { openLightbox } = useLightbox();
+  const { strings, t } = useLanguage();
   const branch = pageBranch[pageId] ?? (STAFF_CAMPAIGN_PAGE.test(pageId) ? 'campaign' : undefined);
   const containerRef = useRef<HTMLDivElement>(null);
   // null only while a lazy branch chunk is still fetching; the fast path below
@@ -103,6 +106,7 @@ export function ContentPage({ pageId }: ContentPageProps) {
     // AJAX result painted into a detached portal while the page kept showing
     // the static "Loading…" placeholders.
     container.innerHTML = html;
+    applyTranslations(container, strings);
     if (pageId === 'cBiurTefillah') ensureBiurCovers(container);
     hydrateImages(container);
     applyWeekState(container);
@@ -121,7 +125,7 @@ export function ContentPage({ pageId }: ContentPageProps) {
       setChitasPortalNode(null);
       container.innerHTML = '';
     };
-  }, [html, pageId, branch]);
+  }, [html, pageId, branch, strings]);
 
   function handleClick(event: MouseEvent<HTMLDivElement>) {
     if (!containerRef.current) return;
@@ -143,10 +147,10 @@ export function ContentPage({ pageId }: ContentPageProps) {
         <div className="sec">
           <div className="wrap">
             <div className="sec-h">
-              <h2>Page not found</h2>
+              <h2>{t('Page not found')}</h2>
             </div>
             <button className="btn btn-p" onClick={() => navigate('/home')}>
-              Back to Resources
+              {t('Back to Resources')}
             </button>
           </div>
         </div>
@@ -163,7 +167,7 @@ export function ContentPage({ pageId }: ContentPageProps) {
           <div className="sec">
             <div className="wrap">
               <p className="loading-note" role="status" aria-live="polite">
-                Loading…
+                {t('Loading…')}
               </p>
             </div>
           </div>

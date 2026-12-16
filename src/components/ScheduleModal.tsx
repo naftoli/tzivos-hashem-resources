@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { buildOlderRows, buildSchedRows, type OlderRow, type SchedRow } from '@/lib/scheduleModal';
 import { useEscapeToClose } from '@/lib/useEscapeToClose';
+import { useLanguage } from '@/components/LanguageProvider';
 
 type ModalState =
   | { open: false }
@@ -34,6 +35,7 @@ export function useScheduleModal(): ScheduleModalContextValue {
 }
 
 export function ScheduleModalProvider({ children }: { children: ReactNode }) {
+  const { t } = useLanguage();
   const [state, setState] = useState<ModalState>({ open: false });
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -74,7 +76,7 @@ export function ScheduleModalProvider({ children }: { children: ReactNode }) {
         onClick={onBackdropClick}
       >
         <div className="schbox">
-          <button className="schx" id="schx" aria-label="Close" onClick={close}>
+          <button className="schx" id="schx" aria-label={t('Close')} onClick={close}>
             &#10005;
           </button>
           <h3 id="schtitle">
@@ -85,7 +87,7 @@ export function ScheduleModalProvider({ children }: { children: ReactNode }) {
           </h3>
           <div className="schlist" id="schlist" ref={listRef}>
             {state.open && state.kind === 'sched' && state.rows.length === 0 && (
-              <p className="schempty">Nothing scheduled.</p>
+              <p className="schempty">{t('Nothing scheduled.')}</p>
             )}
             {state.open &&
               state.kind === 'sched' &&
@@ -99,7 +101,7 @@ export function ScheduleModalProvider({ children }: { children: ReactNode }) {
                 </div>
               ))}
             {state.open && state.kind === 'older' && state.rows.length === 0 && (
-              <p className="schempty">None.</p>
+              <p className="schempty">{t('None.')}</p>
             )}
             {state.open &&
               state.kind === 'older' &&

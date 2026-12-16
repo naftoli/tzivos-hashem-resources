@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLanguage } from '@/components/LanguageProvider';
 import { LiveFrame } from '@/components/LiveFrame';
 import { Crumb } from '@/components/Crumb';
 import markingEmbedCss from '@/assets/marking-embed.css?raw';
@@ -42,6 +43,7 @@ const TOOLS = [
 ] as const;
 
 export function MarkingPage() {
+  const { t } = useLanguage();
   // A teacher who opens this tab came to mark, so default straight to Mark.
   const [active, setActive] = useState<(typeof TOOLS)[number]>(TOOLS[1]);
 
@@ -51,11 +53,10 @@ export function MarkingPage() {
       <div className="sec">
         <div className="wrap">
           <div className="sec-h">
-            <div className="eyebrow">Browse</div>
-            <h2>Mission Marking</h2>
+            <div className="eyebrow">{t('Browse')}</div>
+            <h2>{t('Mission Marking')}</h2>
             <p>
-              One branch among eight — but the one that closes the loop. A child reads a feature,
-              does the mission, gets marked, and rises.
+              {t('One branch among eight — but the one that closes the loop. A child reads a feature, does the mission, gets marked, and rises.')}
             </p>
           </div>
           <div className="campgrid" data-tools>
@@ -83,8 +84,8 @@ export function MarkingPage() {
                   </svg>
                 </span>
                 <span className="cc-body">
-                  <span className="cc-name">{tool.name}</span>
-                  <span className="cc-desc">{tool.desc}</span>
+                  <span className="cc-name">{t(tool.name)}</span>
+                  <span className="cc-desc">{t(tool.desc)}</span>
                 </span>
               </button>
             ))}

@@ -82,6 +82,12 @@ bdi{unicode-bidi:isolate}
 .bl[aria-current="true"]{color:#fff}
 .bl[aria-current="true"]::after{content:"";position:absolute;left:15px;right:15px;bottom:0;height:3px;background:var(--gold)}
 .bl.tba{color:#6A7CA8}
+.langbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-left:12px}
+.langbar button{border:1px solid #A8BAE2;background:transparent;color:#A8BAE2;border-radius:999px;padding:4px 10px;font:inherit;font-size:12px;letter-spacing:.04em;cursor:pointer}
+.langbar button[aria-pressed="true"]{background:var(--gold);color:var(--navy-d);border-color:var(--gold)}
+.langfiles{background:var(--navy-d);border-top:1px solid rgba(255,255,255,.08)}
+.langfiles .wrap{display:flex;gap:14px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
+.langfiles a{color:#fff;font-size:13px}
 
 /* ---------------------------------------------------------------- pages */
 .page{display:none}

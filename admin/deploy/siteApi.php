@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Public Resources site -> admin.
  *
@@ -19,9 +20,8 @@
  * Until that block sets $email, this file answers "not signed in" and the public site
  * keeps showing the pages it was built with.
  */
-
-$configFile = __DIR__ . '/siteApi.config.php';
-if (!is_file($configFile)) {
+$configFile = __DIR__.'/siteApi.config.php';
+if (! is_file($configFile)) {
     http_response_code(404);
     header('Content-Type: application/json; charset=UTF-8');
     echo '{"message":"not set up"}';
@@ -51,25 +51,31 @@ if ($email === '') {
 }
 
 $admin = rtrim($config['admin'], '/');
-$headers = array(
-    'Authorization: Bearer ' . $config['token'],
+$headers = [
+    'Authorization: Bearer '.$config['token'],
     'Accept: application/json',
-    'X-Resources-Email: ' . $email,
-    'X-Resources-Role: ' . $role,
-);
+    'X-Resources-Email: '.$email,
+    'X-Resources-Role: '.$role,
+];
 
 if (isset($_GET['page'])) {
-    proxy_json($admin . '/api/content/pages/' . rawurlencode($_GET['page']), $headers);
+    proxy_json($admin.'/api/content/pages/'.rawurlencode($_GET['page']), $headers);
 }
 if (isset($_GET['q'])) {
-    proxy_json($admin . '/api/content/search?q=' . rawurlencode($_GET['q']), $headers);
+    proxy_json($admin.'/api/content/search?q='.rawurlencode($_GET['q']), $headers);
+}
+if (isset($_GET['languages'])) {
+    proxy_json($admin.'/api/content/languages', $headers);
+}
+if (isset($_GET['language']) && ctype_digit((string) $_GET['language'])) {
+    proxy_json($admin.'/api/content/languages/'.$_GET['language'], $headers);
 }
 // View PDF: the file itself, only for the site's own reader (it sends X-Resources-View: 1; a plain link or the
 // address bar can't), opened inline and never kept. The admin checks this person may see it.
 if (isset($_GET['pdf'])) {
     need_reader();
     $path = (string) $_GET['pdf'];
-    list($code, $body) = admin_call($admin . '/api/content/bar?href=' . rawurlencode($path), $headers);
+    [$code, $body] = admin_call($admin.'/api/content/bar?href='.rawurlencode($path), $headers);
     if ($code !== 200) {
         http_response_code($code > 0 ? $code : 502);
         header('Content-Type: application/json; charset=UTF-8');
@@ -84,16 +90,16 @@ if (isset($_GET['pdf'])) {
         exit;
     }
     view_headers('application/pdf');
-    header('Content-Length: ' . filesize($file));
+    header('Content-Length: '.filesize($file));
     readfile($file);
     exit;
 }
 if (isset($_GET['file']) && ctype_digit((string) $_GET['file']) && isset($_GET['view']) && $_GET['view'] === '1') {
     need_reader();
-    list($code, $body, $type) = admin_call($admin . '/api/content/files/' . $_GET['file'] . '?view=1', $headers, true);
+    [$code, $body, $type] = admin_call($admin.'/api/content/files/'.$_GET['file'].'?view=1', $headers, true);
     if ($code === 200 && $body !== false && strpos((string) $type, 'application/json') !== 0) {
         view_headers($type !== '' ? $type : 'application/pdf');
-        header('Content-Length: ' . strlen($body));
+        header('Content-Length: '.strlen($body));
         echo $body;
         exit;
     }
@@ -104,10 +110,10 @@ if (isset($_GET['file']) && ctype_digit((string) $_GET['file']) && isset($_GET['
 }
 if (isset($_GET['file']) && ctype_digit((string) $_GET['file'])) {
     $download = isset($_GET['download']) && $_GET['download'] === '1' ? '?download=1' : '';   // the admin checks who may download
-    list($code, $body) = admin_call($admin . '/api/content/files/' . $_GET['file'] . $download, $headers);
+    [$code, $body] = admin_call($admin.'/api/content/files/'.$_GET['file'].$download, $headers);
     $data = json_decode($body, true);
-    if ($code === 200 && is_array($data) && !empty($data['url'])) {
-        header('Location: ' . $data['url']);
+    if ($code === 200 && is_array($data) && ! empty($data['url'])) {
+        header('Location: '.$data['url']);
         exit;
     }
     http_response_code($code > 0 ? $code : 502);
@@ -118,12 +124,12 @@ if (isset($_GET['file']) && ctype_digit((string) $_GET['file'])) {
 
 http_response_code(404);
 header('Content-Type: application/json; charset=UTF-8');
-echo '{"message":"Ask for a page, a search, or a file."}';
+echo '{"message":"Ask for a page, a search, a file, or a language."}';
 exit;
 
 function proxy_json($url, $headers)
 {
-    list($code, $body) = admin_call($url, $headers);
+    [$code, $body] = admin_call($url, $headers);
     http_response_code($code > 0 ? $code : 502);
     header('Content-Type: application/json; charset=UTF-8');
     echo $body !== false && $body !== '' ? $body : '{"message":"The admin did not answer."}';
@@ -140,13 +146,14 @@ function admin_call($url, $headers, $file = false)
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $type = (string) curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
     curl_close($ch);
-    return array($code, $body, $type);
+
+    return [$code, $body, $type];
 }
 
 /** Only the site's PDF reader asks with this header. */
 function need_reader()
 {
-    if (!isset($_SERVER['HTTP_X_RESOURCES_VIEW']) || $_SERVER['HTTP_X_RESOURCES_VIEW'] !== '1') {
+    if (! isset($_SERVER['HTTP_X_RESOURCES_VIEW']) || $_SERVER['HTTP_X_RESOURCES_VIEW'] !== '1') {
         http_response_code(403);
         header('Content-Type: application/json; charset=UTF-8');
         echo '{"message":"Open this from the site."}';
@@ -157,7 +164,7 @@ function need_reader()
 /** Open in the page, keep no copy. */
 function view_headers($type)
 {
-    header('Content-Type: ' . $type);
+    header('Content-Type: '.$type);
     header('Content-Disposition: inline');
     header('Cache-Control: no-store, no-cache, must-revalidate, private');
     header('Pragma: no-cache');
@@ -170,18 +177,19 @@ function view_headers($type)
  */
 function site_pdf($path, $config)
 {
-    if ($path === '' || strpos($path, '..') !== false || !preg_match('/^[A-Za-z0-9_\-\/. ]+\.pdf$/i', $path) || $path[0] === '/') {
+    if ($path === '' || strpos($path, '..') !== false || ! preg_match('/^[A-Za-z0-9_\-\/. ]+\.pdf$/i', $path) || $path[0] === '/') {
         return null;
     }
-    $dirs = !empty($config['pdf_dirs']) && is_array($config['pdf_dirs'])
+    $dirs = ! empty($config['pdf_dirs']) && is_array($config['pdf_dirs'])
         ? $config['pdf_dirs']
-        : array(__DIR__ . '/site/dist', __DIR__ . '/site/public', __DIR__ . '/site', __DIR__);
+        : [__DIR__.'/site/dist', __DIR__.'/site/public', __DIR__.'/site', __DIR__];
     foreach ($dirs as $dir) {
         $base = realpath($dir);
-        $real = $base ? realpath($base . '/' . $path) : false;
-        if ($real && strpos($real, $base . DIRECTORY_SEPARATOR) === 0 && is_file($real)) {
+        $real = $base ? realpath($base.'/'.$path) : false;
+        if ($real && strpos($real, $base.DIRECTORY_SEPARATOR) === 0 && is_file($real)) {
             return $real;
         }
     }
+
     return null;
 }
