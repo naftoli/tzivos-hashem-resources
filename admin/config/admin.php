@@ -32,6 +32,10 @@ return [
     'biur_tefillah_dir' => env('BIUR_TEFILLAH_DIR') ?: null,
     'biur_tefillah_dist_dir' => env('BIUR_TEFILLAH_DIST_DIR'),
 
+    // Library "For which demographic". False greys the choice out and the server refuses changes.
+    // Set this to true when staff should tick these again. Stored ticks are kept either way.
+    'campaign_demographics_editable' => false,
+
     // Upload Full Hachayols: the PDF tools on this server (poppler-utils). Full paths work too,
     // e.g. C:\poppler\Library\bin\pdftotext.exe on Windows. ImageMagick is only used when pdftoppm is missing.
     'pdftotext' => env('PDFTOTEXT_PATH', 'pdftotext'),

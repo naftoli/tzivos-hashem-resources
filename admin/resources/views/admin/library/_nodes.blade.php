@@ -4,13 +4,13 @@
             <div class="name-line"><b>{{ $n['name'] }}</b>@if ($n['demographics'] !== [])<span class="picked">{{ implode(' · ', $n['demographics']) }}</span>@endif</div>
             @if ($n['desc'] !== '')<span class="desc">{{ $n['desc'] }}</span>@endif
             @if ($n['go'] !== '')
-                <form class="demo-form" method="POST" action="{{ route('admin.library.campaigns.demographics') }}">
+                <form class="demo-form{{ \App\Models\CampaignDemographic::editable() ? '' : ' is-off' }}" method="POST" action="{{ route('admin.library.campaigns.demographics') }}">
                     @csrf
                     @method('PUT')
                     <input type="hidden" name="parent" value="{{ $n['parent'] }}">
                     <input type="hidden" name="go" value="{{ $n['go'] }}">
                     @include('admin.library._demographic_choice', ['selected' => $n['demographics']])
-                    <button type="submit" class="btn light">Save</button>
+                    <button type="submit" class="btn light" @disabled(! \App\Models\CampaignDemographic::editable())>Save</button>
                 </form>
             @endif
         </div>
