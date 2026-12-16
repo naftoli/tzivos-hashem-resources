@@ -129,7 +129,7 @@ class NiggunimController extends Controller
                             : 'always',
                         'starts_at' => $rule?->starts_at,
                         'ends_at' => $rule?->ends_at,
-                    ];
+                    ] + AccessForm::uploadWindow($rule);
                 }
             }
 

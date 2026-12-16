@@ -2,13 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\FileScopeRule;
 use App\Models\Page;
 use App\Models\PageBlock;
-use App\Models\FileScopeRule;
 use App\Models\PageFileRule;
 use App\Models\Site;
 use App\Models\Upload;
 use App\Models\User;
+use App\Support\AccessForm;
 use App\Support\CurrentSite;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -25,7 +26,9 @@ class PageFileControlsTest extends TestCase
         .'</div></div></section>';
 
     private PageBlock $block;
+
     private Page $page;
+
     private User $admin;
 
     protected function setUp(): void
@@ -52,6 +55,8 @@ class PageFileControlsTest extends TestCase
         $this->assertStringContainsString('pdfs/666.pdf', $html);
         $this->assertStringContainsString('Who can download', $html);
         $this->assertStringContainsString('>Remove</button>', $html);
+        $this->assertStringContainsString('Hebrew date', $html);
+        $this->assertStringContainsString('Secular date', $html);
     }
 
     public function test_teachers_cannot_open_the_files_screen(): void
@@ -96,6 +101,29 @@ class PageFileControlsTest extends TestCase
         $this->assertStringNotContainsString('guides/story.pdf', $this->pageAs('teach@example.org'));
         $this->assertStringContainsString('guides/story.pdf', $this->pageAs('staff@example.org'));
         $this->assertStringContainsString('guides/story.pdf', $this->pageAs('hq@example.org'));
+    }
+
+    public function test_a_single_file_can_be_limited_with_a_hebrew_date(): void
+    {
+        $this->actingAs($this->admin)->put(route('admin.pages.block.files.update', [$this->page, $this->block]), [
+            'ref' => 'link:guides/story.pdf',
+            'roles' => ['hq_staff', 'teacher', 'base', 'news'],
+            'starts_kind' => 'hebrew', 'starts_hd' => '15', 'starts_hm' => '3', 'starts_hy' => '5787', 'starts_time' => '09:00',
+        ])->assertRedirect();
+
+        $rule = PageFileRule::firstOrFail();
+        $this->assertSame('hebrew', $rule->starts_entered_as);
+        $this->assertNull($rule->ends_entered_as);
+        $this->assertSame('2026-11-25T09:00', AccessForm::show($rule->starts_at));
+
+        $this->travelTo(now()->setTimezone('America/New_York')->setDate(2026, 11, 20)->setTime(12, 0));
+        $this->assertStringNotContainsString('guides/story.pdf', $this->pageAs('teach@example.org'));
+        $this->travelTo(now()->setTimezone('America/New_York')->setDate(2026, 11, 25)->setTime(9, 0));
+        $this->assertStringContainsString('guides/story.pdf', $this->pageAs('teach@example.org'));
+
+        $html = $this->actingAs($this->admin)->get(route('admin.pages.block.files', [$this->page, $this->block]))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/name="starts_kind" value="hebrew"[^>]*checked/', $html);
+        $this->assertStringContainsString('name="starts_hy" class="hy" value="5787"', $html);
     }
 
     public function test_a_file_that_is_not_on_the_part_cannot_be_set(): void
@@ -279,7 +307,7 @@ class PageFileControlsTest extends TestCase
         $this->weeklyParts();
         $this->travelTo(now()->setTimezone('America/New_York')->setDate(2026, 11, 25)->setTime(12, 0));
         $this->saveScope(['scope' => 'feature', 'key' => 'rebbe', 'roles' => ['hq_staff', 'teacher', 'base', 'news'], 'starts_at' => '2026-11-27T18:00', 'ends_at' => ''])->assertRedirect();
-        $this->assertSame('2026-11-27T18:00', \App\Support\AccessForm::show(FileScopeRule::first()->starts_at));
+        $this->assertSame('2026-11-27T18:00', AccessForm::show(FileScopeRule::first()->starts_at));
 
         $this->assertStringNotContainsString('pdfs/i666rebbe.pdf', $this->partAs('i666rebbe', 'teach@example.org'));
         $this->assertStringContainsString('pdfs/i666rebbe.pdf', $this->partAs('i666rebbe', 'hq@example.org'));
