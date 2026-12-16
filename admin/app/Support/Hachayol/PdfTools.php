@@ -105,6 +105,21 @@ class PdfTools
         return $out;
     }
 
+    /**
+     * Run a command the same way the PDF tools are run.
+     *
+     * @param  list<string>  $args
+     * @return array{ok: bool, code: int, out: string, err: string}
+     */
+    public static function command(array $args, int $timeout = 60): array
+    {
+        try {
+            return self::run($args, $timeout);
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'code' => 1, 'out' => '', 'err' => $e->getMessage()];
+        }
+    }
+
     /** Remove the direction marks pdftotext puts around right-to-left text */
     public static function clean(string $text): string
     {

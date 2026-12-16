@@ -90,8 +90,11 @@ Route::middleware('auth')->group(function () {
         Route::delete('/admin/pages/{page}/blocks/{block}/files', [\App\Http\Controllers\Admin\PageFileController::class, 'clear'])->name('admin.pages.block.files.clear');
         Route::post('/admin/pages/{page}/blocks/{block}/files/restore', [\App\Http\Controllers\Admin\PageFileController::class, 'restore'])->name('admin.pages.block.files.restore');
         Route::post('/admin/pages/{page}/blocks/{block}/files/replace', [\App\Http\Controllers\Admin\PageFileController::class, 'replace'])->middleware('chunked:pdf')->name('admin.pages.block.files.replace');
-        // Upload Full Hachayols (its own page)
+        // Mass Upload (its own page). The address stays /admin/hachayols.
         Route::get('/admin/hachayols', [\App\Http\Controllers\Admin\HachayolImportController::class, 'index'])->name('admin.hachayols');
+        Route::post('/admin/hachayols/files', [\App\Http\Controllers\Admin\HachayolImportController::class, 'sortFile'])->middleware('chunked:file')->name('admin.hachayols.files.sort');
+        Route::post('/admin/hachayols/files/{batch}', [\App\Http\Controllers\Admin\HachayolImportController::class, 'publishFiles'])->name('admin.hachayols.files.publish');
+        Route::delete('/admin/hachayols/files/{batch}', [\App\Http\Controllers\Admin\HachayolImportController::class, 'discardFiles'])->name('admin.hachayols.files.discard');
         Route::post('/admin/hachayols', [\App\Http\Controllers\Admin\HachayolImportController::class, 'analyze'])->middleware('chunked:pdf')->name('admin.hachayols.analyze');
         Route::get('/admin/hachayols/{batch}', [\App\Http\Controllers\Admin\HachayolImportController::class, 'preview'])->name('admin.hachayols.preview');
         Route::get('/admin/hachayols/{batch}/{id}/{page}.jpg', [\App\Http\Controllers\Admin\HachayolImportController::class, 'thumb'])->whereNumber('page')->name('admin.hachayols.thumb');
