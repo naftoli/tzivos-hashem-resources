@@ -11,10 +11,20 @@
         .lib .row { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--line); }
         .lib .row .who { flex: 1; min-width: 0; }
         .lib .row .who b { display: block; }
+        .lib .name-line { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: baseline; }
+        .lib .row .who .name-line b { display: inline; }
+        .lib .picked { color: #3f4254; font-size: 13px; font-weight: 600; }
         .lib .row .desc { color: #7e8299; font-size: 13px; }
         .lib .row form { margin: 0; }
+        .lib .demo-form { margin-top: 6px; }
+        .lib fieldset.demos { border: 0; margin: 0; padding: 0; min-width: 0; }
+        .lib fieldset.demos legend { font-size: 12px; color: #7e8299; padding: 0; margin: 0 0 4px; }
+        .lib fieldset.demos label { display: inline-flex; align-items: center; gap: 4px; margin: 0 12px 4px 0; font-size: 13px; font-weight: 500; color: #3f4254; }
+        .lib .demo-form .btn { height: 32px; margin-top: 2px; }
         .lib .add { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; border-top: 1px solid var(--line); padding-top: 12px; margin-top: 4px; }
         .lib .add label, .lib details label { display: block; font-size: 12px; color: #7e8299; margin-bottom: 4px; }
+        .lib .add fieldset.demos, .lib details fieldset.demos { flex: 1 0 100%; }
+        .lib .add fieldset.demos label, .lib details fieldset.demos label { display: inline-flex; align-items: center; gap: 4px; margin: 0 12px 4px 0; font-size: 13px; font-weight: 500; color: #3f4254; }
         .lib input[type=text] { height: 38px; padding: 0 10px; border: 1px solid #e4e6ef; border-radius: 6px; font: inherit; }
         .lib details { margin: 6px 0 2px 28px; }
         .lib details form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-top: 8px; }
@@ -78,6 +88,7 @@
                 <input type="hidden" name="parent" value="campaign">
                 <div><label for="campaignName">Name</label><input type="text" id="campaignName" name="name" maxlength="120" required value="{{ old('name') }}"></div>
                 <div><label for="campaignDesc">Line under the name</label><input type="text" id="campaignDesc" name="description" maxlength="200" value="{{ old('description') }}" placeholder="Optional" size="36"></div>
+                @include('admin.library._demographic_choice', ['selected' => (! old('go') && old('parent') === 'campaign') ? (array) old('demographics', []) : []])
                 <button type="submit" class="btn">Add campaign</button>
             </form>
         @endif
