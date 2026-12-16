@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\CampaignDemographic;
 use App\Models\PageBlock;
 use App\Models\PageBlockRevision;
 use App\Support\Campaigns;
@@ -10,8 +11,9 @@ use App\Support\CurrentSite;
 use App\Support\LibraryTopics;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
-/** Add and remove library topics, campaigns, and sub-campaigns. HQ admin and HQ staff. */
+/** Add and remove library topics, campaigns, and sub-campaigns, and set which demographic each campaign is for. HQ admin and HQ staff. */
 class LibraryController extends Controller
 {
     public function index()
@@ -28,7 +30,7 @@ class LibraryController extends Controller
         if ($campaign && Campaigns::cards($campaign->html) !== null) {
             $bases['campaign'] = hash('sha256', $campaign->html);
             $seen = [];
-            $nodes = $this->nodes($siteId, 'campaign', $campaign->html, 0, $seen, $bases);
+            $nodes = $this->nodes($siteId, 'campaign', $campaign->html, 0, $seen, $bases, $this->demographicMap($siteId));
         }
 
         return view('admin.library.index', [
@@ -104,7 +106,10 @@ class LibraryController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:200'],
             'base' => ['required', 'string', 'size:64'],
-        ]);
+        ] + $this->demographicRules(), $this->demographicMessages());
+        if ($closed = $this->demographicsClosed($data['demographics'] ?? [])) {
+            return $closed;
+        }
         $name = trim(preg_replace('/\s+/u', ' ', strip_tags($data['name'])) ?? '');
         if ($name === '') {
             return back()->withErrors(['name' => 'Type a name.'])->withInput();
@@ -126,9 +131,47 @@ class LibraryController extends Controller
         } catch (\InvalidArgumentException $e) {
             return back()->withErrors(['library' => $e->getMessage()])->withInput();
         }
-        $this->save($request, $parent, $html, $key, $page);
+        try {
+            $ticks = CampaignDemographic::editable() ? ($data['demographics'] ?? []) : null;
+            $this->save($request, $parent, $html, $key, $page, $ticks);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['demographics' => $e->getMessage()])->withInput();
+        }
 
         return redirect()->route('admin.library')->with('status', $data['parent'] === 'campaign' ? 'Campaign added.' : 'Sub-campaign added.');
+    }
+
+    public function updateDemographics(Request $request)
+    {
+        if ($closed = $this->demographicsClosed(['closed'])) {
+            return $closed;
+        }
+        $data = $request->validate([
+            'parent' => ['required', 'string', 'max:100'],
+            'go' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9_-]+$/'],
+        ] + $this->demographicRules(), $this->demographicMessages());
+        $parent = $this->parentBlock($data['parent']);
+        if (! $parent) {
+            return back()->withErrors(['library' => 'That campaign was not found. Reload the page and try again.']);
+        }
+        $items = $data['parent'] === 'campaign' ? (Campaigns::cards($parent->html) ?? []) : Campaigns::subs($parent->html);
+        $found = false;
+        foreach ($items as $item) {
+            if ($item['go'] === $data['go']) {
+                $found = true;
+                break;
+            }
+        }
+        if (! $found) {
+            return back()->withErrors(['library' => 'That campaign was not found. Reload the page and try again.']);
+        }
+        try {
+            CampaignDemographic::put($parent->site_id, $data['go'], $data['demographics'] ?? [], $request->user()->id);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['demographics' => $e->getMessage()]);
+        }
+
+        return redirect()->route('admin.library')->with('status', 'Saved.');
     }
 
     public function removeCampaign(Request $request)
@@ -186,7 +229,7 @@ class LibraryController extends Controller
         }
         $seen = [];
         $bases = [];
-        $nodes = $this->nodes($siteId, 'campaign', $campaign->html, 0, $seen, $bases);
+        $nodes = $this->nodes($siteId, 'campaign', $campaign->html, 0, $seen, $bases, $this->demographicMap($siteId));
 
         return $this->allowed($key, $nodes) ? $block : null;
     }
@@ -209,9 +252,10 @@ class LibraryController extends Controller
     /**
      * @param  array<string, true>  $seen
      * @param  array<string, string>  $bases
+     * @param  array<string, list<string>>  $demographics
      * @return array<int, array<string, mixed>>
      */
-    private function nodes(int $siteId, string $parentKey, string $html, int $depth, array &$seen, array &$bases): array
+    private function nodes(int $siteId, string $parentKey, string $html, int $depth, array &$seen, array &$bases, array $demographics): array
     {
         if ($depth > 40) {
             return [];
@@ -227,7 +271,7 @@ class LibraryController extends Controller
                 $block = $this->block($siteId, $go);
                 if ($block) {
                     $bases[$go] = hash('sha256', $block->html);
-                    $children = $this->nodes($siteId, $go, $block->html, $depth + 1, $seen, $bases);
+                    $children = $this->nodes($siteId, $go, $block->html, $depth + 1, $seen, $bases, $demographics);
                 }
             }
             $page = $block?->page;
@@ -241,6 +285,7 @@ class LibraryController extends Controller
                 'staff' => Campaigns::isStaffKey($go),
                 'has_block' => $block !== null,
                 'edit' => $block && $page ? route('admin.pages.block', [$page, $block]) : null,
+                'demographics' => $go !== '' ? ($demographics[$go] ?? []) : [],
                 'children' => $children,
             ];
         }
@@ -248,10 +293,11 @@ class LibraryController extends Controller
         return $out;
     }
 
-    private function save(Request $request, PageBlock $parent, string $html, ?string $key, ?string $pageHtml): void
+    /** @param  list<string>|null  $demographics  Set for a new campaign. Null leaves ticks untouched (topics, removes). */
+    private function save(Request $request, PageBlock $parent, string $html, ?string $key, ?string $pageHtml, ?array $demographics = null): void
     {
         $pos = (int) PageBlock::where('page_id', $parent->page_id)->max('position') + 1;
-        DB::transaction(function () use ($request, $parent, $html, $key, $pageHtml, $pos) {
+        DB::transaction(function () use ($request, $parent, $html, $key, $pageHtml, $pos, $demographics) {
             if ($html !== $parent->html) {
                 PageBlockRevision::record($parent, $parent->html, $request->user()->id);
                 $parent->update(['html' => $html, 'edited_at' => now(), 'edited_by' => $request->user()->id]);
@@ -267,7 +313,56 @@ class LibraryController extends Controller
                     'edited_by' => $request->user()->id,
                 ]);
             }
+            if ($key !== null && $demographics !== null) {
+                CampaignDemographic::put($parent->site_id, $key, $demographics, $request->user()->id);
+            }
         });
+    }
+
+    /** @return array<string, list<string>> */
+    private function demographicMap(int $siteId): array
+    {
+        $out = [];
+        foreach (CampaignDemographic::query()->where('site_id', $siteId)->get() as $row) {
+            $out[$row->campaign_key] = $row->demographics;
+        }
+
+        return $out;
+    }
+
+    /**
+     * While the choice is greyed out, any attempt to set ticks is refused.
+     * An empty list is not a change (disabled boxes are not sent).
+     *
+     * @param  list<mixed>  $picked
+     */
+    private function demographicsClosed(array $picked)
+    {
+        if (CampaignDemographic::editable() || $picked === []) {
+            return null;
+        }
+
+        return back()->withErrors(['demographics' => 'This cannot be changed right now.'])->withInput();
+    }
+
+    /** @return array<string, mixed> */
+    private function demographicRules(): array
+    {
+        return [
+            'demographics' => ['nullable', 'array', 'max:'.count(CampaignDemographic::CHOICES)],
+            'demographics.*' => ['string', Rule::in(CampaignDemographic::CHOICES)],
+        ];
+    }
+
+    /** @return array<string, string> */
+    private function demographicMessages(): array
+    {
+        return [
+            'demographics.array' => 'Choose a demographic from the list.',
+            'demographics.max' => 'Choose a demographic from the list.',
+            'demographics.*.string' => 'Choose a demographic from the list.',
+            'demographics.*.in' => 'Choose a demographic from the list.',
+        ];
     }
 
     private function freshKey(int $siteId, string $prefix): string

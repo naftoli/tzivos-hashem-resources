@@ -97,6 +97,7 @@ Route::middleware('auth')->group(function () {
             Route::post('/admin/library/topics', [LibraryController::class, 'addTopic'])->name('admin.library.topics.add');
             Route::delete('/admin/library/topics', [LibraryController::class, 'removeTopic'])->name('admin.library.topics.remove');
             Route::post('/admin/library/campaigns', [LibraryController::class, 'addCampaign'])->name('admin.library.campaigns.add');
+            Route::put('/admin/library/campaigns/demographics', [LibraryController::class, 'updateDemographics'])->name('admin.library.campaigns.demographics');
             Route::delete('/admin/library/campaigns', [LibraryController::class, 'removeCampaign'])->name('admin.library.campaigns.remove');
             Route::get('/admin/pages', [PageController::class, 'index'])->name('admin.pages');
             Route::get('/admin/pages/{page}', [PageController::class, 'show'])->name('admin.pages.show');
