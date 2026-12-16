@@ -207,18 +207,22 @@ class FeatureFilesAndPdfReplaceTest extends TestCase
             ->post(route('admin.pages.block.files.replace', [$this->page, $block]), $data);
     }
 
-    public function test_the_files_screen_asks_replace_or_add_for_each_pdf_only(): void
+    public function test_the_files_screen_asks_replace_or_add_for_each_pdf_and_picture(): void
     {
         $this->upload('i666orders', 'old.pdf');
         $html = $this->actingAs($this->admin)->get(route('admin.pages.block.files', [$this->page, $this->block('i666orders')]))->assertOk()->getContent();
 
         $this->assertSame(2, substr_count($html, 'class="pdf-swap" data-swap>'), 'the page PDF and the uploaded PDF');
+        $this->assertSame(1, substr_count($html, 'data-kind="picture"'), 'the page picture');
         $this->assertStringContainsString('Upload new PDF', $html);
+        $this->assertStringContainsString('Upload new picture', $html);
         $this->assertStringContainsString('Replace the existing PDF, or add the new one beside it?', $html);
+        $this->assertStringContainsString('Replace the existing picture, or add the new one beside it?', $html);
         $this->assertStringContainsString('>Replace</button>', $html);
         $this->assertStringContainsString('>Add beside it</button>', $html);
         $this->assertStringContainsString('name="ref" value="link:pdfs/i666orders.pdf"', $html);
-        $this->assertStringNotContainsString('name="ref" value="img:', substr($html, strpos($html, 'data-swap')), 'no swap on a picture');
+        $this->assertStringContainsString('name="ref" value="img:i666orders"', $html);
+        $this->assertStringContainsString('name="image"', $html);
     }
 
     public function test_replace_puts_the_new_pdf_in_the_place_of_a_pdf_on_the_page(): void
@@ -303,6 +307,68 @@ class FeatureFilesAndPdfReplaceTest extends TestCase
         $block = $this->block('i666orders');
         $teacher = User::where('email', 'teach@example.org')->first();
         $this->actingAs($teacher)->post(route('admin.pages.block.files.replace', [$this->page, $block]), ['ref' => 'link:pdfs/i666orders.pdf', 'mode' => 'add', 'pdf' => $this->newPdf()])->assertRedirect(route('login'));
+        $this->assertSame(0, Upload::count());
+    }
+
+    public function test_replace_puts_the_new_picture_in_the_place_of_a_picture_on_the_page(): void
+    {
+        $block = $this->block('i666orders');
+        $this->swapPdf($block, ['ref' => 'img:i666orders', 'mode' => 'replace', 'image' => UploadedFile::fake()->image('fresh.png')])
+            ->assertRedirect()->assertSessionHas('status', 'Replaced it with fresh.png.');
+
+        $new = Upload::where('original_name', 'fresh.png')->firstOrFail();
+        $this->assertSame($block->id, $new->page_block_id);
+        $this->assertTrue(Storage::disk('public')->exists($new->stored_path));
+        $this->assertTrue((bool) PageFileRule::where('page_block_id', $block->id)->where('ref', 'img:i666orders')->first()->removed);
+
+        $html = $this->partAs('i666orders', 'teach@example.org');
+        $this->assertStringNotContainsString('data-img="i666orders"', $html);
+        $this->assertStringContainsString('?file='.$new->id, $html);
+        $this->assertStringContainsString('pdfs/i666orders.pdf', $html, 'the PDF on the page is not touched');
+        $this->assertTrue($new->permissions()->where('role', 'teacher')->exists());
+    }
+
+    public function test_add_keeps_the_old_picture_and_puts_the_new_one_beside_it(): void
+    {
+        $block = $this->block('i666orders');
+        $this->swapPdf($block, ['ref' => 'img:i666orders', 'mode' => 'add', 'image' => UploadedFile::fake()->image('extra.jpg')])
+            ->assertRedirect()->assertSessionHas('status', 'Added extra.jpg beside it.');
+
+        $new = Upload::where('original_name', 'extra.jpg')->firstOrFail();
+        $this->assertSame(0, PageFileRule::count(), 'the old picture is not touched');
+        $html = $this->partAs('i666orders', 'teach@example.org');
+        $this->assertStringContainsString('data-img="i666orders"', $html);
+        $this->assertStringContainsString('?file='.$new->id, $html);
+    }
+
+    public function test_replace_on_an_uploaded_picture_deletes_the_old_upload_and_add_keeps_it(): void
+    {
+        $block = $this->block('i666orders');
+        Storage::disk('public')->put('uploads/old.png', 'png');
+        $old = Upload::create(['site_id' => $this->site->id, 'original_name' => 'old.png', 'stored_path' => 'uploads/old.png', 'size' => 3, 'mime_type' => 'image/png',
+            'page_key' => 'i666orders', 'page_block_id' => $block->id, 'uploaded_by' => $this->admin->id, 'file_type' => 'artwork']);
+        $old->permissions()->create(['role' => 'teacher', 'mode' => 'always']);
+
+        $this->swapPdf($block, ['upload' => $old->id, 'mode' => 'add', 'image' => UploadedFile::fake()->image('beside.png')])->assertRedirect();
+        $this->assertFalse($old->fresh()->trashed());
+        $beside = Upload::where('original_name', 'beside.png')->firstOrFail();
+        $this->assertSame('artwork', $beside->file_type);
+        $this->assertTrue($beside->permissions()->where('role', 'teacher')->exists());
+
+        $this->swapPdf($block, ['upload' => $old->id, 'mode' => 'replace', 'image' => UploadedFile::fake()->image('instead.png')])
+            ->assertSessionHas('status', 'Replaced it with instead.png.');
+        $this->assertTrue($old->fresh()->trashed(), 'restorable from Deleted on Upload files');
+        $this->assertTrue(Storage::disk('public')->exists($old->stored_path));
+        $this->assertNotNull(Upload::where('original_name', 'instead.png')->first());
+    }
+
+    public function test_a_picture_replace_needs_a_picture(): void
+    {
+        $block = $this->block('i666orders');
+        $this->swapPdf($block, ['ref' => 'img:i666orders', 'mode' => 'add'])->assertSessionHasErrors('image');
+        $this->swapPdf($block, ['ref' => 'img:i666orders', 'mode' => 'add', 'image' => UploadedFile::fake()->create('notes.txt', 1, 'text/plain')])->assertSessionHasErrors('image');
+        $this->swapPdf($block, ['ref' => 'img:i666orders', 'mode' => 'add', 'pdf' => $this->newPdf()])->assertSessionHasErrors('image');
+        $this->swapPdf($block, ['ref' => 'img:other', 'mode' => 'add', 'image' => UploadedFile::fake()->image('a.png')])->assertNotFound();
         $this->assertSame(0, Upload::count());
     }
 
