@@ -24,8 +24,8 @@
         <div class="acc-group">
             <span class="acc-l">When</span>
             <div class="acc-when">
-                <label class="date"><span>From</span> <input type="datetime-local" name="starts_at" value="{{ \App\Support\AccessForm::show($rule?->starts_at) }}"></label>
-                <label class="date"><span>Until</span> <input type="datetime-local" name="ends_at" value="{{ \App\Support\AccessForm::show($rule?->ends_at) }}"></label>
+                @include('admin.files._when', ['which' => 'starts', 'label' => 'From', 'rule' => $rule])
+                @include('admin.files._when', ['which' => 'ends', 'label' => 'Until', 'rule' => $rule])
             </div>
         </div>
     </div>

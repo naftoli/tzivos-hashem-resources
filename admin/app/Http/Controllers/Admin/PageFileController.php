@@ -61,7 +61,12 @@ class PageFileController extends Controller
         $ref = $this->ref($request, $page, $block);
         $rule = $this->rule($block, $ref);
         if ($rule->exists) {
-            $rule->fill(['roles' => null, 'download_roles' => null, 'starts_at' => null, 'ends_at' => null])->save();
+            $clear = ['roles' => null, 'download_roles' => null, 'starts_at' => null, 'ends_at' => null];
+            if (AccessForm::storesEnteredAs()) {
+                $clear['starts_entered_as'] = null;
+                $clear['ends_entered_as'] = null;
+            }
+            $rule->fill($clear)->save();
             $this->dropIfPlain($rule);
         }
 
@@ -191,7 +196,7 @@ class PageFileController extends Controller
                 foreach ($roles as $role) {
                     $rows[] = ['role' => $role, 'mode' => $rule && ($rule->starts_at || $rule->ends_at)
                         ? ($rule->starts_at && $rule->ends_at ? 'limited' : ($rule->starts_at ? 'start' : 'end')) : 'always',
-                        'starts_at' => $rule?->starts_at, 'ends_at' => $rule?->ends_at];
+                        'starts_at' => $rule?->starts_at, 'ends_at' => $rule?->ends_at] + AccessForm::uploadWindow($rule);
                 }
             }
 
