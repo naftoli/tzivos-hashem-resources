@@ -32,12 +32,23 @@ export const altCrumbBranch = META.altCrumb;
  */
 export const NEW_ISSUE_PAGE = /^i\d{3,4}(orders|rebbe|niggun|frames|squad|roots|mivtzoim)$/;
 
+/** A campaign or sub-campaign added in Library. Its HTML comes from the admin, under Campaign. */
+export const STAFF_CAMPAIGN_PAGE = /^camp_[a-z0-9]+$/;
+
+/** A topic card added in Library. Its HTML comes from the admin. */
+export const STAFF_TOPIC_PAGE = /^topic_[a-z0-9]+$/;
+
+export function isStaffPage(id: string): boolean {
+  return STAFF_CAMPAIGN_PAGE.test(id) || STAFF_TOPIC_PAGE.test(id);
+}
+
 /** Whether `id` is a known content page (i.e. renderable by ContentPage). */
 export function hasPage(id: string): boolean {
-  return Object.prototype.hasOwnProperty.call(pageBranch, id) || NEW_ISSUE_PAGE.test(id);
+  return Object.prototype.hasOwnProperty.call(pageBranch, id) || NEW_ISSUE_PAGE.test(id) || isStaffPage(id);
 }
 
 /** A page's branch as a typed `BranchId`, falling back to 'home'. */
 export function branchOfPage(id: string): BranchId {
+  if (STAFF_CAMPAIGN_PAGE.test(id)) return 'campaign';
   return (pageBranch[id] ?? (NEW_ISSUE_PAGE.test(id) ? 'date' : 'home')) as BranchId;
 }

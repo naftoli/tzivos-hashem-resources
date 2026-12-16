@@ -14,6 +14,7 @@
         'biur' => '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M8 7h8M8 11h5"/>',
         'niggunim' => '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
         'files' => '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+        'library' => '<rect x="3" y="4" width="8" height="6" rx="1"/><rect x="13" y="4" width="8" height="6" rx="1"/><rect x="3" y="14" width="8" height="6" rx="1"/><rect x="13" y="14" width="8" height="6" rx="1"/>',
         'stats' => '<path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 16v-5"/><path d="M12 16V8"/><path d="M16 16v-3"/>',
         'logout' => '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
     ];
@@ -23,6 +24,7 @@
     $nav['General'][] = ['Dashboard', route('dashboard'), 'dashboard', $is('dashboard')];
     if ($u->canEditPages()) {
         $nav['Content'][] = ['Site pages', route('admin.pages'), 'pages', $is('admin.pages*')];
+        $nav['Content'][] = ['Library', route('admin.library'), 'library', $is('admin.library*')];
     }
     if ($u->canUpload()) {
         $nav['Content'][] = ['Upload files', route('admin.uploads'), 'uploads', $is('admin.uploads*')];

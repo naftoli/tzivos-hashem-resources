@@ -7,11 +7,12 @@ use App\Models\Page;
 use App\Models\PageBlock;
 use App\Models\PageBlockRevision;
 use App\Support\AutoWeekFields;
+use App\Support\CurrentSite;
 use App\Support\HtmlLayout;
 use App\Support\HtmlMove;
 use App\Support\HtmlText;
 use App\Support\RallyBoxes;
-use App\Support\CurrentSite;
+use App\Support\StaffPages;
 use Illuminate\Http\Request;
 
 class PageController extends Controller
@@ -19,6 +20,7 @@ class PageController extends Controller
     public function index()
     {
         $site = CurrentSite::get();
+
         return view('admin.pages.index', [
             'site' => $site,
             'pages' => Page::where('site_id', $site->id)->orderBy('position')->withCount('blocks')->get(),
@@ -29,10 +31,15 @@ class PageController extends Controller
     {
         $q = trim((string) $request->query('q', ''));
         $blocks = $page->blocks()->get();
+        if ($blocks->contains(fn (PageBlock $b) => StaffPages::is($b->block_key))) {
+            $onSite = StaffPages::reachable($page->site_id);
+            $blocks = $blocks->filter(fn (PageBlock $b) => ! StaffPages::is($b->block_key) || isset($onSite[$b->block_key]))->values();
+        }
         if ($q !== '') {
             $blocks = $blocks->filter(fn (PageBlock $b) => stripos($b->block_key, $q) !== false
                 || stripos((string) $b->heading(), $q) !== false)->values();
         }
+
         return view('admin.pages.show', compact('page', 'blocks', 'q'));
     }
 
@@ -43,12 +50,14 @@ class PageController extends Controller
         $results = [];
         $capped = false;
         if (mb_strlen($q) >= 2) {
-            $like = '%' . $q . '%'; // wildcards typed by the user only widen the first pass; the word check below is exact
+            $like = '%'.$q.'%'; // wildcards typed by the user only widen the first pass; the word check below is exact
             $siteId = CurrentSite::id();
             $pages = Page::where('site_id', $siteId)->get()->keyBy('id');
             $order = $pages->pluck('position', 'id');
+            $onSite = StaffPages::reachable($siteId);
             $ids = PageBlock::where('site_id', $siteId)->where(fn ($w) => $w->where('block_key', 'like', $like)->orWhere('html', 'like', $like))
-                ->get(['id', 'page_id', 'position'])
+                ->get(['id', 'page_id', 'block_key', 'position'])
+                ->reject(fn ($r) => StaffPages::is($r->block_key) && ! isset($onSite[$r->block_key]))
                 ->sortBy(fn ($r) => [$order[$r->page_id] ?? 0, $r->position])
                 ->pluck('id');
             foreach ($ids->chunk(25) as $chunk) {
@@ -58,13 +67,17 @@ class PageController extends Controller
                     if ($pos === false && mb_stripos($b->block_key, $q) === false) {
                         continue; // only matched inside the code, not the words
                     }
-                    $snippet = $pos === false ? '' : (($pos > 60 ? '…' : '') . mb_substr($text, max(0, $pos - 60), mb_strlen($q) + 120) . '…');
+                    $snippet = $pos === false ? '' : (($pos > 60 ? '…' : '').mb_substr($text, max(0, $pos - 60), mb_strlen($q) + 120).'…');
                     $results[] = ['page' => $pages[$b->page_id], 'id' => $b->id, 'key' => $b->block_key, 'heading' => $b->heading(), 'snippet' => $snippet];
                     unset($text);
-                    if (count($results) >= 200) { $capped = true; break 2; }
+                    if (count($results) >= 200) {
+                        $capped = true;
+                        break 2;
+                    }
                 }
             }
         }
+
         return view('admin.pages.search', compact('q', 'results', 'capped'));
     }
 
@@ -75,6 +88,7 @@ class PageController extends Controller
         $segments = HtmlText::segments($block->html);
         $groups = HtmlLayout::groups($block->html);
         $els = HtmlMove::elements($block->html);
+
         return view('admin.pages.edit', [
             'page' => $page,
             'block' => $block,
@@ -120,7 +134,7 @@ class PageController extends Controller
         try {
             $html = HtmlText::apply($block->html, $changes, $orders, $nudges);
         } catch (\InvalidArgumentException $e) {
-            return back()->withErrors(['changes' => 'Nothing was saved: ' . $e->getMessage()]);
+            return back()->withErrors(['changes' => 'Nothing was saved: '.$e->getMessage()]);
         }
 
         return $this->store($request, $page, $block, $html, false);
@@ -185,6 +199,7 @@ class PageController extends Controller
         if (! hash_equals(hash('sha256', $block->html), $base)) {
             return back()->withErrors(['rally' => 'This part was changed by someone else since you opened it. Nothing was changed. Reload the page and try again.']);
         }
+
         return null;
     }
 
@@ -198,6 +213,7 @@ class PageController extends Controller
         } else {
             $msg = 'No changes to save.';
         }
+
         return redirect()->route('admin.pages.block', [$page, $block] + ($code ? ['code' => 1] : []))->with('status', $msg);
     }
 }

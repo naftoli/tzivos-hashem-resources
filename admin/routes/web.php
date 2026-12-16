@@ -75,6 +75,11 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:hq_admin,hq_staff')->group(function () {
         // One piece of a big file, sent in small pieces so no request goes over the server's upload size limit
         Route::post('/admin/uploads/chunk', [\App\Http\Controllers\Admin\ChunkedUploadController::class, 'store'])->name('admin.uploads.chunk');
+        Route::get('/admin/library', [\App\Http\Controllers\Admin\LibraryController::class, 'index'])->name('admin.library');
+        Route::post('/admin/library/topics', [\App\Http\Controllers\Admin\LibraryController::class, 'addTopic'])->name('admin.library.topics.add');
+        Route::delete('/admin/library/topics', [\App\Http\Controllers\Admin\LibraryController::class, 'removeTopic'])->name('admin.library.topics.remove');
+        Route::post('/admin/library/campaigns', [\App\Http\Controllers\Admin\LibraryController::class, 'addCampaign'])->name('admin.library.campaigns.add');
+        Route::delete('/admin/library/campaigns', [\App\Http\Controllers\Admin\LibraryController::class, 'removeCampaign'])->name('admin.library.campaigns.remove');
         Route::get('/admin/pages', [PageController::class, 'index'])->name('admin.pages');
         Route::get('/admin/pages/{page}', [PageController::class, 'show'])->name('admin.pages.show');
         Route::get('/admin/pages/{page}/blocks/{block}', [PageController::class, 'edit'])->name('admin.pages.block');

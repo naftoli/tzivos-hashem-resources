@@ -14,7 +14,10 @@ use App\Services\SiteViewerResolver;
 use App\Support\FileScopes;
 use App\Support\PageFiles;
 use App\Support\SiteViewer;
+use App\Support\StaffPages;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
 /** Pages, search, and file opens for the public Resources site. */
@@ -29,7 +32,7 @@ class ContentController extends Controller
     public function page(Request $request, string $pageId)
     {
         $viewer = $this->viewer($request);
-        if ($viewer instanceof \Illuminate\Http\JsonResponse) {
+        if ($viewer instanceof JsonResponse) {
             return $viewer;
         }
 
@@ -40,7 +43,7 @@ class ContentController extends Controller
             ->orderBy('position')
             ->first();
         $scopes = FileScopes::load($site->id);
-        if (! $block || $scopes->partIsRemoved($block->block_key)) {   // removed on the Files page: gone from the site
+        if (! $block || $scopes->partIsRemoved($block->block_key) || ! StaffPages::onSite($site->id, $pageId)) {
             return response()->json(['message' => 'No page with that name.'], 404);
         }
 
@@ -91,7 +94,7 @@ class ContentController extends Controller
     public function search(Request $request)
     {
         $viewer = $this->viewer($request);
-        if ($viewer instanceof \Illuminate\Http\JsonResponse) {
+        if ($viewer instanceof JsonResponse) {
             return $viewer;
         }
 
@@ -105,8 +108,16 @@ class ContentController extends Controller
         $results = [];
 
         $scopes = FileScopes::load($site->id);
-        foreach (PageBlock::query()->where('site_id', $site->id)->orderBy('position')->get(['block_key', 'html']) as $block) {
-            if ($scopes->partIsRemoved($block->block_key)) {
+        $listed = PageBlock::query()->where('site_id', $site->id)->orderBy('position')->get(['block_key', 'html']);
+        $onSite = null;
+        foreach ($listed as $block) {
+            if (StaffPages::is($block->block_key)) {
+                $onSite = StaffPages::reachable($site->id, $listed);
+                break;
+            }
+        }
+        foreach ($listed as $block) {
+            if ($scopes->partIsRemoved($block->block_key) || ($onSite !== null && StaffPages::is($block->block_key) && ! isset($onSite[$block->block_key]))) {
                 continue;
             }
             $title = $this->title($block->html, $block->block_key);
@@ -148,7 +159,7 @@ class ContentController extends Controller
     public function file(Request $request, Upload $upload)
     {
         $viewer = $this->viewer($request);
-        if ($viewer instanceof \Illuminate\Http\JsonResponse) {
+        if ($viewer instanceof JsonResponse) {
             return $viewer;
         }
         if ($upload->trashed() || ! $upload->isApproved() || ! $upload->visibleToRole($viewer->role)) {
@@ -187,7 +198,7 @@ class ContentController extends Controller
     public function bar(Request $request)
     {
         $viewer = $this->viewer($request);
-        if ($viewer instanceof \Illuminate\Http\JsonResponse) {
+        if ($viewer instanceof JsonResponse) {
             return $viewer;
         }
         $href = (string) $request->query('href', '');
@@ -273,6 +284,7 @@ class ContentController extends Controller
                     if ($hit && $hit->id === $upload->id) {
                         return false;
                     }
+
                     continue;
                 }
                 if (isset($own[$block->id.'|link:'.$bar['href']])) {
@@ -309,7 +321,7 @@ class ContentController extends Controller
         return false;
     }
 
-    private function viewer(Request $request): SiteViewer|\Illuminate\Http\JsonResponse
+    private function viewer(Request $request): SiteViewer|JsonResponse
     {
         $viewer = $this->viewers->from($request);
         if (! $viewer) {
@@ -324,7 +336,7 @@ class ContentController extends Controller
         return Site::where('slug', 'resources')->firstOrFail();
     }
 
-    /** @return \Illuminate\Support\Collection<int, Upload> */
+    /** @return Collection<int, Upload> */
     private function uploads(int $siteId)
     {
         return Upload::with('permissions')->where('site_id', $siteId)->where('approval_status', Upload::APPROVAL_APPROVED)->orderByDesc('id')->get();

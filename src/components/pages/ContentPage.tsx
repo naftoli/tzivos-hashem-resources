@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { altCrumbBranch, hasPage, pageBranch } from '@/data/pageMeta';
+import { altCrumbBranch, hasPage, isStaffPage, pageBranch, STAFF_CAMPAIGN_PAGE } from '@/data/pageMeta';
 import { loadPageHtml, markPageOn, peekPageHtml } from '@/data/pageBodies';
 import { fetchRemotePageHtml } from '@/lib/siteApi';
 import { applyWeekState } from '@/lib/applyWeekState';
@@ -51,7 +51,7 @@ export function ContentPage({ pageId }: ContentPageProps) {
   const navigate = useNavigate();
   const { openSched, openOlder } = useScheduleModal();
   const { openLightbox } = useLightbox();
-  const branch = pageBranch[pageId];
+  const branch = pageBranch[pageId] ?? (STAFF_CAMPAIGN_PAGE.test(pageId) ? 'campaign' : undefined);
   const containerRef = useRef<HTMLDivElement>(null);
   // null only while a lazy branch chunk is still fetching; the fast path below
   // seeds it synchronously for static/already-loaded branches so those never
@@ -73,14 +73,21 @@ export function ContentPage({ pageId }: ContentPageProps) {
     } else {
       setHtml(null);
       loadPageHtml(pageId).then((h) => {
-        if (alive && !fromAdmin) setHtml(h ?? '');
+        if (!alive || fromAdmin) return;
+        if (h != null) setHtml(h);
+        else if (!isStaffPage(pageId)) setHtml('');
       });
     }
     // The admin's copy wins when it answers. If it doesn't, the built-in page stays.
+    // A topic or campaign added in Library has no built-in page, so it waits for the admin.
     fetchRemotePageHtml(pageId).then((remote) => {
-      if (!alive || remote == null) return;
-      fromAdmin = true;
-      setHtml(markPageOn(remote));
+      if (!alive) return;
+      if (remote != null) {
+        fromAdmin = true;
+        setHtml(markPageOn(remote));
+        return;
+      }
+      if (isStaffPage(pageId) && peekPageHtml(pageId) == null) setHtml('');
     });
     return () => {
       alive = false;
@@ -130,7 +137,7 @@ export function ContentPage({ pageId }: ContentPageProps) {
     });
   }
 
-  if (!hasPage(pageId)) {
+  if (!hasPage(pageId) || (html === '' && isStaffPage(pageId))) {
     return (
       <section className="page on" data-page={pageId}>
         <div className="sec">
