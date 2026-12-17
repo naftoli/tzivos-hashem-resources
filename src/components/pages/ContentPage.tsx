@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { altCrumbBranch, hasPage, isStaffPage, pageBranch, STAFF_CAMPAIGN_PAGE } from '@/data/pageMeta';
+import { altCrumbBranch, hasPage, isStaffPage, pageBranch, STAFF_CAMPAIGN_PAGE, STAFF_SICHA_PAGE } from '@/data/pageMeta';
 import { loadPageHtml, markPageOn, peekPageHtml } from '@/data/pageBodies';
 import { applyTranslations } from '@/lib/languages';
 import { fetchRemotePageHtml } from '@/lib/siteApi';
@@ -54,7 +54,7 @@ export function ContentPage({ pageId }: ContentPageProps) {
   const { openSched, openOlder } = useScheduleModal();
   const { openLightbox } = useLightbox();
   const { strings, t } = useLanguage();
-  const branch = pageBranch[pageId] ?? (STAFF_CAMPAIGN_PAGE.test(pageId) ? 'campaign' : undefined);
+  const branch = pageBranch[pageId] ?? (STAFF_CAMPAIGN_PAGE.test(pageId) || STAFF_SICHA_PAGE.test(pageId) ? 'campaign' : undefined);
   const containerRef = useRef<HTMLDivElement>(null);
   // null only while a lazy branch chunk is still fetching; the fast path below
   // seeds it synchronously for static/already-loaded branches so those never

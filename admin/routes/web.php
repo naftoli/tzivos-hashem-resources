@@ -88,7 +88,13 @@ Route::middleware('auth')->group(function () {
         Route::post('/admin/library/campaigns', [\App\Http\Controllers\Admin\LibraryController::class, 'addCampaign'])->name('admin.library.campaigns.add');
         Route::put('/admin/library/campaigns/demographics', [\App\Http\Controllers\Admin\LibraryController::class, 'updateDemographics'])->name('admin.library.campaigns.demographics');
         Route::delete('/admin/library/campaigns', [\App\Http\Controllers\Admin\LibraryController::class, 'removeCampaign'])->name('admin.library.campaigns.remove');
+        Route::post('/admin/library/categories', [\App\Http\Controllers\Admin\LibraryController::class, 'addCategory'])->name('admin.library.categories.add');
+        Route::delete('/admin/library/categories', [\App\Http\Controllers\Admin\LibraryController::class, 'removeCategory'])->name('admin.library.categories.remove');
+        Route::post('/admin/library/sichos', [\App\Http\Controllers\Admin\LibraryController::class, 'addSicha'])->name('admin.library.sichos.add');
+        Route::delete('/admin/library/sichos', [\App\Http\Controllers\Admin\LibraryController::class, 'removeSicha'])->name('admin.library.sichos.remove');
         Route::get('/admin/pages', [PageController::class, 'index'])->name('admin.pages');
+        Route::post('/admin/pages', [PageController::class, 'storePage'])->name('admin.pages.store');
+        Route::delete('/admin/pages/{page}', [PageController::class, 'destroy'])->name('admin.pages.destroy');
         Route::get('/admin/pages/{page}', [PageController::class, 'show'])->name('admin.pages.show');
         Route::get('/admin/pages/{page}/blocks/{block}', [PageController::class, 'edit'])->name('admin.pages.block');
         Route::put('/admin/pages/{page}/blocks/{block}', [PageController::class, 'update'])->name('admin.pages.block.update');
@@ -96,6 +102,10 @@ Route::middleware('auth')->group(function () {
         Route::post('/admin/pages/{page}/blocks/{block}/undo', [PageController::class, 'undo'])->name('admin.pages.block.undo');
         Route::post('/admin/pages/{page}/blocks/{block}/rally-boxes', [PageController::class, 'addRallyBox'])->name('admin.pages.block.rally.add');
         Route::delete('/admin/pages/{page}/blocks/{block}/rally-boxes/{n}', [PageController::class, 'deleteRallyBox'])->whereNumber('n')->name('admin.pages.block.rally.delete');
+        Route::post('/admin/pages/{page}/blocks/{block}/sections', [PageController::class, 'addSection'])->name('admin.pages.block.sections.add');
+        Route::delete('/admin/pages/{page}/blocks/{block}/sections/{id}', [PageController::class, 'removeSection'])->where('id', 'sec_[a-z0-9]+')->name('admin.pages.block.sections.remove');
+        Route::post('/admin/pages/{page}/blocks/{block}/categories', [PageController::class, 'addCategory'])->name('admin.pages.block.categories.add');
+        Route::delete('/admin/pages/{page}/blocks/{block}/categories', [PageController::class, 'removeCategory'])->name('admin.pages.block.categories.remove');
         Route::get('/admin/search', [PageController::class, 'search'])->name('admin.pages.search');
         Route::get('/admin/pages/{page}/blocks/{block}/files', [\App\Http\Controllers\Admin\PageFileController::class, 'index'])->name('admin.pages.block.files');
         Route::put('/admin/pages/{page}/blocks/{block}/files', [\App\Http\Controllers\Admin\PageFileController::class, 'update'])->name('admin.pages.block.files.update');
