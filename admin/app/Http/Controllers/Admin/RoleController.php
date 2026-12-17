@@ -5,13 +5,18 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\MashpiaRoleMapper;
+use App\Support\UserProfile;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class RoleController extends Controller
 {
+    private const OWN_LEVEL = "Nothing was changed: you can't change your own level. Ask another HQ admin.";
+
+    private const LAST_ADMIN = 'Nothing was changed: there must always be at least one HQ admin.';
+
     public function index()
     {
         return view('admin.roles', [
@@ -23,40 +28,24 @@ class RoleController extends Controller
     public function store(Request $request)
     {
         $request->mergeIfMissing(['role' => 'teacher']);
-        $data = $request->validate([
-            'first_name' => ['required', 'string', 'max:80'],
-            'last_name' => ['required', 'string', 'max:80'],
-            'organization' => ['required', 'string', 'max:160'],
-            'organization_role' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'email', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:32'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        $data = $request->validate(UserProfile::rules(true) + [
             'role' => ['required', Rule::in(array_keys(User::ROLES))],
         ]);
-        $email = strtolower(trim($data['email']));
-        if (User::whereRaw('lower(email) = ?', [$email])->exists()) {
+        $person = UserProfile::attributes($data);
+        if (UserProfile::emailTaken($person['email'])) {
             throw ValidationException::withMessages([
                 'email' => 'An account with that email already exists.',
             ]);
         }
 
-        $first = trim($data['first_name']);
-        $last = trim($data['last_name']);
-        $user = User::create([
-            'first_name' => $first,
-            'last_name' => $last,
-            'name' => trim($first.' '.$last),
-            'organization' => trim($data['organization']),
-            'organization_role' => trim($data['organization_role']),
-            'email' => $email,
-            'phone' => ($phone = trim((string) ($data['phone'] ?? ''))) !== '' ? $phone : null,
+        $user = User::create($person + [
             'password' => $data['password'],
             'role' => $data['role'],
             'role_locked' => true,
         ]);
 
         return redirect()->route('admin.roles')
-            ->with('status', "Created {$user->email} as " . User::roleLabel($user->role) . ' (set by hand, so Mashpia login will not change it). They can sign in with this email and password.');
+            ->with('status', "Created {$user->email} as ".User::roleLabel($user->role).' (set by hand, so Mashpia login will not change it). They can sign in with this email and password.');
     }
 
     public function update(Request $request, User $user)
@@ -64,21 +53,14 @@ class RoleController extends Controller
         $data = $request->validate([
             'role' => ['required', Rule::in(array_keys(User::ROLES))],
         ]);
-
-        if ($user->isOwner() && $data['role'] !== 'hq_admin') {
-            return back()->withErrors(['role' => 'Nothing was changed: ' . User::ownerMessage($user->email)]);
-        }
-        if ($user->is($request->user())) {
-            return back()->withErrors(['role' => "Nothing was changed: you can't change your own level. Ask another HQ admin."]);
-        }
-        if ($user->role === 'hq_admin' && $data['role'] !== 'hq_admin' && $user->isLastHqAdmin()) {
-            return back()->withErrors(['role' => 'Nothing was changed: there must always be at least one HQ admin.']);
+        if ($stop = $this->levelStop($request->user(), $user, $data['role'])) {
+            return $stop;
         }
 
         $user->update(['role' => $data['role'], 'role_locked' => true]);
 
         return redirect()->route('admin.roles')
-            ->with('status', "{$user->email} is now " . User::roleLabel($data['role']) . ' (set by hand, so Mashpia login will not change it).');
+            ->with('status', "{$user->email} is now ".User::roleLabel($data['role']).' (set by hand, so Mashpia login will not change it).');
     }
 
     /** Edit everything on someone's account. A blank password keeps the old one. */
@@ -88,53 +70,21 @@ class RoleController extends Controller
         if ($user->isOwner() && ! $user->is($me) && ! $me->canRemoveOwner($user)) {
             return back()->withErrors(['role' => "Nothing was changed: only {$user->email} or the Owner who made them an Owner can edit this Owner account."]);
         }
-        $data = $request->validate([
-            'first_name' => ['required', 'string', 'max:80'],
-            'last_name' => ['required', 'string', 'max:80'],
-            'organization' => ['required', 'string', 'max:160'],
-            'organization_role' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'email', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:32'],
-            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
+        $data = $request->validate(UserProfile::rules(false) + [
             'role' => ['nullable', Rule::in(array_keys(User::ROLES))],
         ]);
-        $email = strtolower(trim($data['email']));
-        if ($email !== strtolower($user->email)) {
-            if (User::whereRaw('lower(email) = ?', [$email])->where('id', '!=', $user->id)->exists()) {
-                throw ValidationException::withMessages(['email' => 'An account with that email already exists.']);
-            }
-            if ($user->isOwnerByEmail()) {
-                return back()->withErrors(['email' => 'Nothing was changed: this Owner\'s email is set in the server settings.']);
-            }
-            if ($user->isOwnerByEmail($email)) {
-                return back()->withErrors(['email' => 'Nothing was changed: that email is an Owner in the server settings.']);
+        $person = UserProfile::attributes($data);
+        if ($person['email'] !== strtolower($user->email)) {
+            if ($stop = $this->emailStop($user, $person['email'])) {
+                return $stop;
             }
         }
         $role = $data['role'] ?? $user->role;
-        if ($role !== $user->role) {
-            if ($user->isOwner()) {
-                return back()->withErrors(['role' => 'Nothing was changed: ' . User::ownerMessage($user->email)]);
-            }
-            if ($user->is($me)) {
-                return back()->withErrors(['role' => "Nothing was changed: you can't change your own level. Ask another HQ admin."]);
-            }
-            if ($user->role === 'hq_admin' && $user->isLastHqAdmin()) {
-                return back()->withErrors(['role' => 'Nothing was changed: there must always be at least one HQ admin.']);
-            }
+        if ($role !== $user->role && ($stop = $this->levelStop($me, $user, $role))) {
+            return $stop;
         }
 
-        $first = trim($data['first_name']);
-        $last = trim($data['last_name']);
-        $phone = trim((string) ($data['phone'] ?? ''));
-        $user->fill([
-            'first_name' => $first,
-            'last_name' => $last,
-            'name' => trim($first.' '.$last),
-            'organization' => trim($data['organization']),
-            'organization_role' => trim($data['organization_role']),
-            'email' => $email,
-            'phone' => $phone !== '' ? $phone : null,
-        ]);
+        $user->fill($person);
         if ($role !== $user->role) {
             $user->role = $role;
             $user->role_locked = true;
@@ -177,25 +127,25 @@ class RoleController extends Controller
     public function reset(Request $request, User $user, MashpiaRoleMapper $mapper)
     {
         if ($user->isOwner()) {
-            return back()->withErrors(['role' => 'Nothing was changed: ' . User::ownerMessage($user->email)]);
+            return $this->refuse('Nothing was changed: '.User::ownerMessage($user->email));
         }
         if ($user->is($request->user())) {
-            return back()->withErrors(['role' => "Nothing was changed: you can't change your own level. Ask another HQ admin."]);
+            return $this->refuse(self::OWN_LEVEL);
         }
         if (! $user->mashpia_role) {
-            return back()->withErrors(['role' => 'Nothing was changed: this person has not signed in with a Mashpia role yet.']);
+            return $this->refuse('Nothing was changed: this person has not signed in with a Mashpia role yet.');
         }
 
         $wouldBe = $mapper->resolve($user->mashpia_role)['admin_role'];
         if ($user->role === 'hq_admin' && $wouldBe !== 'hq_admin' && $user->isLastHqAdmin()) {
-            return back()->withErrors(['role' => 'Nothing was changed: there must always be at least one HQ admin.']);
+            return $this->refuse(self::LAST_ADMIN);
         }
 
         $mapper->resetToAutomatic($user);
         $user->refresh();
 
         return redirect()->route('admin.roles')
-            ->with('status', "{$user->email} is now " . $user->roleName() . ', from their Mashpia role. Mashpia login will keep it up to date.');
+            ->with('status', "{$user->email} is now ".$user->roleName().', from their Mashpia role. Mashpia login will keep it up to date.');
     }
 
     /** Only an Owner can grant or remove the Owner flag. An Owner can't be removed by an Owner they made. */
@@ -204,35 +154,40 @@ class RoleController extends Controller
         if (! $request->user()->isOwner()) {
             abort(403);
         }
-
-        $makeOwner = $request->boolean('owner');
-
         if ($user->is($request->user())) {
-            return back()->withErrors(['role' => "Nothing was changed: you can't change your own Owner flag."]);
-        }
-        if ($user->isOwner() && ! $makeOwner && $user->isLastOwner()) {
-            return back()->withErrors(['role' => 'Nothing was changed: there must always be at least one Owner.']);
-        }
-        if ($user->isOwner() && ! $makeOwner && $user->isOwnerByEmail()) {
-            return back()->withErrors(['role' => 'Nothing was changed: this Owner is set in the server settings, not from this page.']);
+            return $this->refuse("Nothing was changed: you can't change your own Owner flag.");
         }
 
-        if (! $makeOwner && $user->isOwner() && ! $request->user()->canRemoveOwner($user)) {
-            return back()->withErrors(['role' => "Nothing was changed: only the Owner who made {$user->email} an Owner can remove them."]);
+        return $request->boolean('owner')
+            ? $this->grantOwner($request, $user)
+            : $this->revokeOwner($request, $user);
+    }
+
+    private function grantOwner(Request $request, User $user): RedirectResponse
+    {
+        if ($user->isOwner()) {
+            return redirect()->route('admin.roles')->with('status', "{$user->email} is already an Owner.");
         }
+        $user->is_owner = true;
+        $user->owner_by = $request->user()->id;   // who made them Owner: they (or a server-settings Owner) can remove them
+        $user->role = 'hq_admin';
+        $user->role_locked = true;
+        $user->save();
 
-        if ($makeOwner) {
-            if ($user->isOwner()) {
-                return redirect()->route('admin.roles')->with('status', "{$user->email} is already an Owner.");
-            }
-            $user->is_owner = true;
-            $user->owner_by = $request->user()->id;   // who made them Owner: they (or a server-settings Owner) can remove them
-            $user->role = 'hq_admin';
-            $user->role_locked = true;
-            $user->save();
+        return redirect()->route('admin.roles')
+            ->with('status', "{$user->email} is now an Owner. No other admin can lower or remove them.");
+    }
 
-            return redirect()->route('admin.roles')
-                ->with('status', "{$user->email} is now an Owner. No other admin can lower or remove them.");
+    private function revokeOwner(Request $request, User $user): RedirectResponse
+    {
+        if ($user->isOwner() && $user->isLastOwner()) {
+            return $this->refuse('Nothing was changed: there must always be at least one Owner.');
+        }
+        if ($user->isOwner() && $user->isOwnerByEmail()) {
+            return $this->refuse('Nothing was changed: this Owner is set in the server settings, not from this page.');
+        }
+        if ($user->isOwner() && ! $request->user()->canRemoveOwner($user)) {
+            return $this->refuse("Nothing was changed: only the Owner who made {$user->email} an Owner can remove them.");
         }
 
         $user->is_owner = false;
@@ -241,5 +196,40 @@ class RoleController extends Controller
 
         return redirect()->route('admin.roles')
             ->with('status', "{$user->email} is no longer an Owner.");
+    }
+
+    private function levelStop(User $actor, User $user, string $newRole): ?RedirectResponse
+    {
+        if ($user->isOwner() && $newRole !== 'hq_admin') {
+            return $this->refuse('Nothing was changed: '.User::ownerMessage($user->email));
+        }
+        if ($user->is($actor)) {
+            return $this->refuse(self::OWN_LEVEL);
+        }
+        if ($user->role === 'hq_admin' && $newRole !== 'hq_admin' && $user->isLastHqAdmin()) {
+            return $this->refuse(self::LAST_ADMIN);
+        }
+
+        return null;
+    }
+
+    private function emailStop(User $user, string $email): ?RedirectResponse
+    {
+        if (UserProfile::emailTaken($email, $user->id)) {
+            throw ValidationException::withMessages(['email' => 'An account with that email already exists.']);
+        }
+        if ($user->isOwnerByEmail()) {
+            return back()->withErrors(['email' => 'Nothing was changed: this Owner\'s email is set in the server settings.']);
+        }
+        if ($user->isOwnerByEmail($email)) {
+            return back()->withErrors(['email' => 'Nothing was changed: that email is an Owner in the server settings.']);
+        }
+
+        return null;
+    }
+
+    private function refuse(string $message): RedirectResponse
+    {
+        return back()->withErrors(['role' => $message]);
     }
 }

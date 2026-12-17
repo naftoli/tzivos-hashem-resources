@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\Rule;
 
 /** Mission types ticked for one campaign or sub-campaign, keyed by its card (data-go). */
 class CampaignDemographic extends Model
@@ -22,6 +23,39 @@ class CampaignDemographic extends Model
     public static function editable(): bool
     {
         return (bool) config('admin.campaign_demographics_editable');
+    }
+
+    public const CLOSED = 'This cannot be changed right now.';
+
+    /** @return array<string, mixed> */
+    public static function rules(): array
+    {
+        return [
+            'demographics' => ['nullable', 'array', 'max:'.count(self::CHOICES)],
+            'demographics.*' => ['string', Rule::in(self::CHOICES)],
+        ];
+    }
+
+    /** @return array<string, string> */
+    public static function messages(): array
+    {
+        return [
+            'demographics.array' => 'Choose a demographic from the list.',
+            'demographics.max' => 'Choose a demographic from the list.',
+            'demographics.*.string' => 'Choose a demographic from the list.',
+            'demographics.*.in' => 'Choose a demographic from the list.',
+        ];
+    }
+
+    /**
+     * While the choice is greyed out, any attempt to set ticks is refused.
+     * An empty list is not a change (disabled boxes are not sent).
+     *
+     * @param  list<mixed>  $picked
+     */
+    public static function refused(array $picked): bool
+    {
+        return ! self::editable() && $picked !== [];
     }
 
     protected $fillable = ['site_id', 'campaign_key', 'demographics', 'updated_by'];

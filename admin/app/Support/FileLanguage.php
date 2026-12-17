@@ -61,21 +61,25 @@ class FileLanguage
     public static function choices(int $siteId): array
     {
         $choices = self::NAMES;
-        $added = Language::query()->where('site_id', $siteId)->orderBy('name')->pluck('name');
-        foreach ($added as $name) {
-            $known = false;
-            foreach ($choices as $choice) {
-                if (mb_strtolower($choice) === mb_strtolower($name)) {
-                    $known = true;
-                    break;
-                }
-            }
-            if (! $known) {
+        foreach (Language::query()->where('site_id', $siteId)->orderBy('name')->pluck('name') as $name) {
+            if (! self::listed($choices, (string) $name)) {
                 $choices[] = $name;
             }
         }
 
         return $choices;
+    }
+
+    /** @param  list<string>  $choices */
+    private static function listed(array $choices, string $name): bool
+    {
+        foreach ($choices as $choice) {
+            if (mb_strtolower($choice) === mb_strtolower($name)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static function matchLanguageId(?int $siteId, ?string $label): ?int

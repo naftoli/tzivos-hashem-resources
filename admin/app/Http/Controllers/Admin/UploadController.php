@@ -8,6 +8,7 @@ use App\Models\Upload;
 use App\Models\UploadPermission;
 use App\Models\User;
 use App\Support\CurrentSite;
+use App\Support\DateWindow;
 use App\Support\FileLanguage;
 use App\Support\HebrewDate;
 use App\Support\SiteUrl;
@@ -273,70 +274,101 @@ class UploadController extends Controller
     /** Turn the form's "Who can see it" section into permission rows (one per level that can see it) */
     private function permissionRows(Request $request): array
     {
-        $tz = config('admin.timezone');
         $in = (array) $request->input('perm', []);
         $rows = [['role' => 'hq_admin', 'mode' => 'always']]; // HQ admin can always see every file
         foreach (array_keys(User::ROLES) as $role) {
             if ($role === 'hq_admin' || empty($in[$role]['on'])) {
                 continue;
             }
-            $label = User::roleLabel($role);
-            $mode = $in[$role]['mode'] ?? 'always';
-            if (! isset(UploadPermission::MODES[$mode])) {
-                throw ValidationException::withMessages(['perm' => "{$label}: choose when they can see it."]);
-            }
-            $row = ['role' => $role, 'mode' => $mode];
-            foreach (['start' => 'starts_at', 'end' => 'ends_at'] as $which => $col) {
-                if (! in_array($mode, [$which, 'limited'], true)) {
-                    continue;
-                }
-                $f = (array) ($in[$role][$which] ?? []);
-                $what = $which === 'start' ? 'start' : 'end';
-                $hebrew = ($f['kind'] ?? 'secular') === 'hebrew';
-                if ($hebrew) {
-                    $date = HebrewDate::toSecular((int) ($f['hd'] ?? 0), (int) ($f['hm'] ?? 0), (int) ($f['hy'] ?? 0));
-                    if (! $date) {
-                        throw ValidationException::withMessages(['perm' => "{$label}: the Hebrew {$what} date doesn't exist. Check the day, month and year."]);
-                    }
-                    $row[$which.'_hebrew'] = HebrewDate::label((int) $f['hd'], (int) $f['hm'], (int) $f['hy']);
-                } else {
-                    $date = $f['date'] ?? '';
-                    if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || ! strtotime($date)) {
-                        throw ValidationException::withMessages(['perm' => "{$label}: choose the {$what} date."]);
-                    }
-                }
-                $time = $f['time'] ?? '';
-                if (! preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $time)) {
-                    throw ValidationException::withMessages(['perm' => "{$label}: choose the {$what} time."]);
-                }
-                $row[$col] = Carbon::createFromFormat('Y-m-d H:i', "{$date} {$time}", $tz)->utc();
-                $row[$which.'_entered_as'] = $hebrew ? 'hebrew' : 'secular';
-            }
-            if ($mode === 'limited' && $row['ends_at']->lte($row['starts_at'])) {
-                throw ValidationException::withMessages(['perm' => "{$label}: the end has to be after the start."]);
-            }
-            $rows[] = $row;
+            $rows[] = $this->permissionRow($role, (array) ($in[$role] ?? []));
         }
 
         return $rows;
     }
 
+    /** @param  array<string, mixed>  $input */
+    private function permissionRow(string $role, array $input): array
+    {
+        $label = User::roleLabel($role);
+        $mode = $input['mode'] ?? 'always';
+        if (! isset(UploadPermission::MODES[$mode])) {
+            throw ValidationException::withMessages(['perm' => "{$label}: choose when they can see it."]);
+        }
+        $row = ['role' => $role, 'mode' => $mode];
+        foreach (['start' => 'starts_at', 'end' => 'ends_at'] as $which => $col) {
+            if (! in_array($mode, [$which, 'limited'], true)) {
+                continue;
+            }
+            $row += $this->permissionWhen($label, $which, $col, (array) ($input[$which] ?? []));
+        }
+        if ($mode === 'limited' && $row['ends_at']->lte($row['starts_at'])) {
+            throw ValidationException::withMessages(['perm' => "{$label}: the end has to be after the start."]);
+        }
+
+        return $row;
+    }
+
+    /**
+     * @param  array<string, mixed>  $fields
+     * @return array<string, mixed>
+     */
+    private function permissionWhen(string $label, string $which, string $col, array $fields): array
+    {
+        $what = $which === 'start' ? 'start' : 'end';
+        $hebrew = ($fields['kind'] ?? 'secular') === 'hebrew';
+        if ($hebrew) {
+            $day = (int) ($fields['hd'] ?? 0);
+            $month = (int) ($fields['hm'] ?? 0);
+            $year = (int) ($fields['hy'] ?? 0);
+            $date = HebrewDate::toSecular($day, $month, $year);
+            if (! $date) {
+                throw ValidationException::withMessages(['perm' => "{$label}: the Hebrew {$what} date doesn't exist. Check the day, month and year."]);
+            }
+            $hebrewLabel = HebrewDate::label($day, $month, $year);
+        } else {
+            $date = $fields['date'] ?? '';
+            if (! is_string($date) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || ! strtotime($date)) {
+                throw ValidationException::withMessages(['perm' => "{$label}: choose the {$what} date."]);
+            }
+            $hebrewLabel = null;
+        }
+        $time = $fields['time'] ?? '';
+        if (! is_string($time) || ! DateWindow::isClock($time)) {
+            throw ValidationException::withMessages(['perm' => "{$label}: choose the {$what} time."]);
+        }
+
+        $row = [
+            $col => DateWindow::moment("{$date} {$time}"),
+            $which.'_entered_as' => $hebrew ? 'hebrew' : 'secular',
+        ];
+        if ($hebrewLabel !== null) {
+            $row[$which.'_hebrew'] = $hebrewLabel;
+        }
+
+        return $row;
+    }
+
     /** Values for the form: from the old input, the upload being edited, or blank */
     public function formDefaults(?Upload $upload): array
     {
-        $tz = config('admin.timezone');
         $out = [];
         foreach (array_keys(User::ROLES) as $role) {
             $p = $upload?->permissions->firstWhere('role', $role);
             $v = ['on' => $role === 'hq_admin' || (bool) $p, 'mode' => $p->mode ?? 'always'];
             foreach (['start' => 'starts_at', 'end' => 'ends_at'] as $which => $col) {
-                $dt = $p?->{$col}?->copy()->timezone($tz);
-                $heb = $dt ? HebrewDate::fromSecular($dt->toDateString()) : [null, null, null];
+                $at = $p?->{$col};
+                $fields = DateWindow::fields(
+                    $at instanceof Carbon ? $at : null,
+                    $p?->{$which.'_entered_as'} ?? 'secular',
+                    $which === 'start' ? '00:00' : '23:59',
+                );
                 $v[$which] = [
-                    'kind' => $p?->{$which.'_entered_as'} ?? 'secular',
-                    'date' => $dt?->toDateString() ?? '',
-                    'time' => $dt?->format('H:i') ?? ($which === 'start' ? '00:00' : '23:59'),
-                    'hd' => $heb[0], 'hm' => $heb[1], 'hy' => $heb[2],
+                    'kind' => $fields['kind'],
+                    'date' => $fields['date'],
+                    'time' => $fields['time'],
+                    'hd' => $fields['hd'],
+                    'hm' => $fields['hm'],
+                    'hy' => $fields['hy'],
                 ];
             }
             $out[$role] = $v;

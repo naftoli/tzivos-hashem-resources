@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AdminAccessRequest;
 use App\Models\MashpiaRoleMap;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
@@ -15,9 +16,15 @@ class MashpiaRoleMapper
     /** Next level down from HQ admin — the highest level login can assign by itself. */
     public const HIGHEST_AUTO_LEVEL = 'hq_staff';
 
+    /** Collapse extra spaces. Keeps the capital letters the staff typed. */
+    public static function collapse(?string $role): string
+    {
+        return trim(preg_replace('/\s+/u', ' ', (string) $role) ?? '');
+    }
+
     public static function normalize(?string $role): string
     {
-        return mb_strtolower(trim(preg_replace('/\s+/u', ' ', (string) $role)));
+        return mb_strtolower(self::collapse($role));
     }
 
     /**
@@ -75,6 +82,7 @@ class MashpiaRoleMapper
 
         if ($user->isOwner() || $user->isHQAdmin() || $user->role_locked) {
             $user->save();
+
             return;
         }
 
@@ -107,7 +115,7 @@ class MashpiaRoleMapper
         return $resolved['can_request_admin'];
     }
 
-    public function pendingRequest(User $user): ?\App\Models\AdminAccessRequest
+    public function pendingRequest(User $user): ?AdminAccessRequest
     {
         return $user->accessRequests()->where('status', 'pending')->latest('id')->first();
     }

@@ -46,61 +46,98 @@ class TranslationSheet
      */
     public static function read(string $path, array $catalog): array
     {
+        $byKey = [];
+        foreach ($catalog as $text) {
+            $byKey[SiteStrings::key($text)] = $text;
+        }
+        $table = self::table(self::sheets($path));
+        if ($table === null) {
+            throw new RuntimeException('The sheet needs a column named English and a column named Translation.');
+        }
+        $out = self::rows($table[0], $table[1], $byKey);
+        if ($out === []) {
+            throw new RuntimeException('No English words from the site were found on that sheet.');
+        }
+
+        return $out;
+    }
+
+    /** @return list<array{name: string, rows: list<list<string>>}> */
+    private static function sheets(string $path): array
+    {
         if (! Xlsx::isWorkbook($path)) {
             throw new RuntimeException('Upload the sheet as an Excel file (.xlsx).');
         }
         try {
-            $sheets = Xlsx::read($path);
+            return Xlsx::read($path);
         } catch (RuntimeException $e) {
             throw $e;
         } catch (\Throwable) {
             throw new RuntimeException('Upload the sheet as an Excel file (.xlsx).');
         }
-        $byKey = [];
-        foreach ($catalog as $text) {
-            $byKey[SiteStrings::key($text)] = $text;
-        }
-        $table = null;
+    }
+
+    /**
+     * @param  list<array{name: string, rows: list<list<string>>}>  $sheets
+     * @return array{0: list<list<string>>, 1: array{row: int, id: ?int, english: int, translation: int}}|null
+     */
+    private static function table(array $sheets): ?array
+    {
         foreach ($sheets as $sheet) {
             $header = self::header($sheet['rows']);
             if ($header !== null) {
-                $table = [$sheet['rows'], $header];
-                break;
+                return [$sheet['rows'], $header];
             }
         }
-        if ($table === null) {
-            throw new RuntimeException('The sheet needs a column named English and a column named Translation.');
-        }
-        [$rows, $header] = $table;
+
+        return null;
+    }
+
+    /**
+     * @param  list<list<string>>  $rows
+     * @param  array{row: int, id: ?int, english: int, translation: int}  $header
+     * @param  array<string, string>  $byKey
+     * @return list<array{key: string, english: string, translation: string}>
+     */
+    private static function rows(array $rows, array $header, array $byKey): array
+    {
         $out = [];
         $seen = [];
         foreach ($rows as $i => $row) {
             if ($i === $header['row']) {
                 continue;
             }
-            $id = $header['id'] === null ? '' : trim((string) ($row[$header['id']] ?? ''));
-            $english = SiteStrings::normalize((string) ($row[$header['english']] ?? ''));
-            $translation = trim((string) ($row[$header['translation']] ?? ''));
-            if ($id !== '' && isset($byKey[$id])) {
-                $english = $byKey[$id];
-                $key = $id;
-            } elseif ($english !== '' && isset($byKey[SiteStrings::key($english)])) {
-                $english = $byKey[SiteStrings::key($english)];
-                $key = SiteStrings::key($english);
-            } else {
+            $picked = self::row($row, $header, $byKey);
+            if ($picked === null || isset($seen[$picked['key']])) {
                 continue;
             }
-            if (isset($seen[$key])) {
-                continue;
-            }
-            $seen[$key] = true;
-            $out[] = ['key' => $key, 'english' => $english, 'translation' => $translation];
-        }
-        if ($out === []) {
-            throw new RuntimeException('No English words from the site were found on that sheet.');
+            $seen[$picked['key']] = true;
+            $out[] = $picked;
         }
 
         return $out;
+    }
+
+    /**
+     * @param  list<string>  $row
+     * @param  array{row: int, id: ?int, english: int, translation: int}  $header
+     * @param  array<string, string>  $byKey
+     * @return array{key: string, english: string, translation: string}|null
+     */
+    private static function row(array $row, array $header, array $byKey): ?array
+    {
+        $id = $header['id'] === null ? '' : trim((string) ($row[$header['id']] ?? ''));
+        $english = SiteStrings::normalize((string) ($row[$header['english']] ?? ''));
+        $translation = trim((string) ($row[$header['translation']] ?? ''));
+        if ($id !== '' && isset($byKey[$id])) {
+            return ['key' => $id, 'english' => $byKey[$id], 'translation' => $translation];
+        }
+        $key = SiteStrings::key($english);
+        if ($english !== '' && isset($byKey[$key])) {
+            return ['key' => $key, 'english' => $byKey[$key], 'translation' => $translation];
+        }
+
+        return null;
     }
 
     /**

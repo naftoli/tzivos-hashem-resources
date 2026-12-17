@@ -60,12 +60,7 @@ class PageFileController extends Controller
         $ref = $this->ref($request, $page, $block);
         $rule = PageFileRules::find($block, $ref);
         if ($rule->exists) {
-            $clear = ['roles' => null, 'download_roles' => null, 'starts_at' => null, 'ends_at' => null];
-            if (AccessForm::storesEnteredAs()) {
-                $clear['starts_entered_as'] = null;
-                $clear['ends_entered_as'] = null;
-            }
-            $rule->fill($clear)->save();
+            $rule->fill(AccessForm::cleared())->save();
             PageFileRules::dropIfPlain($rule);
         }
 

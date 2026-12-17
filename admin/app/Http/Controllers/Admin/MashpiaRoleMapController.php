@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\MashpiaRoleMap;
+use App\Models\User;
 use App\Services\MashpiaRoleMapper;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -11,7 +12,7 @@ use Illuminate\Validation\ValidationException;
 
 class MashpiaRoleMapController extends Controller
 {
-    public function index(MashpiaRoleMapper $mapper)
+    public function index()
     {
         return view('admin.mashpia-roles', [
             'maps' => MashpiaRoleMap::orderBy('id')->get(),
@@ -19,22 +20,22 @@ class MashpiaRoleMapController extends Controller
         ]);
     }
 
-    public function store(Request $request, MashpiaRoleMapper $mapper)
+    public function store(Request $request)
     {
         $data = $this->validated($request, null);
         MashpiaRoleMap::create($data);
 
         return redirect()->route('admin.mashpia-roles')
-            ->with('status', "Added {$data['mashpia_role']} → " . \App\Models\User::roleLabel($data['admin_role']) . '.');
+            ->with('status', "Added {$data['mashpia_role']} → ".User::roleLabel($data['admin_role']).'.');
     }
 
-    public function update(Request $request, MashpiaRoleMap $map, MashpiaRoleMapper $mapper)
+    public function update(Request $request, MashpiaRoleMap $map)
     {
         $data = $this->validated($request, $map->id);
         $map->update($data);
 
         return redirect()->route('admin.mashpia-roles')
-            ->with('status', "Saved {$map->mashpia_role} → " . \App\Models\User::roleLabel($map->admin_role) . '.');
+            ->with('status', "Saved {$map->mashpia_role} → ".User::roleLabel($map->admin_role).'.');
     }
 
     public function destroy(MashpiaRoleMap $map)
@@ -52,7 +53,7 @@ class MashpiaRoleMapController extends Controller
             'admin_role' => ['required', Rule::in(array_keys(MashpiaRoleMapper::assignableLevels()))],
             'can_request_admin' => ['sometimes', 'boolean'],
         ]);
-        $data['mashpia_role'] = trim(preg_replace('/\s+/u', ' ', $data['mashpia_role']));
+        $data['mashpia_role'] = MashpiaRoleMapper::collapse($data['mashpia_role']);
         $data['can_request_admin'] = $request->boolean('can_request_admin');
 
         if ($data['admin_role'] === 'hq_admin') {
