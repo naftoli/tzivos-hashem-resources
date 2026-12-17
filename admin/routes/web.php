@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AdminAccessRequestController;
 use App\Http\Controllers\Admin\LanguageController;
+use App\Http\Controllers\Admin\LibraryController;
 use App\Http\Controllers\Admin\MashpiaRoleMapController;
 use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\RoleController;
@@ -82,12 +83,12 @@ Route::middleware('auth')->group(function () {
         Route::get('/admin/languages/{language}/sheet', [LanguageController::class, 'sheet'])->name('admin.languages.sheet');
         Route::post('/admin/languages/{language}', [LanguageController::class, 'upload'])->name('admin.languages.upload');
         Route::put('/admin/languages/{language}/files/{upload}', [LanguageController::class, 'updateFile'])->name('admin.languages.files.update');
-        Route::get('/admin/library', [\App\Http\Controllers\Admin\LibraryController::class, 'index'])->name('admin.library');
-        Route::post('/admin/library/topics', [\App\Http\Controllers\Admin\LibraryController::class, 'addTopic'])->name('admin.library.topics.add');
-        Route::delete('/admin/library/topics', [\App\Http\Controllers\Admin\LibraryController::class, 'removeTopic'])->name('admin.library.topics.remove');
-        Route::post('/admin/library/campaigns', [\App\Http\Controllers\Admin\LibraryController::class, 'addCampaign'])->name('admin.library.campaigns.add');
-        Route::put('/admin/library/campaigns/demographics', [\App\Http\Controllers\Admin\LibraryController::class, 'updateDemographics'])->name('admin.library.campaigns.demographics');
-        Route::delete('/admin/library/campaigns', [\App\Http\Controllers\Admin\LibraryController::class, 'removeCampaign'])->name('admin.library.campaigns.remove');
+        Route::get('/admin/library', [LibraryController::class, 'index'])->name('admin.library');
+        Route::post('/admin/library/topics', [LibraryController::class, 'addTopic'])->name('admin.library.topics.add');
+        Route::delete('/admin/library/topics', [LibraryController::class, 'removeTopic'])->name('admin.library.topics.remove');
+        Route::post('/admin/library/campaigns', [LibraryController::class, 'addCampaign'])->name('admin.library.campaigns.add');
+        Route::put('/admin/library/campaigns/demographics', [LibraryController::class, 'updateDemographics'])->name('admin.library.campaigns.demographics');
+        Route::delete('/admin/library/campaigns', [LibraryController::class, 'removeCampaign'])->name('admin.library.campaigns.remove');
         Route::get('/admin/pages', [PageController::class, 'index'])->name('admin.pages');
         Route::get('/admin/pages/{page}', [PageController::class, 'show'])->name('admin.pages.show');
         Route::get('/admin/pages/{page}/blocks/{block}', [PageController::class, 'edit'])->name('admin.pages.block');

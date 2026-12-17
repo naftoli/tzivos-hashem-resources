@@ -13,7 +13,7 @@ class LibraryTopics
 
     public static function isStaffKey(string $key): bool
     {
-        return (bool) preg_match('/^topic_[a-z0-9]+$/', $key);
+        return StaffPages::isTopic($key);
     }
 
     /**
@@ -21,18 +21,17 @@ class LibraryTopics
      */
     public static function topics(string $html): ?array
     {
-        $grid = HtmlGrid::grid($html, 'tiles', 'tile');
-        if ($grid === null) {
+        $pieces = HtmlGrid::pieces($html, 'tiles', 'tile');
+        if ($pieces === null) {
             return null;
         }
         $out = [];
-        foreach ($grid['items'] as [$start, $end]) {
-            $src = substr($html, $start, $end - $start);
+        foreach ($pieces as $src) {
             $out[] = [
-                'name' => preg_match('/<h3>(.*?)<\/h3>/s', $src, $m) ? HtmlGrid::plain($m[1]) : '',
-                'above' => preg_match('/<div class="sub">(.*?)<\/div>/s', $src, $m) ? HtmlGrid::plain($m[1]) : '',
-                'under' => preg_match('/<p>(.*?)<\/p>/s', $src, $m) ? HtmlGrid::plain($m[1]) : '',
-                'go' => HtmlGrid::go(self::openTag($src)),
+                'name' => HtmlGrid::capture($src, '/<h3>(.*?)<\/h3>/s'),
+                'above' => HtmlGrid::capture($src, '/<div class="sub">(.*?)<\/div>/s'),
+                'under' => HtmlGrid::capture($src, '/<p>(.*?)<\/p>/s'),
+                'go' => HtmlGrid::buttonGo($src),
             ];
         }
 
@@ -42,16 +41,9 @@ class LibraryTopics
     /** A new card at the end of the row, built like the existing ones. The name is the only required line. */
     public static function add(string $html, string $name, string $above, string $under, string $go): string
     {
-        $grid = HtmlGrid::grid($html, 'tiles', 'tile');
-        if ($grid === null) {
-            throw new \InvalidArgumentException('This page has no library cards.');
-        }
-        $name = HtmlGrid::clean($name, 120);
+        $grid = HtmlGrid::gridOrFail($html, 'tiles', 'tile', 'This page has no library cards.');
+        [$name, $under] = HtmlGrid::label($name, $under, $go, 'A topic needs a name.');
         $above = HtmlGrid::clean($above, 120);
-        $under = HtmlGrid::clean($under, 200);
-        if ($name === '' || ! preg_match('/^[A-Za-z0-9_-]+$/', $go)) {
-            throw new \InvalidArgumentException('A topic needs a name.');
-        }
         $color = self::COLORS[count($grid['items']) % count(self::COLORS)];
         $inner = '<div class="top"></div><div class="in">';
         if ($above !== '') {
@@ -70,12 +62,7 @@ class LibraryTopics
     /** The page HTML without card number $n (0 = the first card). */
     public static function remove(string $html, int $n): string
     {
-        $grid = HtmlGrid::grid($html, 'tiles', 'tile');
-        if ($grid === null) {
-            throw new \InvalidArgumentException('This page has no library cards.');
-        }
-
-        return HtmlGrid::remove($html, $grid, $n);
+        return HtmlGrid::remove($html, HtmlGrid::gridOrFail($html, 'tiles', 'tile', 'This page has no library cards.'), $n);
     }
 
     /** The page a new card opens. Same shape as Date and Campaign: back to Resources, then the name. */
@@ -83,17 +70,7 @@ class LibraryTopics
     {
         $name = HtmlGrid::clean($name, 120);
         $under = HtmlGrid::clean($under, 200);
-        $p = $under === '' ? '' : '<p>'.HtmlGrid::esc($under).'</p>';
 
-        return '<section class="page" data-page="'.HtmlGrid::attr($key).'">'
-            .'<div class="crumb"><div class="wrap"><button class="back" data-back="home">&#8592; Back<span class="bn"> to Resources</span></button>'
-            .'<span class="csep"></span><button data-go="home">Resources</button><span class="sep">›</span><span>'.HtmlGrid::esc($name).'</span></div></div>'
-            .'<div class="sec"><div class="wrap"><div class="sec-h"><div class="eyebrow">Browse</div><h2>'.HtmlGrid::esc($name).'</h2>'.$p.'</div></div></div>'
-            .'</section>';
-    }
-
-    private static function openTag(string $src): string
-    {
-        return preg_match('/^<button\b([^>]*)>/i', $src, $m) ? $m[1] : '';
+        return PageSection::page($key, PageSection::fromResources($name), 'Browse', $name, $under);
     }
 }

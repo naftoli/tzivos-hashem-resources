@@ -42,6 +42,7 @@ class HtmlText
                 $end = $end === false ? $n : $end + 3;
                 $flush($lt);
                 $p = $textStart = $end;
+
                 continue;
             }
             if ($lt + 1 < $n && ($html[$lt + 1] === '!' || $html[$lt + 1] === '?')) {
@@ -49,6 +50,7 @@ class HtmlText
                 $end = $end === false ? $n : $end + 1;
                 $flush($lt);
                 $p = $textStart = $end;
+
                 continue;
             }
             if (preg_match(self::TAG, $html, $m, 0, $lt)) {
@@ -58,23 +60,31 @@ class HtmlText
                 if ($tag[1] !== '/' && preg_match('/^<([A-Za-z][^\s\/>]*)/', $tag, $nm)) {
                     $name = strtolower($nm[1]);
                     if (in_array($name, self::RAW, true) && ! str_ends_with(rtrim($tag, '> '), '/')) {
-                        $close = stripos($html, '</' . $name, $p);
+                        $close = stripos($html, '</'.$name, $p);
                         $close = $close === false ? $n : $close;
                         $p = $textStart = $close; // contents skipped; closing tag handled next loop
                     }
                 }
+
                 continue;
             }
             // a "<" that is not a tag is just text
             $p = $lt + 1;
         }
         $flush($n);
+
         return $segs;
     }
 
     public static function decode(string $raw): string
     {
         return html_entity_decode($raw, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+
+    /** The words a reader sees, with template, script, and style left out. */
+    public static function words(string $html): string
+    {
+        return trim(preg_replace('/\s+/u', ' ', self::decode(strip_tags(preg_replace('/<(template|script|style)\b.*?<\/\1>/is', ' ', $html)))));
     }
 
     /**
@@ -89,24 +99,25 @@ class HtmlText
         $els ??= HtmlMove::elements($html);
         $ins = [];
         foreach ($els as $n => $e) {
-            $ins[] = [$e['start'], '<!--tze:' . $n . '-->']; // before the item marker at the same spot (the sort keeps this order)
+            $ins[] = [$e['start'], '<!--tze:'.$n.'-->']; // before the item marker at the same spot (the sort keeps this order)
         }
         foreach ($segs as $i => $s) {
-            $ins[] = [$s['start'], '<!--tzh:' . $i . '-->'];
+            $ins[] = [$s['start'], '<!--tzh:'.$i.'-->'];
         }
         foreach ($groups as $g => $grp) {
             foreach ($grp['items'] as $k => $it) {
-                $ins[] = [$it[0], '<!--tzg:' . $g . ':' . $k . '-->'];
+                $ins[] = [$it[0], '<!--tzg:'.$g.':'.$k.'-->'];
             }
         }
         usort($ins, fn ($a, $b) => $a[0] <=> $b[0]);
         $out = '';
         $pos = 0;
         foreach ($ins as [$at, $mark]) {
-            $out .= substr($html, $pos, $at - $pos) . $mark;
+            $out .= substr($html, $pos, $at - $pos).$mark;
             $pos = $at;
         }
-        return $out . substr($html, $pos);
+
+        return $out.substr($html, $pos);
     }
 
     /**
@@ -162,6 +173,7 @@ class HtmlText
         }
         // by start; at the same start the bigger range (a group of items) first, so a start tag inside it is done within it
         usort($ops, fn ($a, $b) => [$a[1], $b[2]] <=> [$b[1], $a[2]]);
+
         return self::emit($html, 0, strlen($html), $ops);
     }
 
@@ -189,7 +201,8 @@ class HtmlText
             }
             $cur = $op[2];
         }
-        return $out . substr($html, $cur, $to - $cur);
+
+        return $out.substr($html, $cur, $to - $cur);
     }
 
     /** Change one text piece's source to read $new, keeping unchanged start/end bytes as they were. */
@@ -205,16 +218,18 @@ class HtmlText
         $cnt = count($units);
 
         // longest run of whole units at the start that the new text still begins with
-        $a = 0; $pre = '';
-        while ($a < $cnt && str_starts_with($new, $pre . $units[$a][1])) {
+        $a = 0;
+        $pre = '';
+        while ($a < $cnt && str_starts_with($new, $pre.$units[$a][1])) {
             $pre .= $units[$a][1];
             $a++;
         }
         // same at the end, without overlapping the start
-        $b = $cnt; $suf = '';
-        while ($b > $a && strlen($pre) + strlen($units[$b - 1][1] . $suf) <= strlen($new)
-            && str_ends_with($new, $units[$b - 1][1] . $suf)) {
-            $suf = $units[$b - 1][1] . $suf;
+        $b = $cnt;
+        $suf = '';
+        while ($b > $a && strlen($pre) + strlen($units[$b - 1][1].$suf) <= strlen($new)
+            && str_ends_with($new, $units[$b - 1][1].$suf)) {
+            $suf = $units[$b - 1][1].$suf;
             $b--;
         }
         $middle = substr($new, strlen($pre), strlen($new) - strlen($pre) - strlen($suf));
@@ -229,9 +244,14 @@ class HtmlText
         }
 
         $out = '';
-        for ($k = 0; $k < $a; $k++) $out .= $units[$k][0];
+        for ($k = 0; $k < $a; $k++) {
+            $out .= $units[$k][0];
+        }
         $out .= $middle;
-        for ($k = $b; $k < $cnt; $k++) $out .= $units[$k][0];
+        for ($k = $b; $k < $cnt; $k++) {
+            $out .= $units[$k][0];
+        }
+
         return $out;
     }
 }

@@ -9,6 +9,8 @@ use App\Models\PageBlockRevision;
 use App\Support\Campaigns;
 use App\Support\CurrentSite;
 use App\Support\LibraryTopics;
+use App\Support\LibraryTree;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -21,23 +23,23 @@ class LibraryController extends Controller
         $siteId = CurrentSite::id();
         $home = $this->block($siteId, 'home');
         $campaign = $this->block($siteId, 'campaign');
-        $topics = $home ? LibraryTopics::topics($home->html) : null;
-        $nodes = [];
         $bases = [];
         if ($home) {
             $bases['home'] = hash('sha256', $home->html);
         }
-        if ($campaign && Campaigns::cards($campaign->html) !== null) {
+        $nodes = [];
+        $hasCampaign = $campaign && Campaigns::cards($campaign->html) !== null;
+        if ($hasCampaign) {
             $bases['campaign'] = hash('sha256', $campaign->html);
-            $seen = [];
-            $nodes = $this->nodes($siteId, 'campaign', $campaign->html, 0, $seen, $bases, $this->demographicMap($siteId));
+            [$nodes, $childBases] = LibraryTree::of($siteId, $campaign->html, $this->demographicMap($siteId));
+            $bases = array_merge($bases, $childBases);
         }
 
         return view('admin.library.index', [
-            'topics' => $topics,
+            'topics' => $home ? LibraryTopics::topics($home->html) : null,
             'nodes' => $nodes,
             'bases' => $bases,
-            'hasCampaign' => $campaign && Campaigns::cards($campaign->html) !== null,
+            'hasCampaign' => $hasCampaign,
         ]);
     }
 
@@ -49,13 +51,12 @@ class LibraryController extends Controller
             'under' => ['nullable', 'string', 'max:200'],
             'base' => ['required', 'string', 'size:64'],
         ]);
-        $name = trim(preg_replace('/\s+/u', ' ', strip_tags($data['name'])) ?? '');
-        if ($name === '') {
+        if ($this->typedName($data['name']) === '') {
             return back()->withErrors(['name' => 'Type a name.'])->withInput();
         }
         $home = $this->block(CurrentSite::id(), 'home');
         if (! $home) {
-            return back()->withErrors(['library' => 'The library page is not in this site yet.']);
+            return $this->missingLibrary();
         }
         if ($stale = $this->stale($home, $data['base'])) {
             return $stale;
@@ -80,7 +81,7 @@ class LibraryController extends Controller
         ]);
         $home = $this->block(CurrentSite::id(), 'home');
         if (! $home) {
-            return back()->withErrors(['library' => 'The library page is not in this site yet.']);
+            return $this->missingLibrary();
         }
         if ($stale = $this->stale($home, $data['base'])) {
             return $stale;
@@ -110,8 +111,7 @@ class LibraryController extends Controller
         if ($closed = $this->demographicsClosed($data['demographics'] ?? [])) {
             return $closed;
         }
-        $name = trim(preg_replace('/\s+/u', ' ', strip_tags($data['name'])) ?? '');
-        if ($name === '') {
+        if ($this->typedName($data['name']) === '') {
             return back()->withErrors(['name' => 'Type a name.'])->withInput();
         }
         $parent = $this->parentBlock($data['parent']);
@@ -124,9 +124,7 @@ class LibraryController extends Controller
         $key = $this->freshKey($parent->site_id, 'camp_');
         $parentName = $parent->heading() ?: 'Campaign';
         try {
-            $html = $data['parent'] === 'campaign'
-                ? Campaigns::addCard($parent->html, $data['name'], (string) ($data['description'] ?? ''), $key)
-                : Campaigns::addSub($parent->html, $data['name'], (string) ($data['description'] ?? ''), $key);
+            $html = Campaigns::addUnder($data['parent'], $parent->html, $data['name'], (string) ($data['description'] ?? ''), $key);
             $page = Campaigns::childPage($key, $data['name'], (string) ($data['description'] ?? ''), $data['parent'], $parentName, $parent->html);
         } catch (\InvalidArgumentException $e) {
             return back()->withErrors(['library' => $e->getMessage()])->withInput();
@@ -151,18 +149,7 @@ class LibraryController extends Controller
             'go' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9_-]+$/'],
         ] + $this->demographicRules(), $this->demographicMessages());
         $parent = $this->parentBlock($data['parent']);
-        if (! $parent) {
-            return back()->withErrors(['library' => 'That campaign was not found. Reload the page and try again.']);
-        }
-        $items = $data['parent'] === 'campaign' ? (Campaigns::cards($parent->html) ?? []) : Campaigns::subs($parent->html);
-        $found = false;
-        foreach ($items as $item) {
-            if ($item['go'] === $data['go']) {
-                $found = true;
-                break;
-            }
-        }
-        if (! $found) {
+        if (! $parent || ! $this->hasGo($parent, $data['parent'], $data['go'])) {
             return back()->withErrors(['library' => 'That campaign was not found. Reload the page and try again.']);
         }
         try {
@@ -188,14 +175,12 @@ class LibraryController extends Controller
         if ($stale = $this->stale($parent, $data['base'])) {
             return $stale;
         }
-        $items = $data['parent'] === 'campaign' ? (Campaigns::cards($parent->html) ?? []) : Campaigns::subs($parent->html);
+        $items = Campaigns::listUnder($data['parent'], $parent->html);
         if (! isset($items[$data['index']])) {
             return back()->withErrors(['library' => 'That campaign was not found. Reload the page and try again.']);
         }
         try {
-            $html = $data['parent'] === 'campaign'
-                ? Campaigns::removeCard($parent->html, (int) $data['index'])
-                : Campaigns::removeSub($parent->html, (int) $data['index']);
+            $html = Campaigns::removeUnder($data['parent'], $parent->html, (int) $data['index']);
         } catch (\InvalidArgumentException $e) {
             return back()->withErrors(['library' => $e->getMessage()]);
         }
@@ -224,73 +209,26 @@ class LibraryController extends Controller
             return Campaigns::cards($block->html) !== null ? $block : null;
         }
         $campaign = $this->block($siteId, 'campaign');
-        if (! $campaign) {
+        if (! $campaign || ! LibraryTree::contains($siteId, $campaign->html, $key)) {
             return null;
         }
-        $seen = [];
-        $bases = [];
-        $nodes = $this->nodes($siteId, 'campaign', $campaign->html, 0, $seen, $bases, $this->demographicMap($siteId));
 
-        return $this->allowed($key, $nodes) ? $block : null;
+        return $block;
     }
 
-    /** @param array<int, array<string, mixed>> $nodes */
-    private function allowed(string $key, array $nodes): bool
+    private function hasGo(PageBlock $parent, string $parentKey, string $go): bool
     {
-        foreach ($nodes as $n) {
-            if ($n['go'] === $key && $n['has_block']) {
-                return true;
-            }
-            if ($this->allowed($key, $n['children'])) {
-                return true;
-            }
-        }
-
-        return false;
+        return in_array($go, array_column(Campaigns::listUnder($parentKey, $parent->html), 'go'), true);
     }
 
-    /**
-     * @param  array<string, true>  $seen
-     * @param  array<string, string>  $bases
-     * @param  array<string, list<string>>  $demographics
-     * @return array<int, array<string, mixed>>
-     */
-    private function nodes(int $siteId, string $parentKey, string $html, int $depth, array &$seen, array &$bases, array $demographics): array
+    private function typedName(string $raw): string
     {
-        if ($depth > 40) {
-            return [];
-        }
-        $items = $parentKey === 'campaign' ? (Campaigns::cards($html) ?? []) : Campaigns::subs($html);
-        $out = [];
-        foreach ($items as $i => $item) {
-            $go = $item['go'];
-            $block = null;
-            $children = [];
-            if ($go !== '' && ! isset($seen[$go])) {
-                $seen[$go] = true;
-                $block = $this->block($siteId, $go);
-                if ($block) {
-                    $bases[$go] = hash('sha256', $block->html);
-                    $children = $this->nodes($siteId, $go, $block->html, $depth + 1, $seen, $bases, $demographics);
-                }
-            }
-            $page = $block?->page;
-            $out[] = [
-                'name' => $item['name'] !== '' ? $item['name'] : $go,
-                'desc' => $item['desc'],
-                'go' => $go,
-                'index' => $i,
-                'depth' => $depth,
-                'parent' => $parentKey,
-                'staff' => Campaigns::isStaffKey($go),
-                'has_block' => $block !== null,
-                'edit' => $block && $page ? route('admin.pages.block', [$page, $block]) : null,
-                'demographics' => $go !== '' ? ($demographics[$go] ?? []) : [],
-                'children' => $children,
-            ];
-        }
+        return trim(preg_replace('/\s+/u', ' ', strip_tags($raw)) ?? '');
+    }
 
-        return $out;
+    private function missingLibrary(): RedirectResponse
+    {
+        return back()->withErrors(['library' => 'The library page is not in this site yet.']);
     }
 
     /** @param  list<string>|null  $demographics  Set for a new campaign. Null leaves ticks untouched (topics, removes). */
@@ -336,7 +274,7 @@ class LibraryController extends Controller
      *
      * @param  list<mixed>  $picked
      */
-    private function demographicsClosed(array $picked)
+    private function demographicsClosed(array $picked): ?RedirectResponse
     {
         if (CampaignDemographic::editable() || $picked === []) {
             return null;
@@ -376,7 +314,7 @@ class LibraryController extends Controller
         throw new \RuntimeException('Could not make a new page.');
     }
 
-    private function stale(PageBlock $block, string $base)
+    private function stale(PageBlock $block, string $base): ?RedirectResponse
     {
         if (! hash_equals(hash('sha256', $block->html), $base)) {
             return back()->withErrors(['library' => 'This was changed by someone else since you opened it. Nothing was changed. Reload the page and try again.']);

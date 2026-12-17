@@ -166,7 +166,7 @@ class ContentController extends Controller
             }
         }
         foreach ($listed as $block) {
-            if ($scopes->partIsRemoved($block->block_key) || ($onSite !== null && StaffPages::is($block->block_key) && ! isset($onSite[$block->block_key]))) {
+            if ($scopes->partIsRemoved($block->block_key) || ($onSite !== null && ! StaffPages::visible($block->block_key, $onSite))) {
                 continue;
             }
             $title = $this->title($block->html, $block->block_key);
