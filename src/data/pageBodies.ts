@@ -28,13 +28,7 @@ const LAZY: Record<string, () => Promise<{ default: PageBundle }>> = {
 
 const lazyCache: Record<string, PageBundle> = {};
 
-/**
- * The extracted fragments carry `class="page"`, which is `display:none` per
- * index.css until a `.on` toggles it. This SPA only ever mounts the current
- * route's page, so it should always render visible. (Ported verbatim from the
- * old pageRegistry's `markOn`.)
- */
-/** The extracted fragments start hidden until `.on` is set. The admin's HTML needs the same. */
+/** Saved pages start hidden (`class="page"`) until `.on` is set. The admin's HTML needs the same. */
 export function markPageOn(html: string): string {
   return html.replace('class="page"', 'class="page on"');
 }

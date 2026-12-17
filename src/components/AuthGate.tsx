@@ -34,8 +34,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
           location.href = '/';
         }
       })
-      .catch((error) => {
-        console.error('Error:', error);
+      .catch(() => {
         // In dev, a broken/absent checkAuth.php (no local PHP server) shouldn't
         // block the whole app behind a permanent blank screen — let the
         // developer in with a stand-in user instead of gating on auth.

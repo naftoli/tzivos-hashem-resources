@@ -13,24 +13,28 @@ const NP_TYPED = NP as Record<string, string>;
  * Missing keys remove the picture (or its `.handimg` / `.nigpanel` wrapper),
  * same as the original.
  */
-export function hydrateImages(root: ParentNode): void {
-  root.querySelectorAll<HTMLImageElement>('[data-img]').forEach((im) => {
-    const u = IMG_TYPED[im.getAttribute('data-img') ?? ''];
-    if (u) im.src = u;
-    else im.remove();
-  });
-  root.querySelectorAll<HTMLImageElement>('[data-hw]').forEach((im) => {
-    const u = HW_TYPED[im.getAttribute('data-hw') ?? ''];
-    if (u) im.src = u;
-    else im.closest('.handimg')?.remove();
-  });
-  root.querySelectorAll<HTMLImageElement>('[data-np]').forEach((im) => {
-    const u = NP_TYPED[im.getAttribute('data-np') ?? ''];
+function fill(
+  root: ParentNode,
+  attr: string,
+  map: Record<string, string>,
+  missing: (im: HTMLImageElement) => void,
+  found?: (im: HTMLImageElement) => void,
+): void {
+  root.querySelectorAll<HTMLImageElement>(`[${attr}]`).forEach((im) => {
+    const u = map[im.getAttribute(attr) ?? ''];
     if (u) {
       im.src = u;
-      im.className = 'zoom';
+      found?.(im);
     } else {
-      im.closest('.nigpanel')?.remove();
+      missing(im);
     }
+  });
+}
+
+export function hydrateImages(root: ParentNode): void {
+  fill(root, 'data-img', IMG_TYPED, (im) => im.remove());
+  fill(root, 'data-hw', HW_TYPED, (im) => im.closest('.handimg')?.remove());
+  fill(root, 'data-np', NP_TYPED, (im) => im.closest('.nigpanel')?.remove(), (im) => {
+    im.className = 'zoom';
   });
 }
