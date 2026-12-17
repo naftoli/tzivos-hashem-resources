@@ -20,8 +20,8 @@ class PdfTools
     public const MISSING_PICTURES = 'This server cannot make page pictures yet: pdftoppm (poppler-utils) or ImageMagick is not installed. '
         .'Linux: install the "poppler-utils" package. Windows: install Poppler and set PDFTOPPM_PATH in .env.';
 
-    /** Width of the page pictures, the same as the site's own page pictures (480 x 621 JPEG) */
-    public const PICTURE_WIDTH = 480;
+    /** Width of the page pictures saved on the site: a 1600px-wide JPEG, so the text stays sharp when the page is viewed or zoomed. */
+    public const PICTURE_WIDTH = 1600;
 
     private static array $works = [];
 
@@ -78,7 +78,7 @@ class PdfTools
         if (self::works($ppm, ['-v'])) {
             for ($p = $first; $p <= $last; $p++) {
                 $base = $dir.DIRECTORY_SEPARATOR.'p'.$p;
-                $r = self::run([$ppm, '-jpeg', '-jpegopt', 'quality=85', '-f', (string) $p, '-l', (string) $p,
+                $r = self::run([$ppm, '-jpeg', '-jpegopt', 'quality=90', '-f', (string) $p, '-l', (string) $p,
                     '-scale-to-x', (string) $width, '-scale-to-y', '-1', '-singlefile', $pdf, $base], 180);
                 if (! $r['ok'] || ! is_file($base.'.jpg')) {
                     throw new RuntimeException('Could not make the picture of page '.$p.': '.trim($r['err']));
@@ -94,8 +94,8 @@ class PdfTools
         }
         for ($p = $first; $p <= $last; $p++) {
             $file = $dir.DIRECTORY_SEPARATOR.'p'.$p.'.jpg';
-            $r = self::run([$magick, '-density', '110', $pdf.'['.($p - 1).']', '-background', 'white', '-flatten',
-                '-resize', $width.'x', '-quality', '85', $file], 180);
+            $r = self::run([$magick, '-density', '220', $pdf.'['.($p - 1).']', '-background', 'white', '-flatten',
+                '-resize', $width.'x', '-quality', '90', $file], 180);
             if (! $r['ok'] || ! is_file($file)) {
                 throw new RuntimeException('Could not make the picture of page '.$p.': '.trim($r['err']));
             }
