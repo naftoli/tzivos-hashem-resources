@@ -7,16 +7,15 @@ use App\Models\PageBlock;
 use App\Models\PageFileRule;
 use App\Models\Upload;
 use App\Services\PageFileLinker;
-use App\Support\AccessForm;
 use App\Support\CurrentSite;
 use App\Support\Niggunim;
+use App\Support\PageFileRules;
 use App\Support\PageFiles;
-use App\Support\SiteUrl;
+use App\Support\UploadFiles;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /** Niggunim by the Hebrew year of their Hachayol issue. Delete (restorable) and Replace, for HQ admin and HQ staff. */
 class NiggunimController extends Controller
@@ -36,17 +35,13 @@ class NiggunimController extends Controller
                 abort(response()->view('errors.access-denied', ['message' => "You don't have access to delete this file."], 403));
             }
             $name = $upload->original_name;
-            $upload->forceFill([
-                'deleted_by' => $request->user()->id,
-                'deleted_by_admin' => $request->user()->isHQAdmin(),
-            ])->save();
-            $upload->delete();
+            UploadFiles::retire($upload, $request->user()->id, $request->user()->isHQAdmin());
 
             return $this->back($request, 'Deleted '.$name.'. You can restore it here.');
         }
 
         $ref = $this->ref($request, $block);
-        $this->rule($block, $ref)->fill(['removed' => true, 'updated_by' => $request->user()->id])->save();
+        PageFileRules::remove($block, $ref, $request->user()->id);
 
         return $this->back($request, 'Deleted '.$this->name($block, $ref).'. You can restore it here.');
     }
@@ -61,16 +56,13 @@ class NiggunimController extends Controller
                 abort(response()->view('errors.access-denied', ['message' => "You don't have access to restore this file."], 403));
             }
             $name = $upload->original_name;
-            $upload->restore();
-            $upload->forceFill(['deleted_by' => null, 'deleted_by_admin' => false])->save();
+            UploadFiles::restore($upload);
 
             return $this->back($request, 'Restored '.$name.'.');
         }
 
         $ref = $this->ref($request, $block);
-        $rule = $this->rule($block, $ref);
-        $rule->fill(['removed' => false, 'updated_by' => $request->user()->id])->save();
-        $this->dropIfPlain($rule);
+        PageFileRules::restore($block, $ref, $request->user()->id);
 
         return $this->back($request, 'Restored '.$this->name($block, $ref).'.');
     }
@@ -84,7 +76,7 @@ class NiggunimController extends Controller
     {
         $block = $this->niggun($request);
         $request->validate([
-            'file' => ['required', 'file', 'max:102400', function (string $attribute, mixed $file, Closure $fail): void {
+            'file' => ['required', 'file', 'max:'.UploadFiles::MAX_KB, function (string $attribute, mixed $file, Closure $fail): void {
                 if (! $file instanceof UploadedFile) {
                     return;
                 }
@@ -109,59 +101,24 @@ class NiggunimController extends Controller
         }
 
         $file = $request->file('file');
-        $name = basename(str_replace('\\', '/', $file->getClientOriginalName()));
+        $name = UploadFiles::clientName($file->getClientOriginalName());
 
-        DB::transaction(function () use ($request, $block, $file, $name, $old, $ref, $rule, $links) {
-            $rows = [['role' => 'hq_admin', 'mode' => 'always']];
+        DB::transaction(function () use ($request, $block, $file, $old, $ref, $rule, $links) {
+            $upload = UploadFiles::keepOnBlock(
+                $file,
+                $block,
+                $request->user(),
+                UploadFiles::sameViewers($old, $rule),
+                $old?->file_type,
+                null,
+                $file->getClientMimeType() ?: 'application/octet-stream',
+            );
             if ($old) {
-                foreach ($old->permissions as $permission) {
-                    if ($permission->role !== 'hq_admin') {
-                        $rows[] = $permission->only(['role', 'mode', 'starts_at', 'ends_at', 'start_entered_as', 'end_entered_as', 'start_hebrew', 'end_hebrew']);
-                    }
-                }
-            } else {
-                $roles = $rule?->roles ?? array_keys(AccessForm::levels());
-                foreach ($roles as $role) {
-                    $rows[] = [
-                        'role' => $role,
-                        'mode' => $rule && ($rule->starts_at || $rule->ends_at)
-                            ? ($rule->starts_at && $rule->ends_at ? 'limited' : ($rule->starts_at ? 'start' : 'end'))
-                            : 'always',
-                        'starts_at' => $rule?->starts_at,
-                        'ends_at' => $rule?->ends_at,
-                    ] + AccessForm::uploadWindow($rule);
-                }
-            }
-
-            $stored = $file->storeAs('uploads/'.$block->block_key, Str::random(8).'-'.$name, 'public');
-            $upload = Upload::create([
-                'site_id' => $block->site_id,
-                'original_name' => $name,
-                'stored_path' => $stored,
-                'size' => $file->getSize(),
-                'mime_type' => $file->getClientMimeType() ?: 'application/octet-stream',
-                'page_url' => SiteUrl::forKey($block->block_key),
-                'page_key' => $block->block_key,
-                'page_block_id' => $block->id,
-                'uploaded_by' => $request->user()->id,
-                'file_type' => $old?->file_type,
-                'approval_status' => Upload::approvalStatusFor($request->user()),
-            ]);
-            $upload->permissions()->createMany($rows);
-
-            if ($old) {
-                $old->forceFill(['deleted_by' => $request->user()->id, 'deleted_by_admin' => true])->save();
-                $old->delete();
+                UploadFiles::retire($old, $request->user()->id, true);
 
                 return;
             }
-
-            $this->rule($block, $ref)->fill(['removed' => true, 'updated_by' => $request->user()->id])->save();
-            $behind = $links->uploadFor(substr($ref, 5), Upload::where('site_id', $block->site_id)->where('id', '!=', $upload->id)->get());
-            if ($behind) {
-                $behind->forceFill(['deleted_by' => $request->user()->id, 'deleted_by_admin' => true])->save();
-                $behind->delete();
-            }
+            UploadFiles::retirePageLink($block, $ref, $request->user()->id, $links, $upload);
         });
 
         return $this->back($request, 'Replaced it with '.$name.'.');
@@ -186,25 +143,10 @@ class NiggunimController extends Controller
 
     private function upload(Request $request, PageBlock $block, bool $withTrashed = false): Upload
     {
-        $query = $withTrashed ? Upload::withTrashed() : Upload::query();
-        $upload = $query->where('site_id', $block->site_id)->whereKey((int) $request->input('upload'))
-            ->where(fn ($q) => $q->where('page_block_id', $block->id)->orWhere('page_key', $block->block_key))
-            ->firstOrFail();
+        $upload = UploadFiles::onBlock($block, (int) $request->input('upload'), $withTrashed);
         abort_unless(! Niggunim::isImage($upload), 404);
 
         return $upload;
-    }
-
-    private function rule(PageBlock $block, string $ref): PageFileRule
-    {
-        return PageFileRule::firstOrNew(['page_block_id' => $block->id, 'ref' => $ref]);
-    }
-
-    private function dropIfPlain(PageFileRule $rule): void
-    {
-        if ($rule->exists && $rule->isPlain()) {
-            $rule->delete();
-        }
     }
 
     private function name(PageBlock $block, string $ref): string

@@ -11,11 +11,7 @@
         .fpath { color: #7e8299; font-size: 12px; word-break: break-all; }
         tr.removed td { opacity: .55; }
         tr.removed td.acts, tr.removed td.st { opacity: 1; }
-        .act.red { background: #ffe2e5; color: #d1213d; width: auto; padding: 0 10px; font: inherit; font-size: 12px; font-weight: 600; border: 0; cursor: pointer; }
-        .act.blue-text { background: #e1f0ff; color: var(--blue); width: auto; padding: 0 10px; font: inherit; font-size: 12px; font-weight: 600; border: 0; cursor: pointer; }
-        .pdf-swap { display: inline-block; margin: 0 6px 0 0; }
-        .pdf-swap input[type=file] { display: none; }
-        .pdf-swap label.act { display: inline-flex; align-items: center; height: 28px; border-radius: 6px; cursor: pointer; }
+        @include('admin.files._swap_css')
         .up-note { color: #5e6278; font-size: 12px; margin-left: 4px; }
     </style>
 @endpush
@@ -51,7 +47,6 @@
                     @endif
                 </p>
             @else
-                @php $current = collect($years)->firstWhere('key', $selected); @endphp
                 <p style="margin:0 0 18px">
                     <b>{{ $current['label'] }}</b>
                     <span class="muted">· {{ $current['count'] === 1 ? '1 niggun' : $current['count'].' niggunim' }}</span>
@@ -84,26 +79,14 @@
                                         @if ($file['can_restore'])
                                             <form method="POST" action="{{ route('admin.niggunim.restore') }}" style="margin:0">
                                                 @csrf
-                                                <input type="hidden" name="year" value="{{ $selected }}">
-                                                <input type="hidden" name="block" value="{{ $niggun['key'] }}">
-                                                @if ($file['kind'] === 'upload')
-                                                    <input type="hidden" name="upload" value="{{ $file['upload_id'] }}">
-                                                @else
-                                                    <input type="hidden" name="ref" value="{{ $file['ref'] }}">
-                                                @endif
+                                                @include('admin.niggunim._target')
                                                 <button class="act blue-text" type="submit">Restore</button>
                                             </form>
                                         @else
                                             @if (! $file['removed'])
                                                 <form method="POST" action="{{ route('admin.niggunim.replace') }}" enctype="multipart/form-data" class="pdf-swap" data-replace data-name="{{ $file['label'] }}">
                                                     @csrf
-                                                    <input type="hidden" name="year" value="{{ $selected }}">
-                                                    <input type="hidden" name="block" value="{{ $niggun['key'] }}">
-                                                    @if ($file['kind'] === 'upload')
-                                                        <input type="hidden" name="upload" value="{{ $file['upload_id'] }}">
-                                                    @else
-                                                        <input type="hidden" name="ref" value="{{ $file['ref'] }}">
-                                                    @endif
+                                                    @include('admin.niggunim._target')
                                                     <label class="act blue-text">Replace<input type="file" name="file" accept=".pdf,.mp3,.mp4,.m4a,.wav,.ogg,.aac,.mov,.m4v,.webm,audio/*,video/*,application/pdf"></label>
                                                     <span class="up-note" data-progress hidden></span>
                                                 </form>
@@ -111,13 +94,7 @@
                                             @if ($file['can_delete'])
                                                 <form method="POST" action="{{ route('admin.niggunim.remove') }}" style="display:inline;margin:0" data-confirm="Delete {{ $file['label'] }} from {{ $niggun['title'] }}? It will be gone for everyone until you restore it.">
                                                     @csrf
-                                                    <input type="hidden" name="year" value="{{ $selected }}">
-                                                    <input type="hidden" name="block" value="{{ $niggun['key'] }}">
-                                                    @if ($file['kind'] === 'upload')
-                                                        <input type="hidden" name="upload" value="{{ $file['upload_id'] }}">
-                                                    @else
-                                                        <input type="hidden" name="ref" value="{{ $file['ref'] }}">
-                                                    @endif
+                                                    @include('admin.niggunim._target')
                                                     <button class="act red" type="submit">Delete</button>
                                                 </form>
                                             @endif

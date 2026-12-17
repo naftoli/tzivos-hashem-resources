@@ -44,7 +44,7 @@ class BiurTefillah
                 $entry = is_array($meta[$slug] ?? null) ? $meta[$slug] : [];
                 $file = [
                     'name' => (string) ($entry['original_name'] ?? ($slug.'.pdf')),
-                    'size' => self::humanSize((int) filesize($path)),
+                    'size' => FileSize::label((int) filesize($path)),
                 ];
             }
             $rows[] = [
@@ -166,19 +166,6 @@ class BiurTefillah
         return $dist.DIRECTORY_SEPARATOR.'pirush-hamilos';
     }
 
-    public static function humanSize(int $bytes): string
-    {
-        $n = $bytes;
-        foreach (['B', 'KB', 'MB', 'GB'] as $unit) {
-            if ($n < 1024 || $unit === 'GB') {
-                return ($unit === 'B' ? (string) $n : number_format($n, 1)).' '.$unit;
-            }
-            $n /= 1024;
-        }
-
-        return $bytes.' B';
-    }
-
     private static function write(string $slug, string $bytes): void
     {
         File::ensureDirectoryExists(self::sourceDirectory());
@@ -222,8 +209,7 @@ class BiurTefillah
 
     private static function cleanName(string $name, string $slug): string
     {
-        $name = basename(str_replace('\\', '/', $name));
-        $name = trim(preg_replace('/[\x00-\x1F\x7F]/', '', $name) ?? '');
+        $name = trim((string) preg_replace('/[\x00-\x1F\x7F]/', '', UploadFiles::clientName($name)));
 
         return $name !== '' ? $name : $slug.'.pdf';
     }

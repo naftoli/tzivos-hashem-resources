@@ -80,7 +80,7 @@ class ChunkedUploads
         }
         fclose($to);
 
-        $name = trim(basename(str_replace('\\', '/', (string) ($meta['name'] ?? ''))));
+        $name = trim(UploadFiles::clientName((string) ($meta['name'] ?? '')));
         $name = preg_replace('/[\x00-\x1F\x7F]/', '', $name) ?: 'file';
 
         return new UploadedFile($out, $name, self::mimeFor($name, (string) ($meta['type'] ?? '')), null, true);

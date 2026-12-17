@@ -10,7 +10,10 @@ use App\Models\Upload;
 use App\Support\AccessForm;
 use App\Support\CurrentSite;
 use App\Support\FileScopes;
+use App\Support\PageFileRules;
 use App\Support\PageFiles;
+use App\Support\PictureCards;
+use App\Support\UploadFiles;
 use Illuminate\Http\Request;
 
 /**
@@ -28,27 +31,7 @@ class FileDashboardController extends Controller
         $rules = FileScopeRule::where('site_id', $site->id)->get()->keyBy(fn ($r) => $r->scope.':'.$r->scope_key);
 
         $q = trim((string) $request->query('q', ''));
-        $found = [];
-        if (mb_strlen($q) >= 2) {
-            $blocks = PageBlock::with('page')->where('site_id', $site->id)->where('html', 'like', '%'.$q.'%')->orderBy('id')->get();
-            foreach ($blocks as $b) {
-                foreach (PageFiles::list($b->html) as $f) {
-                    if (mb_stripos($f['label'], $q) !== false || mb_stripos($f['path'], $q) !== false) {
-                        $found[] = ['block' => $b, 'file' => $f];
-                        if (count($found) >= 100) {
-                            break 2;
-                        }
-                    }
-                }
-            }
-        }
-
-        $removedFiles = \App\Models\PageFileRule::whereIn('page_block_id', array_map(fn ($f) => $f['block']->id, $found))
-            ->where('removed', true)->get()->map(fn ($r) => $r->page_block_id.'|'.$r->ref)->flip();
-        foreach ($found as &$f) {
-            $f['removed'] = isset($removedFiles[$f['block']->id.'|'.$f['file']['ref']]);
-        }
-        unset($f);
+        $found = $this->search($site->id, $q);
 
         return view('admin.files.index', [
             'switches' => FileVisibilityController::switchesFor($site->id, $issues, $features),
@@ -76,22 +59,7 @@ class FileDashboardController extends Controller
             abort_unless($this->known($scope, $k, $issues, $features), 404);
         }
 
-        $values = AccessForm::read($request, $scope === 'issue');
-        foreach ($keys as $k) {
-            $rule = FileScopeRule::firstOrNew(['site_id' => $site->id, 'scope' => $scope, 'scope_key' => $k]);
-            $rule->fill($values);
-            $rule->updated_by = $request->user()->id;
-            // A whole Hachayol / whole feature with everything ticked is the same as no setting.
-            // A feature in one week is kept even then, so it can open up what a broader setting limits.
-            if ($scope !== 'part' && $rule->isPlain()) {
-                if ($rule->exists) {
-                    $rule->delete();
-                }
-            } else {
-                $rule->save();
-            }
-
-        }
+        $this->saveScope($request, $site->id, $scope, $keys);
 
         $name = match ($scope) {
             'issue' => $issues[$key]['label'],
@@ -171,12 +139,11 @@ class FileDashboardController extends Controller
             $uploads = Upload::where('site_id', $site->id)
                 ->where(fn ($q) => $q->where('page_block_id', $block->id)->orWhere('page_key', $block->block_key))->get();
             foreach ($uploads as $upload) {
-                $upload->forceFill(['deleted_by' => $request->user()->id, 'deleted_by_admin' => true])->save();
-                $upload->delete();
+                UploadFiles::retire($upload, $request->user()->id, true);
                 $count++;
             }
             foreach (PageFiles::list($block->html) as $f) {
-                $rule = PageFileRule::firstOrNew(['page_block_id' => $block->id, 'ref' => $f['ref']]);
+                $rule = PageFileRules::find($block, $f['ref']);
                 if (! $rule->removed) {
                     $rule->fill(['removed' => true, 'updated_by' => $request->user()->id])->save();
                     $count++;
@@ -283,10 +250,75 @@ class FileDashboardController extends Controller
             $issues[$num] ??= ['num' => $num, 'label' => 'Hachayol #'.$num, 'bar' => null, 'parts' => []];
             $issues[$num]['parts'][$b->block_key] = ['key' => $b->block_key, 'feature' => $feat, 'title' => $b->heading(), 'block' => $b];
         }
-        // Picture-only Hachayol sections on the week pages (e.g. Tanya Baal Peh): a switch of their own, even if only in one week
+        $this->addPictureParts($siteId, $issues, $features);
+        $this->addIssueBars($siteId, $issues);
+        krsort($issues, SORT_NUMERIC);
+        foreach ($issues as &$i) {
+            ksort($i['parts']);
+        }
+        unset($i);
+        ksort($features);
+
+        return [$issues, $features];
+    }
+
+    /** Files whose name matches the search, and whether each one is currently removed. */
+    private function search(int $siteId, string $q): array
+    {
+        $found = [];
+        if (mb_strlen($q) < 2) {
+            return $found;
+        }
+        $blocks = PageBlock::with('page')->where('site_id', $siteId)->where('html', 'like', '%'.$q.'%')->orderBy('id')->get();
+        foreach ($blocks as $b) {
+            foreach (PageFiles::list($b->html) as $f) {
+                if (mb_stripos($f['label'], $q) !== false || mb_stripos($f['path'], $q) !== false) {
+                    $found[] = ['block' => $b, 'file' => $f];
+                    if (count($found) >= 100) {
+                        break 2;
+                    }
+                }
+            }
+        }
+        $removedFiles = PageFileRule::whereIn('page_block_id', array_map(fn ($f) => $f['block']->id, $found))
+            ->where('removed', true)->get()->map(fn ($r) => $r->page_block_id.'|'.$r->ref)->flip();
+        foreach ($found as &$f) {
+            $f['removed'] = isset($removedFiles[$f['block']->id.'|'.$f['file']['ref']]);
+        }
+        unset($f);
+
+        return $found;
+    }
+
+    /**
+     * A whole Hachayol or whole feature with everything ticked is the same as no setting.
+     * A feature in one week is kept even then, so it can open up what a broader setting limits.
+     *
+     * @param  list<string>  $keys
+     */
+    private function saveScope(Request $request, int $siteId, string $scope, array $keys): void
+    {
+        $values = AccessForm::read($request, $scope === 'issue');
+        foreach ($keys as $k) {
+            $rule = FileScopeRule::firstOrNew(['site_id' => $siteId, 'scope' => $scope, 'scope_key' => $k]);
+            $rule->fill($values);
+            $rule->updated_by = $request->user()->id;
+            if ($scope !== 'part' && $rule->isPlain()) {
+                if ($rule->exists) {
+                    $rule->delete();
+                }
+            } else {
+                $rule->save();
+            }
+        }
+    }
+
+    /** Picture-only Hachayol sections (e.g. Tanya Baal Peh): a switch of their own, even in one week. */
+    private function addPictureParts(int $siteId, array &$issues, array &$features): void
+    {
         $picBlocks = PageBlock::with('page')->where('site_id', $siteId)->where(fn ($q) => $q->where('html', 'like', '%class="card tp-lb"%')->orWhere('html', 'like', '%class="card sect-wait"%'))->get();
         foreach ($picBlocks as $b) {
-            foreach (\App\Support\PictureCards::all($b->html) as $c) {
+            foreach (PictureCards::all($b->html) as $c) {
                 [$num, $feat] = [$c['issue'], $c['key']];
                 if (! isset($features[$feat])) {
                     $features[$feat] = ['name' => $c['name'], 'weeks' => 0];
@@ -298,6 +330,11 @@ class FileDashboardController extends Controller
                 }
             }
         }
+    }
+
+    /** Issue names come from the Hachayol bar on the parsha page. */
+    private function addIssueBars(int $siteId, array &$issues): void
+    {
         $barBlocks = PageBlock::with('page')->where('site_id', $siteId)->where('html', 'like', '%class="hachayolbar"%')->get();
         foreach ($barBlocks as $b) {
             foreach (PageFiles::bars($b->html) as $bar) {
@@ -309,14 +346,6 @@ class FileDashboardController extends Controller
                 $issues[$bar['issue']]['bar'] = ['href' => $bar['href'], 'block' => $b];
             }
         }
-        krsort($issues, SORT_NUMERIC);
-        foreach ($issues as &$i) {
-            ksort($i['parts']);
-        }
-        unset($i);
-        ksort($features);
-
-        return [$issues, $features];
     }
 
     private function ribbon(string $html): ?string

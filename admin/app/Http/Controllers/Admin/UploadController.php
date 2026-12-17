@@ -11,12 +11,11 @@ use App\Support\CurrentSite;
 use App\Support\FileLanguage;
 use App\Support\HebrewDate;
 use App\Support\SiteUrl;
+use App\Support\UploadFiles;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class UploadController extends Controller
@@ -58,10 +57,8 @@ class UploadController extends Controller
     {
         $request->validate([
             'page_url' => ['required', 'string', 'max:1000'],
-            'file_type' => ['required', 'string', Rule::in(array_keys(Upload::TYPES))],
-            'files' => ['required', 'array', 'min:1'],
-            'files.*' => ['file', 'max:102400'], // 100 MB each
-        ], ['page_url.required' => 'Paste the address of the page on the site.', 'file_type.required' => 'Choose the file type.', 'file_type.in' => 'Choose the file type.']);
+            'file_type' => UploadFiles::fileType(),
+        ] + UploadFiles::manyFiles(), ['page_url.required' => 'Paste the address of the page on the site.'] + UploadFiles::fileTypeMessages());
 
         $page = $this->page($request);
         $rows = $this->permissionRows($request);
@@ -74,9 +71,7 @@ class UploadController extends Controller
             }
         });
 
-        $status = Upload::approvalStatusFor($request->user()) === Upload::APPROVAL_PENDING
-            ? "Uploaded {$saved} file(s) for ".SiteUrl::label($page['block']).'. They will show on the site after an HQ admin approves them.'
-            : "Uploaded {$saved} file(s) for ".SiteUrl::label($page['block']).'.';
+        $status = UploadFiles::uploadedNotice($request->user(), $saved, SiteUrl::label($page['block']));
 
         if ($request->expectsJson()) {   // Mass Upload › one page sends them a few at a time
             return response()->json(['ok' => true, 'saved' => $saved, 'message' => $status]);
@@ -93,8 +88,8 @@ class UploadController extends Controller
     public function saveOntoPages(Request $request, array $placed): int
     {
         $request->validate([
-            'file_type' => ['required', 'string', Rule::in(array_keys(Upload::TYPES))],
-        ], ['file_type.required' => 'Choose the file type.', 'file_type.in' => 'Choose the file type.']);
+            'file_type' => UploadFiles::fileType(),
+        ], UploadFiles::fileTypeMessages());
         $rows = $this->permissionRows($request);
         $ready = [];
         foreach ($placed as $one) {
@@ -119,25 +114,15 @@ class UploadController extends Controller
     /** @param  array{url:string, key:string, block:PageBlock}  $page */
     private function keep(Request $request, UploadedFile $file, array $page, array $rows, ?string $name = null): Upload
     {
-        $name = basename(str_replace('\\', '/', $name ?? $file->getClientOriginalName()));
-        $stored = $file->storeAs('uploads/'.$page['key'], Str::random(8).'-'.$name, 'public');
-
-        $upload = Upload::create([
+        return UploadFiles::keep($file, $page['key'], [
             'site_id' => $page['block']->site_id,
-            'original_name' => $name,
-            'stored_path' => $stored,
-            'size' => $file->getSize(),
-            'mime_type' => $file->getClientMimeType(),
             'page_url' => $page['url'],
             'page_key' => $page['key'],
-            'page_block_id' => $this->pickedBlock($request, $page),
+            'page_block_id' => $page['block']->id,
             'uploaded_by' => $request->user()->id,
             'file_type' => $request->input('file_type'),
             'approval_status' => Upload::approvalStatusFor($request->user()),
-        ]);
-        $upload->permissions()->createMany($rows);
-
-        return $upload;
+        ], $rows, $name);
     }
 
     public function approve(Request $request, Upload $upload)
@@ -177,13 +162,13 @@ class UploadController extends Controller
         // Older uploads have no type yet: they may stay "Not set" until someone picks one
         $request->validate([
             'page_url' => ['required', 'string', 'max:1000'],
-            'file_type' => [$upload->file_type === null ? 'nullable' : 'required', 'string', Rule::in(array_keys(Upload::TYPES))],
-        ], ['page_url.required' => 'Paste the address of the page on the site.', 'file_type.required' => 'Choose the file type.', 'file_type.in' => 'Choose the file type.']);
+            'file_type' => UploadFiles::fileType($upload->file_type !== null),
+        ], ['page_url.required' => 'Paste the address of the page on the site.'] + UploadFiles::fileTypeMessages());
         $page = $this->page($request);
         $rows = $this->permissionRows($request);
 
         DB::transaction(function () use ($request, $upload, $page, $rows) {
-            $upload->update(['page_url' => $page['url'], 'page_key' => $page['key'], 'page_block_id' => $this->pickedBlock($request, $page), 'file_type' => $request->input('file_type') ?: null]);
+            $upload->update(['page_url' => $page['url'], 'page_key' => $page['key'], 'page_block_id' => $page['block']->id, 'file_type' => $request->input('file_type') ?: null]);
             $upload->permissions()->delete();
             $upload->permissions()->createMany($rows);
             if ($request->exists('language_label')) {
@@ -198,11 +183,7 @@ class UploadController extends Controller
     {
         $this->authorizeDelete($request, $upload);
 
-        $upload->forceFill([
-            'deleted_by' => $request->user()->id,
-            'deleted_by_admin' => $request->user()->isHQAdmin(),
-        ])->save();
-        $upload->delete();
+        UploadFiles::retire($upload, $request->user()->id, $request->user()->isHQAdmin());
 
         return redirect()->route('admin.uploads')
             ->with('status', "Deleted {$upload->original_name}. You can restore it from the Deleted section.");
@@ -214,11 +195,7 @@ class UploadController extends Controller
         $this->authorizeRestore($request, $upload);
 
         $name = $upload->original_name;
-        $upload->restore();
-        $upload->forceFill([
-            'deleted_by' => null,
-            'deleted_by_admin' => false,
-        ])->save();
+        UploadFiles::restore($upload);
 
         return redirect()->route('admin.uploads')->with('status', "Restored {$name}.");
     }
@@ -291,14 +268,6 @@ class UploadController extends Controller
         }
 
         return $r;
-    }
-
-    /** The part picked in "Open site", if it is the page in the address; otherwise the page itself */
-    private function pickedBlock(Request $request, array $page): int
-    {
-        $id = (int) $request->input('page_block_id');
-
-        return ($id && $id === $page['block']->id) ? $id : $page['block']->id;
     }
 
     /** Turn the form's "Who can see it" section into permission rows (one per level that can see it) */

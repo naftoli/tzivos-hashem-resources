@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\FileLanguage;
+use App\Support\FileSize;
 use App\Support\SiteUrl;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -176,13 +177,7 @@ class Upload extends Model
 
     public function humanSize(): string
     {
-        $bytes = $this->size;
-        foreach (['B', 'KB', 'MB', 'GB'] as $unit) {
-            if ($bytes < 1024 || $unit === 'GB') {
-                return ($unit === 'B' ? $bytes : number_format($bytes, 1)).' '.$unit;
-            }
-            $bytes /= 1024;
-        }
+        return FileSize::label((int) $this->size);
     }
 
     /** Turn "resources/guides" or "/resources/guides/" into "/resources/guides/". */
