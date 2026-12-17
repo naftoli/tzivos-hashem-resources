@@ -1,11 +1,11 @@
-/** `data:image/jpeg;base64,...` -> `File`. Port of legacy `_dataURItoFile`. */
+import { bytesFromBase64 } from '@/lib/base64';
+
+/** `data:image/jpeg;base64,...` -> `File`. */
 export function dataURItoFile(u: string, name: string): File {
   const parts = u.split(',');
   const mime = /:(.*?);/.exec(parts[0])?.[1] || 'image/jpeg';
-  const bin = atob(parts[1]);
-  const arr = new Uint8Array(bin.length);
-  for (let n = 0; n < bin.length; n++) arr[n] = bin.charCodeAt(n);
-  return new File([arr], name, { type: mime });
+  const encoded = parts[1];
+  return new File([bytesFromBase64(encoded)], name, { type: mime });
 }
 
 /** Re-encodes `dataURI` as a PNG blob (WhatsApp-paste friendly). Port of `_jpgToPngBlob`. */

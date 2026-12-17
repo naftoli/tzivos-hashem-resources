@@ -22,17 +22,11 @@
  */
 $configFile = __DIR__.'/siteApi.config.php';
 if (! is_file($configFile)) {
-    http_response_code(404);
-    header('Content-Type: application/json; charset=UTF-8');
-    echo '{"message":"not set up"}';
-    exit;
+    not_set_up();
 }
 $config = require $configFile;
 if (empty($config['token']) || empty($config['admin'])) {
-    http_response_code(404);
-    header('Content-Type: application/json; charset=UTF-8');
-    echo '{"message":"not set up"}';
-    exit;
+    not_set_up();
 }
 
 // --- Sign-in check (same person checkAuth.php uses) ---
@@ -44,10 +38,7 @@ $name = '';
 $role = '';
 
 if ($email === '') {
-    http_response_code(401);
-    header('Content-Type: application/json; charset=UTF-8');
-    echo '{"message":"Sign in first."}';
-    exit;
+    json_send(401, '{"message":"Sign in first."}');
 }
 
 $admin = rtrim($config['admin'], '/');
@@ -77,38 +68,29 @@ if (isset($_GET['pdf'])) {
     $path = (string) $_GET['pdf'];
     [$code, $body] = admin_call($admin.'/api/content/bar?href='.rawurlencode($path), $headers);
     if ($code !== 200) {
-        http_response_code($code > 0 ? $code : 502);
-        header('Content-Type: application/json; charset=UTF-8');
-        echo $body !== false && $body !== '' ? $body : '{"message":"The file could not be opened."}';
-        exit;
+        json_or($code, $body, '{"message":"The file could not be opened."}');
     }
     $file = site_pdf($path, $config);
     if ($file === null) {
-        http_response_code(404);
-        header('Content-Type: application/json; charset=UTF-8');
-        echo '{"message":"The file could not be found."}';
-        exit;
+        json_send(404, '{"message":"The file could not be found."}');
     }
     view_headers('application/pdf');
     header('Content-Length: '.filesize($file));
     readfile($file);
     exit;
 }
-if (isset($_GET['file']) && ctype_digit((string) $_GET['file']) && isset($_GET['view']) && $_GET['view'] === '1') {
-    need_reader();
-    [$code, $body, $type] = admin_call($admin.'/api/content/files/'.$_GET['file'].'?view=1', $headers, true);
-    if ($code === 200 && $body !== false && strpos((string) $type, 'application/json') !== 0) {
-        view_headers($type !== '' ? $type : 'application/pdf');
-        header('Content-Length: '.strlen($body));
-        echo $body;
-        exit;
-    }
-    http_response_code($code > 0 ? $code : 502);
-    header('Content-Type: application/json; charset=UTF-8');
-    echo $body !== false && $body !== '' ? $body : '{"message":"The file could not be opened."}';
-    exit;
-}
 if (isset($_GET['file']) && ctype_digit((string) $_GET['file'])) {
+    if (isset($_GET['view']) && $_GET['view'] === '1') {
+        need_reader();
+        [$code, $body, $type] = admin_call($admin.'/api/content/files/'.$_GET['file'].'?view=1', $headers, true);
+        if ($code === 200 && $body !== false && strpos((string) $type, 'application/json') !== 0) {
+            view_headers($type !== '' ? $type : 'application/pdf');
+            header('Content-Length: '.strlen($body));
+            echo $body;
+            exit;
+        }
+        json_or($code, $body, '{"message":"The file could not be opened."}');
+    }
     $download = isset($_GET['download']) && $_GET['download'] === '1' ? '?download=1' : '';   // the admin checks who may download
     [$code, $body] = admin_call($admin.'/api/content/files/'.$_GET['file'].$download, $headers);
     $data = json_decode($body, true);
@@ -116,24 +98,34 @@ if (isset($_GET['file']) && ctype_digit((string) $_GET['file'])) {
         header('Location: '.$data['url']);
         exit;
     }
-    http_response_code($code > 0 ? $code : 502);
+    json_or($code, $body, '{"message":"The file could not be opened."}');
+}
+
+json_send(404, '{"message":"Ask for a page, a search, a file, or a language."}');
+
+function not_set_up()
+{
+    json_send(404, '{"message":"not set up"}');
+}
+
+function json_send($code, $body)
+{
+    http_response_code($code);
     header('Content-Type: application/json; charset=UTF-8');
-    echo $body !== false && $body !== '' ? $body : '{"message":"The file could not be opened."}';
+    echo $body;
     exit;
 }
 
-http_response_code(404);
-header('Content-Type: application/json; charset=UTF-8');
-echo '{"message":"Ask for a page, a search, a file, or a language."}';
-exit;
+/** An admin answer, or $fallback when the admin sent nothing. A failed call is 502. */
+function json_or($code, $body, $fallback)
+{
+    json_send($code > 0 ? $code : 502, $body !== false && $body !== '' ? $body : $fallback);
+}
 
 function proxy_json($url, $headers)
 {
     [$code, $body] = admin_call($url, $headers);
-    http_response_code($code > 0 ? $code : 502);
-    header('Content-Type: application/json; charset=UTF-8');
-    echo $body !== false && $body !== '' ? $body : '{"message":"The admin did not answer."}';
-    exit;
+    json_or($code, $body, '{"message":"The admin did not answer."}');
 }
 
 function admin_call($url, $headers, $file = false)
@@ -154,10 +146,7 @@ function admin_call($url, $headers, $file = false)
 function need_reader()
 {
     if (! isset($_SERVER['HTTP_X_RESOURCES_VIEW']) || $_SERVER['HTTP_X_RESOURCES_VIEW'] !== '1') {
-        http_response_code(403);
-        header('Content-Type: application/json; charset=UTF-8');
-        echo '{"message":"Open this from the site."}';
-        exit;
+        json_send(403, '{"message":"Open this from the site."}');
     }
 }
 

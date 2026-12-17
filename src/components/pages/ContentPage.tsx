@@ -1,10 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { altCrumbBranch, hasPage, isStaffPage, pageBranch, STAFF_CAMPAIGN_PAGE, STAFF_SICHA_PAGE } from '@/data/pageMeta';
-import { loadPageHtml, markPageOn, peekPageHtml } from '@/data/pageBodies';
 import { applyTranslations } from '@/lib/languages';
-import { fetchRemotePageHtml } from '@/lib/siteApi';
+import { usePageHtml } from '@/lib/usePageHtml';
 import { useLanguage } from '@/components/LanguageProvider';
 import { applyWeekState } from '@/lib/applyWeekState';
 import { hydrateImages } from '@/lib/hydrateImages';
@@ -56,46 +55,9 @@ export function ContentPage({ pageId }: ContentPageProps) {
   const { strings, t } = useLanguage();
   const branch = pageBranch[pageId] ?? (STAFF_CAMPAIGN_PAGE.test(pageId) || STAFF_SICHA_PAGE.test(pageId) ? 'campaign' : undefined);
   const containerRef = useRef<HTMLDivElement>(null);
-  // null only while a lazy branch chunk is still fetching; the fast path below
-  // seeds it synchronously for static/already-loaded branches so those never
-  // flash a loading state.
-  const [html, setHtml] = useState<string | null>(() => peekPageHtml(pageId));
+  const html = usePageHtml(pageId);
   const [promoPortalNode, setPromoPortalNode] = useState<HTMLElement | null>(null);
   const [chitasPortalNode, setChitasPortalNode] = useState<HTMLElement | null>(null);
-
-  // Fetch the page body when the route changes. If its branch is already loaded
-  // (static branch, or a lazy chunk visited earlier this session), take the
-  // synchronous value and skip the loading state entirely; only a genuine
-  // uncached `date`/`campaign` chunk fetch drops to `null` and shows it.
-  useEffect(() => {
-    let alive = true;
-    let fromAdmin = false;
-    const ready = peekPageHtml(pageId);
-    if (ready != null) {
-      setHtml(ready);
-    } else {
-      setHtml(null);
-      loadPageHtml(pageId).then((h) => {
-        if (!alive || fromAdmin) return;
-        if (h != null) setHtml(h);
-        else if (!isStaffPage(pageId)) setHtml('');
-      });
-    }
-    // The admin's copy wins when it answers. If it doesn't, the built-in page stays.
-    // A topic or campaign added in Library has no built-in page, so it waits for the admin.
-    fetchRemotePageHtml(pageId).then((remote) => {
-      if (!alive) return;
-      if (remote != null) {
-        fromAdmin = true;
-        setHtml(markPageOn(remote));
-        return;
-      }
-      if (isStaffPage(pageId) && peekPageHtml(pageId) == null) setHtml('');
-    });
-    return () => {
-      alive = false;
-    };
-  }, [pageId]);
 
   useLayoutEffect(() => {
     const container = containerRef.current;

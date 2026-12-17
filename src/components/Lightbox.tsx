@@ -133,16 +133,6 @@ export function LightboxProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const canFiles = !!(navigator.canShare && navigator.canShare({ files }));
-    if (navigator.share && canFiles) {
-      try {
-        await navigator.share({ files, title });
-      } catch (e) {
-        if (e instanceof Error && e.name === 'AbortError') return;
-        await desktopShare(files, urls[0]);
-      }
-      return;
-    }
     if (navigator.share) {
       try {
         await navigator.share({ files, title });

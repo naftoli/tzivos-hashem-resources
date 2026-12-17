@@ -1,4 +1,5 @@
 import TEFPDF from '@/data/static/TEFPDF.json';
+import { bytesFromBase64 } from '@/lib/base64';
 
 const TEFPDF_TYPED = TEFPDF as Record<string, string>;
 
@@ -23,12 +24,7 @@ export function openTefPdf(slug: string): void {
   const u = TEFPDF_TYPED[slug];
   if (!u) return;
   try {
-    const b64 = u.split(',')[1];
-    const bin = atob(b64);
-    const len = bin.length;
-    const bytes = new Uint8Array(len);
-    for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
-    const blob = new Blob([bytes], { type: 'application/pdf' });
+    const blob = new Blob([bytesFromBase64(u.split(',')[1])], { type: 'application/pdf' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

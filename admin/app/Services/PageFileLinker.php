@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\PageBlock;
 use App\Models\Upload;
+use App\Support\SiteApi;
 use Illuminate\Support\Collection;
 
 /** Point file links at the public-site proxy, and drop links the person cannot open. */
@@ -17,11 +18,9 @@ class PageFileLinker
             return $html;
         }
 
-        $proxy = rtrim((string) config('admin.site_api'), '?');
-
         return preg_replace_callback(
             '/<a\b([^>]*?)\shref=(["\'])([^"\']+)\2([^>]*)>(.*?)<\/a>/is',
-            function (array $m) use ($byKey, $byName, $role, $proxy) {
+            function (array $m) use ($byKey, $byName, $role) {
                 $upload = $this->match($byKey, $byName, $m[3]);
                 if (! $upload) {
                     return $m[0];
@@ -29,7 +28,7 @@ class PageFileLinker
                 if (! $upload->isApproved() || ! $upload->visibleToRole($role)) {
                     return '';
                 }
-                $href = $proxy.'?file='.$upload->id;
+                $href = SiteApi::file($upload->id);
                 if (preg_match('/\sdownload\b/', $m[1].$m[4])) {
                     $href .= '&amp;download=1';   // checked again when the file is asked for
                 }
@@ -50,11 +49,10 @@ class PageFileLinker
      * pictures beside the page pictures (and in its Full Screen view), audio and video
      * with the other media links, and other files beside the Print PDF button.
      *
-     * @param Collection<int, Upload> $uploads
+     * @param  Collection<int, Upload>  $uploads
      */
     public function appendForPage(string $html, Collection $uploads, string $role, PageBlock $block): string
     {
-        $proxy = rtrim((string) config('admin.site_api'), '?');
         $pics = '';
         $picUrls = [];
         $btns = '';
@@ -71,7 +69,7 @@ class PageFileLinker
             if (str_contains($html, '?file='.$upload->id)) {
                 continue;
             }
-            $url = $proxy.'?file='.$upload->id;
+            $url = SiteApi::file($upload->id);
             $href = e($url);
             $label = e(pathinfo($upload->original_name, PATHINFO_FILENAME) ?: $upload->original_name);
             $kind = $this->kind($upload);
@@ -86,6 +84,7 @@ class PageFileLinker
                     $pics .= $fig;
                     $picUrls[] = $url;
                 }
+
                 continue;
             }
 
@@ -97,6 +96,7 @@ class PageFileLinker
                 } else {
                     $media .= $chip;
                 }
+
                 continue;
             }
 
@@ -156,7 +156,7 @@ class PageFileLinker
     /**
      * Put $piece at the end of the page's last <div class="$class"> (these hold no inner divs).
      *
-     * @return array{0: string, 1: int}|null  the new HTML and the offset just after that div, or null if the page has none
+     * @return array{0: string, 1: int}|null the new HTML and the offset just after that div, or null if the page has none
      */
     private function insertInto(string $html, string $class, string $piece): ?array
     {
@@ -195,7 +195,7 @@ class PageFileLinker
     }
 
     /**
-     * @param Collection<int, Upload> $uploads
+     * @param  Collection<int, Upload>  $uploads
      * @return array{0: array<string, Upload>, 1: array<string, list<Upload>>}
      */
     private function index(Collection $uploads): array
@@ -240,8 +240,8 @@ class PageFileLinker
     }
 
     /**
-     * @param array<string, Upload> $byKey
-     * @param array<string, list<Upload>> $byName
+     * @param  array<string, Upload>  $byKey
+     * @param  array<string, list<Upload>>  $byName
      */
     private function match(array $byKey, array $byName, string $href): ?Upload
     {

@@ -1,20 +1,26 @@
 import { getCurrentMonth, getTodayHd, getWeekInfo } from '@/lib/hebrewWeek';
 
 /**
- * Port of the DOM-writing half of legacy `setWeek()`. The monolith ran this once
- * against a document that held all ~690 pages at once; this SPA only ever mounts
- * one page fragment at a time, so this is re-run (via `ContentPage`, see its
- * effect) against whichever container is currently on screen. Every lookup is
- * null-guarded exactly like the original — most of these ids only exist on one
- * or two of the pages this function might be called against.
- *
- * Deliberately NOT ported: `hiskWkLabel`/`hiskWkCards`/`ordWkLabel` — grepping
- * the extracted `src/data/pages/*.json` fragments turns up no elements with
- * those ids anywhere, so that part of the legacy function is dead code here.
- * (This also covers v42's Yom Tov card, which `setWeek()` writes into
- * `hiskWkCards`: the Yom Tov re-pointing of `pe`/`ph`/`sl` below is ported, but
- * the card itself has no target element in this app.)
+ * Fill the date widgets on the page that is open: the home hero, the Chitas line,
+ * this month, this week's parsha, and Today's cell on the year calendar.
+ * Most of these ids exist on only one page, so a missing element is left alone.
+ * hiskWkLabel, hiskWkCards, and ordWkLabel are not in the page HTML.
  */
+function clearNowBadges(page: ParentNode): void {
+  page.querySelectorAll('.now-badge').forEach((x) => {
+    const b = x.closest('.sc');
+    if (b) b.classList.remove('hasnow');
+    x.remove();
+  });
+}
+
+function markNow(page: HTMLElement, match: Element | null, label: string): void {
+  clearNowBadges(page);
+  if (!match) return;
+  match.classList.add('hasnow');
+  match.insertAdjacentHTML('afterbegin', `<span class="now-badge">${label}</span>`);
+}
+
 export function applyWeekState(root: ParentNode): void {
   const info = getWeekInfo();
   const { ph: rawPh, hdheb, yomTov } = info;
@@ -54,35 +60,13 @@ export function applyWeekState(root: ParentNode): void {
 
     // --- Month-list page: badge the current month ---
     const mpage = root.querySelector<HTMLElement>('[data-page="dMonth"]');
-    if (mpage) {
-      mpage.querySelectorAll('.now-badge').forEach((x) => {
-        const b = x.closest('.sc');
-        if (b) b.classList.remove('hasnow');
-        x.remove();
-      });
-      const mc = mpage.querySelector(`[data-nk="${month.key}"]`);
-      if (mc) {
-        mc.classList.add('hasnow');
-        mc.insertAdjacentHTML('afterbegin', '<span class="now-badge">This month</span>');
-      }
-    }
+    if (mpage) markNow(mpage, mpage.querySelector(`[data-nk="${month.key}"]`), 'This month');
   }
 
   // --- Parsha-list page: badge the current week's parsha ---
   if (sl && sl.indexOf('dp') === 0 && sl !== 'dParsha') {
     const ppage = root.querySelector<HTMLElement>('[data-page="dParsha"]');
-    if (ppage) {
-      ppage.querySelectorAll('.now-badge').forEach((x) => {
-        const b = x.closest('.sc');
-        if (b) b.classList.remove('hasnow');
-        x.remove();
-      });
-      const pc = ppage.querySelector(`[data-go="${sl}"]`);
-      if (pc) {
-        pc.classList.add('hasnow');
-        pc.insertAdjacentHTML('afterbegin', '<span class="now-badge">This week</span>');
-      }
-    }
+    if (ppage) markNow(ppage, ppage.querySelector(`[data-go="${sl}"]`), 'This week');
   }
 
   // --- full-year calendar: "Today" marker ---

@@ -18,7 +18,12 @@ import { fetchPromotions, sortPromotions, type Promotion, type PromotionSortKey 
  * already "fetch once per genuine visit" — no extra singleton needed.
  */
 
-const SORT_KEYS: PromotionSortKey[] = ['sort_name', 'was_ord', 'now_ord', 'when_jd'];
+const COLUMNS: { key: PromotionSortKey; label: string }[] = [
+  { key: 'sort_name', label: 'Soldier' },
+  { key: 'was_ord', label: 'Was' },
+  { key: 'now_ord', label: 'Now' },
+  { key: 'when_jd', label: 'When' },
+];
 
 function showPromotionError(error: string, t: (english: string) => string): string {
   const prefix = 'No promotions yet this month';
@@ -27,7 +32,7 @@ function showPromotionError(error: string, t: (english: string) => string): stri
 }
 
 function isSortKey(v: string | null): v is PromotionSortKey {
-  return v !== null && (SORT_KEYS as string[]).includes(v);
+  return v !== null && COLUMNS.some((column) => column.key === v);
 }
 
 export function PromotionsTable() {
@@ -78,42 +83,18 @@ export function PromotionsTable() {
       <table className="tbl">
         <thead>
           <tr>
-            <th
-              data-sort="sort_name"
-              scope="col"
-              aria-sort={sortKey === 'sort_name' ? (sortDir > 0 ? 'ascending' : 'descending') : undefined}
-              onClick={() => onHeaderClick('sort_name')}
-            >
-              {t('Soldier')}
-              <span className="so">{sortKey === 'sort_name' ? (sortDir > 0 ? '▲' : '▼') : ''}</span>
-            </th>
-            <th
-              data-sort="was_ord"
-              scope="col"
-              aria-sort={sortKey === 'was_ord' ? (sortDir > 0 ? 'ascending' : 'descending') : undefined}
-              onClick={() => onHeaderClick('was_ord')}
-            >
-              {t('Was')}
-              <span className="so">{sortKey === 'was_ord' ? (sortDir > 0 ? '▲' : '▼') : ''}</span>
-            </th>
-            <th
-              data-sort="now_ord"
-              scope="col"
-              aria-sort={sortKey === 'now_ord' ? (sortDir > 0 ? 'ascending' : 'descending') : undefined}
-              onClick={() => onHeaderClick('now_ord')}
-            >
-              {t('Now')}
-              <span className="so">{sortKey === 'now_ord' ? (sortDir > 0 ? '▲' : '▼') : ''}</span>
-            </th>
-            <th
-              data-sort="when_jd"
-              scope="col"
-              aria-sort={sortKey === 'when_jd' ? (sortDir > 0 ? 'ascending' : 'descending') : undefined}
-              onClick={() => onHeaderClick('when_jd')}
-            >
-              {t('When')}
-              <span className="so">{sortKey === 'when_jd' ? (sortDir > 0 ? '▲' : '▼') : ''}</span>
-            </th>
+            {COLUMNS.map((column) => (
+              <th
+                key={column.key}
+                data-sort={column.key}
+                scope="col"
+                aria-sort={sortKey === column.key ? (sortDir > 0 ? 'ascending' : 'descending') : undefined}
+                onClick={() => onHeaderClick(column.key)}
+              >
+                {t(column.label)}
+                <span className="so">{sortKey === column.key ? (sortDir > 0 ? '▲' : '▼') : ''}</span>
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody id="promoRows">

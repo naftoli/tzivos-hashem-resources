@@ -32,19 +32,24 @@ export function isRtlName(name: string): boolean {
   return n === 'yiddish' || n === 'heimishe yiddish' || n === 'hebrew';
 }
 
+/** A filled-in translation for this exact key, or null when it was left blank. */
+function filledTranslation(map: Record<string, string>, key: string): string | null {
+  const next = map[key];
+  if (next == null || normalizeText(next) === '') return null;
+  return next;
+}
+
 /** The English string, or its translation when one was filled in. */
 export function lookupTranslation(english: string, map: Record<string, string>): string {
-  const next = map[normalizeText(english)];
-  if (next == null || normalizeText(next) === '') return english;
-  return next;
+  return filledTranslation(map, normalizeText(english)) ?? english;
 }
 
 /** Replace one text node's words, keeping the spaces around them. */
 export function translatedText(raw: string, map: Record<string, string>): string {
   const key = normalizeText(raw);
   if (!key) return raw;
-  const next = map[key];
-  if (next == null || normalizeText(next) === '') return raw;
+  const next = filledTranslation(map, key);
+  if (next == null) return raw;
   const lead = raw.match(/^\s*/)?.[0] ?? '';
   const trail = raw.match(/\s*$/)?.[0] ?? '';
   return lead + next + trail;

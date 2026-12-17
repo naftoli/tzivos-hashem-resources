@@ -7,6 +7,7 @@ use App\Models\PageBlockRevision;
 use App\Models\Upload;
 use App\Models\User;
 use App\Support\PictureCards;
+use App\Support\SiteApi;
 use App\Support\UploadFiles;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -228,16 +229,15 @@ class HachayolSite
         $parsha = trim((string) ($issue['parsha_name'] ?? '')) ?: $slot['english'];
         $date = trim((string) ($issue['date'] ?? ''));
         $source = 'Parshas '.$parsha.($date !== '' ? ' · '.$date : '');
-        $proxy = rtrim((string) config('admin.site_api'), '?');
         $tmp = storage_path('app/hachayol-import/render-'.Str::random(10));
         $stored = [];
 
         try {
-            return DB::transaction(function () use ($issue, $pdf, $user, $num, $slot, $dp, $parsha, $source, $proxy, $tmp, &$stored) {
+            return DB::transaction(function () use ($issue, $pdf, $user, $num, $slot, $dp, $parsha, $source, $tmp, &$stored) {
                 $status = Upload::approvalStatusFor($user);
                 $everyone = UploadFiles::everyone();
                 $this->storeMagazine($pdf, $num, $slot, $dp, $user, $status, $everyone, $stored);
-                [$cards, $made] = $this->publishSections($issue, $pdf, $num, $slot, $dp, $parsha, $source, $proxy, $tmp, $user, $status, $everyone, $stored);
+                [$cards, $made] = $this->publishSections($issue, $pdf, $num, $slot, $dp, $parsha, $source, $tmp, $user, $status, $everyone, $stored);
                 $this->attachToParsha($dp, $num, $slot, $source, $cards, $user);
 
                 return "Hachayol #{$num} (Parshas {$parsha}): {$made} section(s)";
@@ -307,7 +307,7 @@ class HachayolSite
      * @param  list<string>  $stored
      * @return array{0: array<string, string>, 1: int}
      */
-    private function publishSections(array $issue, string $pdf, string $num, array $slot, PageBlock $dp, string $parsha, string $source, string $proxy, string $tmp, User $user, string $status, array $permissions, array &$stored): array
+    private function publishSections(array $issue, string $pdf, string $num, array $slot, PageBlock $dp, string $parsha, string $source, string $tmp, User $user, string $status, array $permissions, array &$stored): array
     {
         $page = $dp->page_id;
         $position = (int) PageBlock::where('page_id', $page)->max('position');
@@ -341,7 +341,7 @@ class HachayolSite
                     'file_type' => 'hachayol_issue',
                     'approval_status' => $status,
                 ], $permissions, $stored);
-                $urls[] = $proxy.'?file='.$upload->id;
+                $urls[] = SiteApi::file($upload->id);
             }
             if ($block) {
                 $parts = $this->featureParts($feature);

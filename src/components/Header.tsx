@@ -1,13 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTzhUser } from '@/components/AuthGate';
 import { useLanguage } from '@/components/LanguageProvider';
 import { getWeekInfo } from '@/lib/hebrewWeek';
 import { setCtxFrom } from '@/lib/navState';
-import { buildSearchIndex, norm, searchSite, type SearchEntry, type SearchResult } from '@/lib/search';
-import { fetchRemoteSearch } from '@/lib/siteApi';
-import { useEscapeToClose } from '@/lib/useEscapeToClose';
-import SIDX from '@/data/static/SIDX.json';
+import { norm, type SearchEntry } from '@/lib/search';
+import { useSiteSearch } from '@/lib/useSiteSearch';
 import type { BranchId } from '@/types';
 
 const BRANCHES: Array<{ id: BranchId; label: string }> = [
@@ -20,24 +18,7 @@ const BRANCHES: Array<{ id: BranchId; label: string }> = [
   { id: 'calendar', label: 'Calendar' },
 ];
 
-/**
- * Ports the monolith's persistent chrome (`.topbar`, `header.mast`, `nav.branchbar`),
- * which in the legacy page sits once outside `#app`/the page sections, never repeated
- * inside individual `data-page` fragments. Rendered once around the router's outlet.
- *
- * The topbar's current-parsha text and the "me" chip's live user identity are
- * both date/session-driven dynamic widgets, ported in phase 2:
- *  - the topbar strip mirrors the same `getWeekInfo()` computation `applyWeekState`
- *    (src/lib/applyWeekState.ts) uses for the home hero widget's `wkParsha` — the
- *    legacy monolith's inline `setWeek()` never actually wired this element up
- *    (it has no id, so it was left static at export time), which reads as an
- *    oversight rather than intent, so it's wired up here for real parity.
- *  - the "me" chip reads straight from `useTzhUser()` (AuthGate's checkAuth.php
- *    response) instead of the legacy's `window.TZH_USER`/URL-param/host-endpoint
- *    fallback chain — this app already gates on a real logged-in session, and
- *    checkAuth.php was written to return exactly the `{name, role, initials}`
- *    shape that chain expected.
- */
+/** The top bar, the search box, the language choice, and the branch buttons. Rendered once, outside the page. */
 function initialsOf(name: string | undefined): string {
   return (name || '')
     .split(/\s+/)
@@ -54,68 +35,12 @@ export function Header({ activeBranch }: { activeBranch: BranchId }) {
   const { languages, currentId, choose, files, t } = useLanguage();
   const currentLanguage = languages.find((language) => language.id === currentId) ?? null;
   const [weekParsha, setWeekParsha] = useState('');
-  const searchIndex = useMemo(() => buildSearchIndex(SIDX), []);
-  const [query, setQuery] = useState('');
-  const [open, setOpen] = useState(false);
-  const searchRef = useRef<HTMLDivElement>(null);
+  const { query, setQuery, open, setOpen, searchRef, results } = useSiteSearch();
 
   useEffect(() => {
     setWeekParsha(getWeekInfo().pe);
   }, []);
 
-  const localResults: SearchResult[] = useMemo(() => searchSite(query, searchIndex), [query, searchIndex]);
-  const [remoteResults, setRemoteResults] = useState<SearchEntry[] | null>(null);
-
-  // The admin search includes file names this person may open. If it can't be
-  // reached, the built-in page list (SIDX) is used, same as before.
-  useEffect(() => {
-    if (norm(query).length < 2) {
-      setRemoteResults(null);
-      return;
-    }
-    setRemoteResults(null);
-    let alive = true;
-    const timer = setTimeout(() => {
-      fetchRemoteSearch(query).then((hits) => {
-        if (alive) setRemoteResults(hits);
-      });
-    }, 200);
-    return () => {
-      alive = false;
-      clearTimeout(timer);
-    };
-  }, [query]);
-
-  const results: SearchResult[] = remoteResults
-    ? remoteResults.map((entry) => ({ score: 0, entry }))
-    : localResults;
-
-  // Port of legacy `document.addEventListener('input', ...)`'s `qn.length<2`
-  // close-the-panel behavior — the panel opens once there's a real query,
-  // closes again once it's cleared (by typing or by a result click below).
-  useEffect(() => {
-    setOpen(norm(query).length >= 2);
-  }, [query]);
-
-  useEscapeToClose(open, () => setOpen(false));
-
-  // Port of legacy's outside-click close (`if(!e.target.closest('#siteSearch'))
-  // pan.classList.remove('open')`) — result clicks close it themselves below.
-  useEffect(() => {
-    if (!open) return;
-    function onDocClick(e: MouseEvent) {
-      if (searchRef.current && !searchRef.current.contains(e.target as Node)) setOpen(false);
-    }
-    document.addEventListener('click', onDocClick);
-    return () => document.removeEventListener('click', onDocClick);
-  }, [open]);
-
-  // Port of the `.sr` click branch: navigate, then close the panel and clear
-  // the query, same as the legacy handler. Uses the same `go()` navigation
-  // this chrome already uses for its other `[data-go]`-equivalent buttons
-  // (brand/me/branch links) — this search UI sits outside any content page's
-  // container, so it never goes through ContentPage's delegated `[data-go]`
-  // handler either.
   function goToResult(entry: SearchEntry) {
     if (entry.href) {
       window.open(entry.href, '_blank', 'noopener');
