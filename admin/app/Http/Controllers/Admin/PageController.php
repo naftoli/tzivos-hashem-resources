@@ -7,14 +7,18 @@ use App\Models\Page;
 use App\Models\PageBlock;
 use App\Models\PageBlockRevision;
 use App\Support\AutoWeekFields;
+use App\Support\Categories;
 use App\Support\CurrentSite;
 use App\Support\HtmlLayout;
 use App\Support\HtmlMove;
 use App\Support\HtmlText;
+use App\Support\LibraryTopics;
+use App\Support\PageSections;
 use App\Support\RallyBoxes;
+use App\Support\SitePages;
 use App\Support\StaffPages;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class PageController extends Controller
 {
@@ -31,26 +35,53 @@ class PageController extends Controller
     public function show(Request $request, Page $page)
     {
         $q = trim((string) $request->query('q', ''));
-        $blocks = $this->visibleBlocks($page);
+        $blocks = $page->blocks()->get();
+        if ($blocks->contains(fn (PageBlock $b) => StaffPages::is($b->block_key))) {
+            $onSite = StaffPages::reachable($page->site_id);
+            $blocks = $blocks->filter(fn (PageBlock $b) => ! StaffPages::is($b->block_key) || isset($onSite[$b->block_key]))->values();
+        }
         if ($q !== '') {
             $blocks = $blocks->filter(fn (PageBlock $b) => stripos($b->block_key, $q) !== false
                 || stripos((string) $b->heading(), $q) !== false)->values();
         }
 
-        return view('admin.pages.show', [
-            'page' => $page,
-            'blocks' => $blocks,
-            'q' => $q,
-            'allPages' => Page::where('site_id', $page->site_id)->orderBy('position')->get(['slug']),
-            'total' => $page->blocks()->count(),
-        ]);
+        return view('admin.pages.show', compact('page', 'blocks', 'q'));
     }
 
     /** Search the words of every part (and part names/headings). */
     public function search(Request $request)
     {
         $q = trim((string) $request->query('q', ''));
-        [$results, $capped] = mb_strlen($q) >= 2 ? $this->searchResults($q) : [[], false];
+        $results = [];
+        $capped = false;
+        if (mb_strlen($q) >= 2) {
+            $like = '%'.$q.'%'; // wildcards typed by the user only widen the first pass; the word check below is exact
+            $siteId = CurrentSite::id();
+            $pages = Page::where('site_id', $siteId)->get()->keyBy('id');
+            $order = $pages->pluck('position', 'id');
+            $onSite = StaffPages::reachable($siteId);
+            $ids = PageBlock::where('site_id', $siteId)->where(fn ($w) => $w->where('block_key', 'like', $like)->orWhere('html', 'like', $like))
+                ->get(['id', 'page_id', 'block_key', 'position'])
+                ->reject(fn ($r) => StaffPages::is($r->block_key) && ! isset($onSite[$r->block_key]))
+                ->sortBy(fn ($r) => [$order[$r->page_id] ?? 0, $r->position])
+                ->pluck('id');
+            foreach ($ids->chunk(25) as $chunk) {
+                foreach (PageBlock::whereIn('id', $chunk)->get()->sortBy(fn ($b) => $chunk->search($b->id)) as $b) {
+                    $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(preg_replace('/<(template|script|style)\b.*?<\/\1>/is', ' ', $b->html)), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+                    $pos = mb_stripos($text, $q);
+                    if ($pos === false && mb_stripos($b->block_key, $q) === false) {
+                        continue; // only matched inside the code, not the words
+                    }
+                    $snippet = $pos === false ? '' : (($pos > 60 ? '…' : '').mb_substr($text, max(0, $pos - 60), mb_strlen($q) + 120).'…');
+                    $results[] = ['page' => $pages[$b->page_id], 'id' => $b->id, 'key' => $b->block_key, 'heading' => $b->heading(), 'snippet' => $snippet];
+                    unset($text);
+                    if (count($results) >= 200) {
+                        $capped = true;
+                        break 2;
+                    }
+                }
+            }
+        }
 
         return view('admin.pages.search', compact('q', 'results', 'capped'));
     }
@@ -74,7 +105,179 @@ class PageController extends Controller
             'savedUndo' => $block->revisions()->stillUndoable()->count(),
             'base' => hash('sha256', $block->html),
             'rally' => RallyBoxes::boxes($block->html),
+            'sections' => PageSections::list($block->html),
+            'categories' => $this->categoryLinks($block),
+            'hasCategoryGrid' => PageSections::hasCategories($block->html),
         ]);
+    }
+
+    public function storePage(Request $request)
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'description' => ['nullable', 'string', 'max:200'],
+        ]);
+        $name = trim(preg_replace('/\s+/u', ' ', strip_tags($data['name'])) ?? '');
+        if ($name === '') {
+            return back()->withErrors(['name' => 'Type a name.'])->withInput();
+        }
+        $siteId = CurrentSite::id();
+        $key = $this->freshKey($siteId, 'page_');
+        try {
+            $html = SitePages::shell($key, $data['name'], (string) ($data['description'] ?? ''));
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['name' => $e->getMessage()])->withInput();
+        }
+        $page = null;
+        $block = null;
+        DB::transaction(function () use ($request, $siteId, $key, $html, $data, &$page, &$block) {
+            $home = PageBlock::query()->where('site_id', $siteId)->where('block_key', 'home')->first();
+            if ($home && LibraryTopics::topics($home->html) !== null) {
+                $next = LibraryTopics::add($home->html, $data['name'], '', (string) ($data['description'] ?? ''), $key);
+                if ($next !== $home->html) {
+                    PageBlockRevision::record($home, $home->html, $request->user()->id);
+                    $home->update(['html' => $next, 'edited_at' => now(), 'edited_by' => $request->user()->id]);
+                }
+            }
+            $pos = (int) Page::where('site_id', $siteId)->max('position') + 1;
+            $page = Page::create([
+                'site_id' => $siteId,
+                'slug' => $key,
+                'position' => $pos,
+                'source_json' => '{}',
+                'source_sha256' => hash('sha256', '{}'),
+            ]);
+            $block = PageBlock::create([
+                'site_id' => $siteId,
+                'page_id' => $page->id,
+                'block_key' => $key,
+                'position' => 0,
+                'html' => $html,
+                'edited_at' => now(),
+                'edited_by' => $request->user()->id,
+            ]);
+        });
+
+        return redirect()->route('admin.pages.block', [$page, $block])->with('status', 'Page added.');
+    }
+
+    public function destroy(Request $request, Page $page)
+    {
+        if (! SitePages::is($page->slug)) {
+            return back()->withErrors(['page' => 'This page was already on the site. It stays.']);
+        }
+        $key = $page->slug;
+        DB::transaction(function () use ($request, $page, $key) {
+            $home = PageBlock::query()->where('site_id', $page->site_id)->where('block_key', 'home')->first();
+            if ($home) {
+                $topics = LibraryTopics::topics($home->html) ?? [];
+                foreach ($topics as $i => $topic) {
+                    if ($topic['go'] !== $key) {
+                        continue;
+                    }
+                    $next = LibraryTopics::remove($home->html, $i);
+                    if ($next !== $home->html) {
+                        PageBlockRevision::record($home, $home->html, $request->user()->id);
+                        $home->update(['html' => $next, 'edited_at' => now(), 'edited_by' => $request->user()->id]);
+                    }
+                    break;
+                }
+            }
+            $page->delete();
+        });
+
+        return redirect()->route('admin.pages')->with('status', 'Page removed.');
+    }
+
+    public function addSection(Request $request, Page $page, PageBlock $block)
+    {
+        abort_unless($block->page_id === $page->id, 404);
+        $data = $request->validate([
+            'kind' => ['required', 'string', 'in:text,files,cards'],
+            'title' => ['required', 'string', 'max:120'],
+            'body' => ['nullable', 'string', 'max:400'],
+            'base' => ['required', 'string'],
+        ]);
+        if ($stale = $this->stale($block, $data['base'], 'sections')) {
+            return $stale;
+        }
+        $title = trim(preg_replace('/\s+/u', ' ', strip_tags($data['title'])) ?? '');
+        if ($title === '') {
+            return back()->withErrors(['title' => 'Type a heading.'])->withInput();
+        }
+        try {
+            $html = PageSections::add($block->html, $this->freshKey($block->site_id, 'sec_'), $data['kind'], $data['title'], (string) ($data['body'] ?? ''));
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['sections' => $e->getMessage()])->withInput();
+        }
+
+        return $this->store($request, $page, $block, $html, false, 'Section added.');
+    }
+
+    public function removeSection(Request $request, Page $page, PageBlock $block, string $id)
+    {
+        abort_unless($block->page_id === $page->id, 404);
+        $data = $request->validate(['base' => ['required', 'string']]);
+        if ($stale = $this->stale($block, $data['base'], 'sections')) {
+            return $stale;
+        }
+        try {
+            $html = PageSections::remove($block->html, $id);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['sections' => $e->getMessage()]);
+        }
+
+        return $this->store($request, $page, $block, $html, false, 'Section removed.');
+    }
+
+    public function addCategory(Request $request, Page $page, PageBlock $block)
+    {
+        abort_unless($block->page_id === $page->id, 404);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'description' => ['nullable', 'string', 'max:200'],
+            'base' => ['required', 'string'],
+        ]);
+        if ($stale = $this->stale($block, $data['base'], 'sections')) {
+            return $stale;
+        }
+        $name = trim(preg_replace('/\s+/u', ' ', strip_tags($data['name'])) ?? '');
+        if ($name === '') {
+            return back()->withErrors(['name' => 'Type a name.'])->withInput();
+        }
+        $key = $this->freshKey($block->site_id, 'cat_');
+        $parentName = $block->heading() ?: 'Page';
+        try {
+            $html = Categories::add($block->html, $data['name'], (string) ($data['description'] ?? ''), $key);
+            $child = Categories::childPage($key, $data['name'], (string) ($data['description'] ?? ''), $block->block_key, $parentName, $block->html);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['sections' => $e->getMessage()])->withInput();
+        }
+        $this->saveChild($request, $block, $html, $key, $child);
+
+        return redirect()->route('admin.pages.block', [$page, $block])->with('status', 'Category added.');
+    }
+
+    public function removeCategory(Request $request, Page $page, PageBlock $block)
+    {
+        abort_unless($block->page_id === $page->id, 404);
+        $data = $request->validate([
+            'index' => ['required', 'integer', 'min:0'],
+            'base' => ['required', 'string'],
+        ]);
+        if ($stale = $this->stale($block, $data['base'], 'sections')) {
+            return $stale;
+        }
+        if (! isset(Categories::items($block->html)[$data['index']])) {
+            return back()->withErrors(['sections' => 'That category was not found. Reload the page and try again.']);
+        }
+        try {
+            $html = Categories::remove($block->html, (int) $data['index']);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['sections' => $e->getMessage()]);
+        }
+
+        return $this->store($request, $page, $block, $html, false, 'Category removed.');
     }
 
     /** Advanced: save the whole block's code as typed. */
@@ -95,7 +298,7 @@ class PageController extends Controller
         abort_unless($block->page_id === $page->id, 404);
         $request->validate(['changes' => ['required', 'string'], 'order' => ['nullable', 'string'], 'nudges' => ['nullable', 'string'], 'base' => ['required', 'string']]);
 
-        if (! $this->matchesBase($block, (string) $request->input('base'))) {
+        if (! hash_equals(hash('sha256', $block->html), (string) $request->input('base'))) {
             return back()->withErrors(['changes' => 'This part was changed by someone else since you opened it. Nothing was saved. Reload the page and make your change again.']);
         }
         $changes = json_decode((string) $request->input('changes'), true);
@@ -139,10 +342,16 @@ class PageController extends Controller
             'suggested' => ['nullable', 'boolean'],
             'base' => ['required', 'string'],
         ]);
+        if ($stale = $this->staleRally($block, $data['base'])) {
+            return $stale;
+        }
+        try {
+            $html = RallyBoxes::add($block->html, $data['date'], $data['subtitle'], (bool) ($data['suggested'] ?? false));
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['rally' => $e->getMessage()]);
+        }
 
-        return $this->changeRally($request, $page, $block, $data['base'], function () use ($block, $data) {
-            return RallyBoxes::add($block->html, $data['date'], $data['subtitle'], (bool) ($data['suggested'] ?? false));
-        }, 'Box added.');
+        return $this->store($request, $page, $block, $html, false, 'Box added.');
     }
 
     /** TH Rally page: delete one box (the form asks to confirm first). */
@@ -150,85 +359,25 @@ class PageController extends Controller
     {
         abort_unless($block->page_id === $page->id, 404);
         $data = $request->validate(['base' => ['required', 'string']]);
-
-        return $this->changeRally($request, $page, $block, $data['base'], function () use ($block, $n) {
-            return RallyBoxes::delete($block->html, $n);
-        }, 'Box deleted.');
-    }
-
-    private function changeRally(Request $request, Page $page, PageBlock $block, string $base, callable $change, string $saved)
-    {
-        if (! $this->matchesBase($block, $base)) {
-            return back()->withErrors(['rally' => 'This part was changed by someone else since you opened it. Nothing was changed. Reload the page and try again.']);
+        if ($stale = $this->staleRally($block, $data['base'])) {
+            return $stale;
         }
         try {
-            $html = $change();
+            $html = RallyBoxes::delete($block->html, $n);
         } catch (\InvalidArgumentException $e) {
             return back()->withErrors(['rally' => $e->getMessage()]);
         }
 
-        return $this->store($request, $page, $block, $html, false, $saved);
+        return $this->store($request, $page, $block, $html, false, 'Box deleted.');
     }
 
-    private function matchesBase(PageBlock $block, string $base): bool
+    private function staleRally(PageBlock $block, string $base)
     {
-        return hash_equals(hash('sha256', $block->html), $base);
-    }
-
-    private function visibleBlocks(Page $page)
-    {
-        $blocks = $page->blocks()->get();
-        if (! $blocks->contains(fn (PageBlock $b) => StaffPages::is($b->block_key))) {
-            return $blocks;
-        }
-        $onSite = StaffPages::reachable($page->site_id);
-
-        return $blocks->filter(fn (PageBlock $b) => StaffPages::visible($b->block_key, $onSite))->values();
-    }
-
-    /**
-     * @return array{0: list<array<string, mixed>>, 1: bool}
-     */
-    private function searchResults(string $q): array
-    {
-        $like = '%'.$q.'%'; // wildcards typed by the user only widen the first pass; the word check below is exact
-        $siteId = CurrentSite::id();
-        $pages = Page::where('site_id', $siteId)->get()->keyBy('id');
-        $order = $pages->pluck('position', 'id');
-        $onSite = StaffPages::reachable($siteId);
-        $ids = PageBlock::where('site_id', $siteId)->where(fn ($w) => $w->where('block_key', 'like', $like)->orWhere('html', 'like', $like))
-            ->get(['id', 'page_id', 'block_key', 'position'])
-            ->filter(fn ($r) => StaffPages::visible($r->block_key, $onSite))
-            ->sortBy(fn ($r) => [$order[$r->page_id] ?? 0, $r->position])
-            ->pluck('id');
-        $results = [];
-        foreach ($ids->chunk(25) as $chunk) {
-            foreach (PageBlock::whereIn('id', $chunk)->get()->sortBy(fn ($b) => $chunk->search($b->id)) as $block) {
-                $hit = $this->searchHit($block, $q, $pages);
-                if ($hit === null) {
-                    continue;
-                }
-                $results[] = $hit;
-                if (count($results) >= 200) {
-                    return [$results, true];
-                }
-            }
+        if (! hash_equals(hash('sha256', $block->html), $base)) {
+            return back()->withErrors(['rally' => 'This part was changed by someone else since you opened it. Nothing was changed. Reload the page and try again.']);
         }
 
-        return [$results, false];
-    }
-
-    /** @param Collection<int, Page> $pages */
-    private function searchHit(PageBlock $block, string $q, $pages): ?array
-    {
-        $text = HtmlText::words($block->html);
-        $pos = mb_stripos($text, $q);
-        if ($pos === false && mb_stripos($block->block_key, $q) === false) {
-            return null; // only matched inside the code, not the words
-        }
-        $snippet = $pos === false ? '' : (($pos > 60 ? '…' : '').mb_substr($text, max(0, $pos - 60), mb_strlen($q) + 120).'…');
-
-        return ['page' => $pages[$block->page_id], 'id' => $block->id, 'key' => $block->block_key, 'heading' => $block->heading(), 'snippet' => $snippet];
+        return null;
     }
 
     private function store(Request $request, Page $page, PageBlock $block, string $html, bool $code, string $saved = 'Saved.')
@@ -243,5 +392,66 @@ class PageController extends Controller
         }
 
         return redirect()->route('admin.pages.block', [$page, $block] + ($code ? ['code' => 1] : []))->with('status', $msg);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function categoryLinks(PageBlock $block): array
+    {
+        $out = [];
+        foreach (Categories::items($block->html) as $i => $item) {
+            $child = $item['go'] !== ''
+                ? PageBlock::query()->where('site_id', $block->site_id)->where('block_key', $item['go'])->first()
+                : null;
+            $owner = $child?->page;
+            $out[] = $item + [
+                'index' => $i,
+                'edit' => $child && $owner ? route('admin.pages.block', [$owner, $child]) : null,
+                'files' => $child && $owner ? route('admin.pages.block.files', [$owner, $child]) : null,
+            ];
+        }
+
+        return $out;
+    }
+
+    private function saveChild(Request $request, PageBlock $parent, string $html, string $key, string $pageHtml): void
+    {
+        $pos = (int) PageBlock::where('page_id', $parent->page_id)->max('position') + 1;
+        DB::transaction(function () use ($request, $parent, $html, $key, $pageHtml, $pos) {
+            if ($html !== $parent->html) {
+                PageBlockRevision::record($parent, $parent->html, $request->user()->id);
+                $parent->update(['html' => $html, 'edited_at' => now(), 'edited_by' => $request->user()->id]);
+            }
+            PageBlock::create([
+                'site_id' => $parent->site_id,
+                'page_id' => $parent->page_id,
+                'block_key' => $key,
+                'position' => $pos,
+                'html' => $pageHtml,
+                'edited_at' => now(),
+                'edited_by' => $request->user()->id,
+            ]);
+        });
+    }
+
+    private function freshKey(int $siteId, string $prefix): string
+    {
+        for ($i = 0; $i < 5; $i++) {
+            $key = $prefix.bin2hex(random_bytes(4));
+            $blockTaken = PageBlock::where('site_id', $siteId)->where('block_key', $key)->exists();
+            $pageTaken = Page::where('site_id', $siteId)->where('slug', $key)->exists();
+            if (! $blockTaken && ! $pageTaken) {
+                return $key;
+            }
+        }
+        throw new \RuntimeException('Could not make a new page.');
+    }
+
+    private function stale(PageBlock $block, string $base, string $key)
+    {
+        if (! hash_equals(hash('sha256', $block->html), $base)) {
+            return back()->withErrors([$key => 'This part was changed by someone else since you opened it. Nothing was changed. Reload the page and try again.']);
+        }
+
+        return null;
     }
 }

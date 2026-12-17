@@ -7,10 +7,11 @@ use App\Models\CampaignDemographic;
 use App\Models\PageBlock;
 use App\Models\PageBlockRevision;
 use App\Support\Campaigns;
+use App\Support\Categories;
 use App\Support\CurrentSite;
 use App\Support\LibraryTopics;
-use App\Support\LibraryTree;
-use Illuminate\Http\RedirectResponse;
+use App\Support\Sichos;
+use App\Support\SitePages;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -23,23 +24,57 @@ class LibraryController extends Controller
         $siteId = CurrentSite::id();
         $home = $this->block($siteId, 'home');
         $campaign = $this->block($siteId, 'campaign');
+        $topics = $home ? LibraryTopics::topics($home->html) : null;
+        $nodes = [];
         $bases = [];
+        $categoryTrees = [];
         if ($home) {
             $bases['home'] = hash('sha256', $home->html);
         }
-        $nodes = [];
-        $hasCampaign = $campaign && Campaigns::cards($campaign->html) !== null;
-        if ($hasCampaign) {
+        if (is_array($topics)) {
+            $seenCats = [];
+            foreach ($topics as $topic) {
+                $go = $topic['go'];
+                if ($go === '' || isset($seenCats[$go])) {
+                    continue;
+                }
+                $topicBlock = $this->block($siteId, $go);
+                if (! $topicBlock) {
+                    continue;
+                }
+                $seenCats[$go] = true;
+                $bases[$go] = hash('sha256', $topicBlock->html);
+                $categoryTrees[$go] = $this->categoryNodes($siteId, $go, $topicBlock->html, 0, $seenCats, $bases);
+            }
+        }
+        if ($campaign && Campaigns::cards($campaign->html) !== null) {
             $bases['campaign'] = hash('sha256', $campaign->html);
-            [$nodes, $childBases] = LibraryTree::of($siteId, $campaign->html, $this->demographicMap($siteId));
-            $bases = array_merge($bases, $childBases);
+            $seen = [];
+            $nodes = $this->nodes($siteId, 'campaign', $campaign->html, 0, $seen, $bases, $this->demographicMap($siteId));
+        }
+        $sichosBlock = $this->block($siteId, Sichos::PAGE_KEY);
+        $sichos = null;
+        if ($sichosBlock) {
+            $bases[Sichos::PAGE_KEY] = hash('sha256', $sichosBlock->html);
+            $sichos = [];
+            foreach (Sichos::entries($sichosBlock->html) as $i => $item) {
+                $child = $item['go'] !== '' ? $this->block($siteId, $item['go']) : null;
+                $page = $child?->page;
+                $sichos[] = $item + [
+                    'index' => $i,
+                    'edit' => $child && $page ? route('admin.pages.block', [$page, $child]) : null,
+                    'files' => $child && $page ? route('admin.pages.block.files', [$page, $child]) : null,
+                ];
+            }
         }
 
         return view('admin.library.index', [
-            'topics' => $home ? LibraryTopics::topics($home->html) : null,
+            'topics' => $topics,
             'nodes' => $nodes,
             'bases' => $bases,
-            'hasCampaign' => $hasCampaign,
+            'hasCampaign' => $campaign && Campaigns::cards($campaign->html) !== null,
+            'categoryTrees' => $categoryTrees,
+            'sichos' => $sichos,
         ]);
     }
 
@@ -51,12 +86,13 @@ class LibraryController extends Controller
             'under' => ['nullable', 'string', 'max:200'],
             'base' => ['required', 'string', 'size:64'],
         ]);
-        if ($this->typedName($data['name']) === '') {
+        $name = trim(preg_replace('/\s+/u', ' ', strip_tags($data['name'])) ?? '');
+        if ($name === '') {
             return back()->withErrors(['name' => 'Type a name.'])->withInput();
         }
         $home = $this->block(CurrentSite::id(), 'home');
         if (! $home) {
-            return $this->missingLibrary();
+            return back()->withErrors(['library' => 'The library page is not in this site yet.']);
         }
         if ($stale = $this->stale($home, $data['base'])) {
             return $stale;
@@ -81,7 +117,7 @@ class LibraryController extends Controller
         ]);
         $home = $this->block(CurrentSite::id(), 'home');
         if (! $home) {
-            return $this->missingLibrary();
+            return back()->withErrors(['library' => 'The library page is not in this site yet.']);
         }
         if ($stale = $this->stale($home, $data['base'])) {
             return $stale;
@@ -111,7 +147,8 @@ class LibraryController extends Controller
         if ($closed = $this->demographicsClosed($data['demographics'] ?? [])) {
             return $closed;
         }
-        if ($this->typedName($data['name']) === '') {
+        $name = trim(preg_replace('/\s+/u', ' ', strip_tags($data['name'])) ?? '');
+        if ($name === '') {
             return back()->withErrors(['name' => 'Type a name.'])->withInput();
         }
         $parent = $this->parentBlock($data['parent']);
@@ -124,7 +161,9 @@ class LibraryController extends Controller
         $key = $this->freshKey($parent->site_id, 'camp_');
         $parentName = $parent->heading() ?: 'Campaign';
         try {
-            $html = Campaigns::addUnder($data['parent'], $parent->html, $data['name'], (string) ($data['description'] ?? ''), $key);
+            $html = $data['parent'] === 'campaign'
+                ? Campaigns::addCard($parent->html, $data['name'], (string) ($data['description'] ?? ''), $key)
+                : Campaigns::addSub($parent->html, $data['name'], (string) ($data['description'] ?? ''), $key);
             $page = Campaigns::childPage($key, $data['name'], (string) ($data['description'] ?? ''), $data['parent'], $parentName, $parent->html);
         } catch (\InvalidArgumentException $e) {
             return back()->withErrors(['library' => $e->getMessage()])->withInput();
@@ -149,7 +188,18 @@ class LibraryController extends Controller
             'go' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9_-]+$/'],
         ] + $this->demographicRules(), $this->demographicMessages());
         $parent = $this->parentBlock($data['parent']);
-        if (! $parent || ! $this->hasGo($parent, $data['parent'], $data['go'])) {
+        if (! $parent) {
+            return back()->withErrors(['library' => 'That campaign was not found. Reload the page and try again.']);
+        }
+        $items = $data['parent'] === 'campaign' ? (Campaigns::cards($parent->html) ?? []) : Campaigns::subs($parent->html);
+        $found = false;
+        foreach ($items as $item) {
+            if ($item['go'] === $data['go']) {
+                $found = true;
+                break;
+            }
+        }
+        if (! $found) {
             return back()->withErrors(['library' => 'That campaign was not found. Reload the page and try again.']);
         }
         try {
@@ -175,18 +225,135 @@ class LibraryController extends Controller
         if ($stale = $this->stale($parent, $data['base'])) {
             return $stale;
         }
-        $items = Campaigns::listUnder($data['parent'], $parent->html);
+        $items = $data['parent'] === 'campaign' ? (Campaigns::cards($parent->html) ?? []) : Campaigns::subs($parent->html);
         if (! isset($items[$data['index']])) {
             return back()->withErrors(['library' => 'That campaign was not found. Reload the page and try again.']);
         }
         try {
-            $html = Campaigns::removeUnder($data['parent'], $parent->html, (int) $data['index']);
+            $html = $data['parent'] === 'campaign'
+                ? Campaigns::removeCard($parent->html, (int) $data['index'])
+                : Campaigns::removeSub($parent->html, (int) $data['index']);
         } catch (\InvalidArgumentException $e) {
             return back()->withErrors(['library' => $e->getMessage()]);
         }
         $this->save($request, $parent, $html, null, null);
 
         return redirect()->route('admin.library')->with('status', 'Removed.');
+    }
+
+    public function addCategory(Request $request)
+    {
+        $data = $request->validate([
+            'parent' => ['required', 'string', 'max:100'],
+            'name' => ['required', 'string', 'max:120'],
+            'description' => ['nullable', 'string', 'max:200'],
+            'base' => ['required', 'string', 'size:64'],
+        ]);
+        $name = trim(preg_replace('/\s+/u', ' ', strip_tags($data['name'])) ?? '');
+        if ($name === '') {
+            return back()->withErrors(['name' => 'Type a name.'])->withInput();
+        }
+        $parent = $this->categoryParent($data['parent']);
+        if (! $parent) {
+            return back()->withErrors(['parent' => 'That place was not found.'])->withInput();
+        }
+        if ($stale = $this->stale($parent, $data['base'])) {
+            return $stale;
+        }
+        $key = $this->freshKey($parent->site_id, 'cat_');
+        $parentName = $parent->heading() ?: 'Page';
+        try {
+            $html = Categories::add($parent->html, $data['name'], (string) ($data['description'] ?? ''), $key);
+            $page = Categories::childPage($key, $data['name'], (string) ($data['description'] ?? ''), $data['parent'], $parentName, $parent->html);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['library' => $e->getMessage()])->withInput();
+        }
+        $this->save($request, $parent, $html, $key, $page);
+
+        return redirect()->route('admin.library')->with('status', Categories::isStaffKey($data['parent']) ? 'Subcategory added.' : 'Category added.');
+    }
+
+    public function removeCategory(Request $request)
+    {
+        $data = $request->validate([
+            'parent' => ['required', 'string', 'max:100'],
+            'index' => ['required', 'integer', 'min:0'],
+            'base' => ['required', 'string', 'size:64'],
+        ]);
+        $parent = $this->categoryParent($data['parent']);
+        if (! $parent) {
+            return back()->withErrors(['library' => 'That category was not found. Reload the page and try again.']);
+        }
+        if ($stale = $this->stale($parent, $data['base'])) {
+            return $stale;
+        }
+        if (! isset(Categories::items($parent->html)[$data['index']])) {
+            return back()->withErrors(['library' => 'That category was not found. Reload the page and try again.']);
+        }
+        try {
+            $html = Categories::remove($parent->html, (int) $data['index']);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['library' => $e->getMessage()]);
+        }
+        $this->save($request, $parent, $html, null, null);
+
+        return redirect()->route('admin.library')->with('status', 'Category removed.');
+    }
+
+    public function addSicha(Request $request)
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'description' => ['nullable', 'string', 'max:200'],
+            'base' => ['required', 'string', 'size:64'],
+        ]);
+        $name = trim(preg_replace('/\s+/u', ' ', strip_tags($data['name'])) ?? '');
+        if ($name === '') {
+            return back()->withErrors(['name' => 'Type a title.'])->withInput();
+        }
+        $parent = $this->block(CurrentSite::id(), Sichos::PAGE_KEY);
+        if (! $parent) {
+            return back()->withErrors(['library' => 'The Sichos page is not in this site yet.'])->withInput();
+        }
+        if ($stale = $this->stale($parent, $data['base'])) {
+            return $stale;
+        }
+        $key = $this->freshKey($parent->site_id, 'sicha_');
+        try {
+            $html = Sichos::add($parent->html, $data['name'], (string) ($data['description'] ?? ''), $key);
+            $page = Sichos::entryPage($key, $data['name'], (string) ($data['description'] ?? ''), $parent->html);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['library' => $e->getMessage()])->withInput();
+        }
+        $this->save($request, $parent, $html, $key, $page);
+
+        return redirect()->route('admin.library')->with('status', 'Sicha added.');
+    }
+
+    public function removeSicha(Request $request)
+    {
+        $data = $request->validate([
+            'index' => ['required', 'integer', 'min:0'],
+            'base' => ['required', 'string', 'size:64'],
+        ]);
+        $parent = $this->block(CurrentSite::id(), Sichos::PAGE_KEY);
+        if (! $parent) {
+            return back()->withErrors(['library' => 'The Sichos page is not in this site yet.']);
+        }
+        if ($stale = $this->stale($parent, $data['base'])) {
+            return $stale;
+        }
+        if (! isset(Sichos::entries($parent->html)[$data['index']])) {
+            return back()->withErrors(['library' => 'That sicha was not found. Reload the page and try again.']);
+        }
+        try {
+            $html = Sichos::remove($parent->html, (int) $data['index']);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['library' => $e->getMessage()]);
+        }
+        $this->save($request, $parent, $html, null, null);
+
+        return redirect()->route('admin.library')->with('status', 'Sicha removed.');
     }
 
     private function block(int $siteId, string $key): ?PageBlock
@@ -209,26 +376,186 @@ class LibraryController extends Controller
             return Campaigns::cards($block->html) !== null ? $block : null;
         }
         $campaign = $this->block($siteId, 'campaign');
-        if (! $campaign || ! LibraryTree::contains($siteId, $campaign->html, $key)) {
+        if (! $campaign) {
             return null;
         }
+        $seen = [];
+        $bases = [];
+        $nodes = $this->nodes($siteId, 'campaign', $campaign->html, 0, $seen, $bases, $this->demographicMap($siteId));
 
-        return $block;
+        return $this->allowed($key, $nodes) ? $block : null;
     }
 
-    private function hasGo(PageBlock $parent, string $parentKey, string $go): bool
+    /** @param array<int, array<string, mixed>> $nodes */
+    private function allowed(string $key, array $nodes): bool
     {
-        return in_array($go, array_column(Campaigns::listUnder($parentKey, $parent->html), 'go'), true);
+        foreach ($nodes as $n) {
+            if ($n['go'] === $key && $n['has_block']) {
+                return true;
+            }
+            if ($this->allowed($key, $n['children'])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
-    private function typedName(string $raw): string
+    /** A library topic, a staff page, or a category already under one of those. */
+    private function categoryParent(string $key): ?PageBlock
     {
-        return trim(preg_replace('/\s+/u', ' ', strip_tags($raw)) ?? '');
+        if (! preg_match('/^[A-Za-z0-9_-]+$/', $key)) {
+            return null;
+        }
+        $siteId = CurrentSite::id();
+        $block = $this->block($siteId, $key);
+        if (! $block) {
+            return null;
+        }
+        if (SitePages::is($key)) {
+            return $block;
+        }
+        $home = $this->block($siteId, 'home');
+        $topics = $home ? (LibraryTopics::topics($home->html) ?? []) : [];
+        $seen = [];
+        foreach ($topics as $topic) {
+            if ($topic['go'] === $key) {
+                return $block;
+            }
+        }
+        foreach ($topics as $topic) {
+            if ($topic['go'] === '' || isset($seen[$topic['go']])) {
+                continue;
+            }
+            $parent = $this->block($siteId, $topic['go']);
+            if (! $parent) {
+                continue;
+            }
+            $seen[$topic['go']] = true;
+            if ($this->categoryHas($siteId, $key, $parent->html, $seen, 0)) {
+                return $block;
+            }
+        }
+        foreach (PageBlock::query()->where('site_id', $siteId)->where('block_key', 'like', 'page_%')->get() as $page) {
+            if (! SitePages::is($page->block_key) || isset($seen[$page->block_key])) {
+                continue;
+            }
+            $seen[$page->block_key] = true;
+            if ($page->block_key === $key || $this->categoryHas($siteId, $key, $page->html, $seen, 0)) {
+                return $block;
+            }
+        }
+
+        return null;
     }
 
-    private function missingLibrary(): RedirectResponse
+    /** @param array<string, true> $seen */
+    private function categoryHas(int $siteId, string $key, string $html, array &$seen, int $depth): bool
     {
-        return back()->withErrors(['library' => 'The library page is not in this site yet.']);
+        if ($depth > 40) {
+            return false;
+        }
+        foreach (Categories::items($html) as $item) {
+            if ($item['go'] === $key) {
+                return true;
+            }
+            if ($item['go'] === '' || isset($seen[$item['go']])) {
+                continue;
+            }
+            $seen[$item['go']] = true;
+            $child = $this->block($siteId, $item['go']);
+            if ($child && $this->categoryHas($siteId, $key, $child->html, $seen, $depth + 1)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<string, true>  $seen
+     * @param  array<string, string>  $bases
+     * @return array<int, array<string, mixed>>
+     */
+    private function categoryNodes(int $siteId, string $parentKey, string $html, int $depth, array &$seen, array &$bases): array
+    {
+        if ($depth > 40) {
+            return [];
+        }
+        $out = [];
+        foreach (Categories::items($html) as $i => $item) {
+            $go = $item['go'];
+            $block = null;
+            $children = [];
+            if ($go !== '' && ! isset($seen[$go])) {
+                $seen[$go] = true;
+                $block = $this->block($siteId, $go);
+                if ($block) {
+                    $bases[$go] = hash('sha256', $block->html);
+                    $children = $this->categoryNodes($siteId, $go, $block->html, $depth + 1, $seen, $bases);
+                }
+            }
+            $page = $block?->page;
+            $out[] = [
+                'name' => $item['name'] !== '' ? $item['name'] : $go,
+                'desc' => $item['desc'],
+                'go' => $go,
+                'index' => $i,
+                'depth' => $depth,
+                'parent' => $parentKey,
+                'staff' => Categories::isStaffKey($go),
+                'has_block' => $block !== null,
+                'edit' => $block && $page ? route('admin.pages.block', [$page, $block]) : null,
+                'files' => $block && $page ? route('admin.pages.block.files', [$page, $block]) : null,
+                'children' => $children,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  array<string, true>  $seen
+     * @param  array<string, string>  $bases
+     * @param  array<string, list<string>>  $demographics
+     * @return array<int, array<string, mixed>>
+     */
+    private function nodes(int $siteId, string $parentKey, string $html, int $depth, array &$seen, array &$bases, array $demographics): array
+    {
+        if ($depth > 40) {
+            return [];
+        }
+        $items = $parentKey === 'campaign' ? (Campaigns::cards($html) ?? []) : Campaigns::subs($html);
+        $out = [];
+        foreach ($items as $i => $item) {
+            $go = $item['go'];
+            $block = null;
+            $children = [];
+            if ($go !== '' && ! isset($seen[$go])) {
+                $seen[$go] = true;
+                $block = $this->block($siteId, $go);
+                if ($block) {
+                    $bases[$go] = hash('sha256', $block->html);
+                    $children = $this->nodes($siteId, $go, $block->html, $depth + 1, $seen, $bases, $demographics);
+                }
+            }
+            $page = $block?->page;
+            $out[] = [
+                'name' => $item['name'] !== '' ? $item['name'] : $go,
+                'desc' => $item['desc'],
+                'go' => $go,
+                'index' => $i,
+                'depth' => $depth,
+                'parent' => $parentKey,
+                'staff' => Campaigns::isStaffKey($go),
+                'has_block' => $block !== null,
+                'edit' => $block && $page ? route('admin.pages.block', [$page, $block]) : null,
+                'demographics' => $go !== '' ? ($demographics[$go] ?? []) : [],
+                'children' => $children,
+            ];
+        }
+
+        return $out;
     }
 
     /** @param  list<string>|null  $demographics  Set for a new campaign. Null leaves ticks untouched (topics, removes). */
@@ -274,7 +601,7 @@ class LibraryController extends Controller
      *
      * @param  list<mixed>  $picked
      */
-    private function demographicsClosed(array $picked): ?RedirectResponse
+    private function demographicsClosed(array $picked)
     {
         if (CampaignDemographic::editable() || $picked === []) {
             return null;
@@ -314,7 +641,7 @@ class LibraryController extends Controller
         throw new \RuntimeException('Could not make a new page.');
     }
 
-    private function stale(PageBlock $block, string $base): ?RedirectResponse
+    private function stale(PageBlock $block, string $base)
     {
         if (! hash_equals(hash('sha256', $block->html), $base)) {
             return back()->withErrors(['library' => 'This was changed by someone else since you opened it. Nothing was changed. Reload the page and try again.']);
