@@ -70,6 +70,20 @@
                         <button type="submit" class="btn light">Remove</button>
                     </form>
                 </div>
+                @if ($topic['go'] !== '' && isset($bases[$topic['go']]))
+                    @include('admin.library._categories', ['nodes' => $categoryTrees[$topic['go']] ?? [], 'bases' => $bases])
+                    <details>
+                        <summary>Add a category</summary>
+                        <form method="POST" action="{{ route('admin.library.categories.add') }}">
+                            @csrf
+                            <input type="hidden" name="parent" value="{{ $topic['go'] }}">
+                            <input type="hidden" name="base" value="{{ $bases[$topic['go']] }}">
+                            <div><label>Name</label><input type="text" name="name" maxlength="120" required></div>
+                            <div><label>Line under the name</label><input type="text" name="description" maxlength="200" placeholder="Optional" size="28"></div>
+                            <button type="submit" class="btn">Add category</button>
+                        </form>
+                    </details>
+                @endif
             @endforeach
             <form class="add" method="POST" action="{{ route('admin.library.topics.add') }}">
                 @csrf
@@ -97,6 +111,39 @@
                 <div><label for="campaignDesc">Line under the name</label><input type="text" id="campaignDesc" name="description" maxlength="200" value="{{ old('description') }}" placeholder="Optional" size="36"></div>
                 @include('admin.library._demographic_choice', ['selected' => (! old('go') && old('parent') === 'campaign') ? (array) old('demographics', []) : []])
                 <button type="submit" class="btn">Add campaign</button>
+            </form>
+        @endif
+    </div>
+
+    <div class="lib" id="sichos">
+        <h3>Sichos</h3>
+        <p class="note">These are items under Hiskashrus · Sichos. Add one for a parsha, or any other sicha. Each one has a title, an optional line under it, and its own files. Remove takes it off the Sichos page.</p>
+        @if ($sichos === null)
+            <p class="note">The Sichos page is not in this site yet.</p>
+        @else
+            @foreach ($sichos as $entry)
+                <div class="row">
+                    <div class="who">
+                        <b>{{ $entry['name'] }}</b>
+                        @if ($entry['desc'] !== '')<span class="desc">{{ $entry['desc'] }}</span>@endif
+                    </div>
+                    @if ($entry['files'])<a class="edit" href="{{ $entry['files'] }}">Files</a>@endif
+                    @if ($entry['edit'])<a class="edit" href="{{ $entry['edit'] }}">Edit</a>@endif
+                    <form method="POST" action="{{ route('admin.library.sichos.remove') }}" data-ask="Remove “{{ $entry['name'] }}” from Sichos?" onsubmit="return confirm(this.dataset.ask)">
+                        @csrf
+                        @method('DELETE')
+                        <input type="hidden" name="index" value="{{ $entry['index'] }}">
+                        <input type="hidden" name="base" value="{{ $bases['hkT4'] ?? '' }}">
+                        <button type="submit" class="btn light">Remove</button>
+                    </form>
+                </div>
+            @endforeach
+            <form class="add" method="POST" action="{{ route('admin.library.sichos.add') }}">
+                @csrf
+                <input type="hidden" name="base" value="{{ $bases['hkT4'] ?? '' }}">
+                <div><label for="sichaName">Title</label><input type="text" id="sichaName" name="name" maxlength="120" required value="{{ old('name') }}"></div>
+                <div><label for="sichaDesc">Line under the title</label><input type="text" id="sichaDesc" name="description" maxlength="200" value="{{ old('description') }}" placeholder="Optional" size="36"></div>
+                <button type="submit" class="btn">Add sicha</button>
             </form>
         @endif
     </div>

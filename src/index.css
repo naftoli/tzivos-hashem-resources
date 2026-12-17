@@ -336,13 +336,14 @@ bdi{unicode-bidi:isolate}
 .empty h3{font-family:"Poppins","Segoe UI",system-ui,sans-serif;font-weight:400;font-size:22px;margin-bottom:7px}
 .empty p{color:var(--muted);max-width:520px;margin:0 auto}
 
-.subgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
-.sc{background:#fff;border:1px solid var(--line);border-radius:10px;padding:15px 17px;cursor:pointer;text-align:left;
+.subgrid, .catgrid, .sichgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.catgrid, .sichgrid{margin-top:14px}
+.sc, .cat, .sicha{background:#fff;border:1px solid var(--line);border-radius:10px;padding:15px 17px;cursor:pointer;text-align:left;
   font:inherit;color:inherit;transition:transform .12s,box-shadow .12s;box-shadow:var(--shadow)}
-.sc:hover{transform:translateY(-2px);box-shadow:0 10px 24px -12px rgba(14,27,61,.32)}
-.sc b{display:block;font-size:17.5px;margin-bottom:3px}
-.sc span{color:var(--muted);font-size:14.5px}
-.sc{position:relative}
+.sc:hover, .cat:hover, .sicha:hover{transform:translateY(-2px);box-shadow:0 10px 24px -12px rgba(14,27,61,.32)}
+.sc b, .cat b, .sicha b{display:block;font-size:17.5px;margin-bottom:3px}
+.sc span, .cat span, .sicha span{color:var(--muted);font-size:14.5px}
+.sc, .cat, .sicha{position:relative}
 .sc.hasnow{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold), var(--shadow)}
 .now-badge{position:absolute;top:-9px;right:12px;background:var(--gold);color:var(--navy-d);
   font-family:"Saira Condensed","Roboto Condensed","Arial Narrow",sans-serif;font-weight:700;

@@ -16,7 +16,7 @@ class StaffPages
 {
     public static function is(string $key): bool
     {
-        return (bool) preg_match('/^(?:camp|topic)_[a-z0-9]+$/', $key);
+        return (bool) preg_match('/^(?:camp|topic|cat|sicha)_[a-z0-9]+$/', $key);
     }
 
     /** @param Collection<int, PageBlock>|null $blocks */
@@ -41,7 +41,9 @@ class StaffPages
         if ($blocks === null) {
             $has = PageBlock::query()->where('site_id', $siteId)->where(function ($q) {
                 $q->whereRaw("block_key like 'camp!_%' escape '!'")
-                    ->orWhereRaw("block_key like 'topic!_%' escape '!'");
+                    ->orWhereRaw("block_key like 'topic!_%' escape '!'")
+                    ->orWhereRaw("block_key like 'cat!_%' escape '!'")
+                    ->orWhereRaw("block_key like 'sicha!_%' escape '!'");
             })->exists();
             if (! $has) {
                 return [];
@@ -49,13 +51,17 @@ class StaffPages
             $blocks = PageBlock::query()->where('site_id', $siteId)->where(function ($q) {
                 $q->whereRaw("block_key like 'camp!_%' escape '!'")
                     ->orWhereRaw("block_key like 'topic!_%' escape '!'")
+                    ->orWhereRaw("block_key like 'cat!_%' escape '!'")
+                    ->orWhereRaw("block_key like 'sicha!_%' escape '!'")
                     ->orWhereRaw("html like '%data-go=\"camp!_%' escape '!'")
-                    ->orWhereRaw("html like '%data-go=\"topic!_%' escape '!'");
+                    ->orWhereRaw("html like '%data-go=\"topic!_%' escape '!'")
+                    ->orWhereRaw("html like '%data-go=\"cat!_%' escape '!'")
+                    ->orWhereRaw("html like '%data-go=\"sicha!_%' escape '!'");
             })->get(['block_key', 'html']);
         }
         $points = [];
         foreach ($blocks as $block) {
-            if (preg_match_all('/data-go="((?:camp|topic)_[a-z0-9]+)"/', $block->html, $m)) {
+            if (preg_match_all('/data-go="((?:camp|topic|cat|sicha)_[a-z0-9]+)"/', $block->html, $m)) {
                 $points[$block->block_key] = array_values(array_unique($m[1]));
             }
         }

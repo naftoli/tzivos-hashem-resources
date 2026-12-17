@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', $block->block_key . ' | ' . ucfirst($page->slug) . ' | Resources Admin')
+@section('title', $block->block_key . ' | ' . \App\Support\SitePages::label($page) . ' | Resources Admin')
 @section('page-title', 'Site pages')
 
 @section('content')
@@ -38,7 +38,7 @@
         .rally .add .chk { display: flex; align-items: center; gap: 6px; height: 38px; margin: 0; color: #3f4254; font-size: 13px; }
         textarea { width: 100%; min-height: 60vh; padding: 12px; border: 1px solid #e4e6ef; border-radius: 8px; background: #f9fafc; font: 13px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
     </style>
-    <div class="crumbs"><a href="{{ route('admin.pages') }}">Site pages</a> › <a href="{{ route('admin.pages.show', $page) }}">{{ ucfirst($page->slug) }}</a> › {{ $block->block_key }}</div>
+    <div class="crumbs"><a href="{{ route('admin.pages') }}">Site pages</a> › <a href="{{ route('admin.pages.show', $page) }}">{{ \App\Support\SitePages::label($page) }}</a> › {{ $block->block_key }}</div>
 
     @if (session('status'))
         <div class="ok">{{ session('status') }}</div>
@@ -50,7 +50,7 @@
     <div class="card">
         <div class="card-head">
             <div>
-                <h2>{{ ucfirst($page->slug) }} / {{ $block->block_key }}</h2>
+                <h2>{{ \App\Support\SitePages::label($page) }} / {{ $block->block_key }}</h2>
                 <div class="meta">
                     {{ $block->heading() }}
                     @if ($block->edited_at)
@@ -117,6 +117,71 @@
                     </form>
                 </div>
             @endif
+
+            <div class="rally" id="pageSections">
+                <h3>Sections</h3>
+                <p class="meta">Add a text section, a files section, or a categories grid. Remove takes off only a section added here. Files you upload on the Files tab show in a files section, and on the page if it has no files section yet.</p>
+                @if ($sections !== [])
+                    <div class="rows">
+                        @foreach ($sections as $section)
+                            <div class="row">
+                                <b>{{ $section['title'] }}</b>
+                                <span>{{ \App\Support\PageSections::KINDS[$section['kind']] ?? $section['kind'] }}</span>
+                                <form method="POST" action="{{ route('admin.pages.block.sections.remove', [$page, $block, $section['id']]) }}" onsubmit="return confirm('Remove the section “{{ $section['title'] }}”?')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <input type="hidden" name="base" value="{{ $base }}">
+                                    <button type="submit" class="btn light">Remove</button>
+                                </form>
+                            </div>
+                            @if ($section['kind'] === 'files')
+                                <p class="meta"><a href="{{ route('admin.pages.block.files', [$page, $block]) }}">Add or remove files</a></p>
+                            @endif
+                        @endforeach
+                    </div>
+                @endif
+                @if ($hasCategoryGrid)
+                    <div class="rows">
+                        @foreach ($categories as $cat)
+                            <div class="row">
+                                <b>{{ $cat['name'] }}</b>
+                                @if ($cat['desc'] !== '')<span>{{ $cat['desc'] }}</span>@endif
+                                @if ($cat['files'])<a href="{{ $cat['files'] }}">Files</a>@endif
+                                @if ($cat['edit'])<a href="{{ $cat['edit'] }}">Edit</a>@endif
+                                <form method="POST" action="{{ route('admin.pages.block.categories.remove', [$page, $block]) }}" onsubmit="return confirm('Remove the category “{{ $cat['name'] }}”?')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <input type="hidden" name="index" value="{{ $cat['index'] }}">
+                                    <input type="hidden" name="base" value="{{ $base }}">
+                                    <button type="submit" class="btn light">Remove</button>
+                                </form>
+                            </div>
+                        @endforeach
+                    </div>
+                    <form class="add" method="POST" action="{{ route('admin.pages.block.categories.add', [$page, $block]) }}">
+                        @csrf
+                        <input type="hidden" name="base" value="{{ $base }}">
+                        <div><label>Category name</label><input type="text" name="name" maxlength="120" required></div>
+                        <div><label>Line under the name</label><input type="text" name="description" maxlength="200" placeholder="Optional" size="28"></div>
+                        <button type="submit" class="btn">Add category</button>
+                    </form>
+                @endif
+                <form class="add" method="POST" action="{{ route('admin.pages.block.sections.add', [$page, $block]) }}">
+                    @csrf
+                    <input type="hidden" name="base" value="{{ $base }}">
+                    <div>
+                        <label for="sectionKind">Kind</label>
+                        <select id="sectionKind" name="kind" required style="height:38px;padding:0 10px;border:1px solid #e4e6ef;border-radius:6px;font:inherit;background:#fff">
+                            <option value="text">Text</option>
+                            <option value="files">Files</option>
+                            @if (! $hasCategoryGrid)<option value="cards">Categories</option>@endif
+                        </select>
+                    </div>
+                    <div><label for="sectionTitle">Heading</label><input type="text" id="sectionTitle" name="title" maxlength="120" required value="{{ old('title') }}"></div>
+                    <div><label for="sectionBody">Line under the heading</label><input type="text" id="sectionBody" name="body" maxlength="400" value="{{ old('body') }}" placeholder="Optional" size="36"></div>
+                    <button type="submit" class="btn">Add section</button>
+                </form>
+            </div>
 
             <div id="previewWrap"><iframe id="preview" sandbox="allow-same-origin" title="Preview of {{ $block->block_key }}"></iframe></div>
 
