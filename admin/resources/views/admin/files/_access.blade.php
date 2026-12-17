@@ -4,20 +4,14 @@
         <div class="acc-group">
             <span class="acc-l">Who can see</span>
             <div class="acc-opts">
-                <label class="chip"><input type="checkbox" checked disabled> HQ admin</label>
-                @foreach ($levels as $role => $label)
-                    <label class="chip"><input type="checkbox" name="roles[]" value="{{ $role }}" @checked(! $rule || $rule->roles === null || in_array($role, $rule->roles, true))> {{ $label }}</label>
-                @endforeach
+                @include('admin.files._levels', ['name' => 'roles[]', 'picked' => (! $rule || $rule->roles === null) ? null : $rule->roles])
             </div>
         </div>
         @if ($download)
             <div class="acc-group">
                 <span class="acc-l">Who can download</span>
                 <div class="acc-opts">
-                    <label class="chip"><input type="checkbox" checked disabled> HQ admin</label>
-                    @foreach ($levels as $role => $label)
-                        <label class="chip"><input type="checkbox" name="download_roles[]" value="{{ $role }}" @checked(! $rule || $rule->download_roles === null || in_array($role, $rule->download_roles, true))> {{ $label }}</label>
-                    @endforeach
+                    @include('admin.files._levels', ['name' => 'download_roles[]', 'picked' => (! $rule || $rule->download_roles === null) ? null : $rule->download_roles])
                 </div>
             </div>
         @endif

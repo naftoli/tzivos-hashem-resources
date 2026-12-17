@@ -31,28 +31,12 @@ class LanguageController extends Controller
 
     public function store(Request $request)
     {
-        $name = SiteStrings::normalize((string) $request->input('name'));
-        if ($name === '') {
-            throw ValidationException::withMessages(['name' => 'Type the language name.']);
-        }
-        if (mb_strlen($name) > 80) {
-            throw ValidationException::withMessages(['name' => 'Use a shorter name.']);
-        }
-        if (mb_strtolower($name) === 'english') {
-            throw ValidationException::withMessages(['name' => 'English is already the language the site uses.']);
-        }
         $siteId = CurrentSite::id();
-        $taken = Language::query()->where('site_id', $siteId)->get()->contains(
-            fn (Language $language) => mb_strtolower($language->name) === mb_strtolower($name)
-        );
-        if ($taken) {
-            throw ValidationException::withMessages(['name' => 'That language is already added.']);
-        }
-
+        $name = $this->newName($request, $siteId);
         $language = Language::create([
             'site_id' => $siteId,
             'name' => $name,
-            'slug' => $this->slug($siteId, $name),
+            'slug' => Language::uniqueSlug($siteId, $name),
             'rtl' => FileLanguage::isRtl($name),
             'created_by' => $request->user()->id,
         ]);
@@ -192,19 +176,25 @@ class LanguageController extends Controller
         return $language;
     }
 
-    private function slug(int $siteId, string $name): string
+    private function newName(Request $request, int $siteId): string
     {
-        $base = Str::slug($name);
-        if ($base === '') {
-            $base = 'language';
+        $name = SiteStrings::normalize((string) $request->input('name'));
+        if ($name === '') {
+            throw ValidationException::withMessages(['name' => 'Type the language name.']);
         }
-        $slug = $base;
-        $n = 2;
-        while (Language::query()->where('site_id', $siteId)->where('slug', $slug)->exists()) {
-            $slug = $base.'-'.$n;
-            $n++;
+        if (mb_strlen($name) > 80) {
+            throw ValidationException::withMessages(['name' => 'Use a shorter name.']);
+        }
+        if (mb_strtolower($name) === 'english') {
+            throw ValidationException::withMessages(['name' => 'English is already the language the site uses.']);
+        }
+        $taken = Language::query()->where('site_id', $siteId)->pluck('name')->contains(
+            fn ($existing) => mb_strtolower((string) $existing) === mb_strtolower($name)
+        );
+        if ($taken) {
+            throw ValidationException::withMessages(['name' => 'That language is already added.']);
         }
 
-        return $slug;
+        return $name;
     }
 }

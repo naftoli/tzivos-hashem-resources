@@ -32,7 +32,6 @@ class AccessForm
         foreach (['starts' => 'From', 'ends' => 'Until'] as $which => $label) {
             [$at, $as] = self::one($request, $which, $label);
             $out[$which.'_at'] = $at;
-            // Remember Hebrew vs secular once the columns exist. Before that migration, the moment is still saved.
             if (self::storesEnteredAs()) {
                 $out[$which.'_entered_as'] = $as;
             }
@@ -55,16 +54,18 @@ class AccessForm
     public static function when(?object $rule, string $which): array
     {
         $at = $rule?->{$which.'_at'};
-        $local = $at instanceof Carbon ? $at->copy()->timezone(config('admin.timezone')) : null;
-        $heb = $local ? HebrewDate::fromSecular($local->toDateString()) : [null, null, null];
+        $fields = DateWindow::fields(
+            $at instanceof Carbon ? $at : null,
+            ($rule?->{$which.'_entered_as'} ?? null) === 'hebrew' ? 'hebrew' : 'secular',
+        );
 
         return [
-            'kind' => ($rule?->{$which.'_entered_as'} ?? null) === 'hebrew' ? 'hebrew' : 'secular',
-            'secular' => self::show($at instanceof Carbon ? $at : null),
-            'time' => $local?->format('H:i') ?? '',
-            'hd' => $heb[0],
-            'hm' => $heb[1],
-            'hy' => $heb[2],
+            'kind' => $fields['kind'],
+            'secular' => $fields['secular'],
+            'time' => $fields['time'],
+            'hd' => $fields['hd'],
+            'hm' => $fields['hm'],
+            'hy' => $fields['hy'],
         ];
     }
 
@@ -81,9 +82,9 @@ class AccessForm
             if (($rule?->{$col.'_entered_as'} ?? null) !== 'hebrew' || ! $at instanceof Carbon) {
                 continue;
             }
-            [$d, $m, $y] = HebrewDate::fromSecular($at->copy()->timezone(config('admin.timezone'))->toDateString());
+            $fields = DateWindow::fields($at, 'hebrew');
             $out[$which.'_entered_as'] = 'hebrew';
-            $out[$which.'_hebrew'] = HebrewDate::label($d, $m, $y);
+            $out[$which.'_hebrew'] = HebrewDate::label((int) $fields['hd'], (int) $fields['hm'], (int) $fields['hy']);
         }
 
         return $out;
@@ -99,7 +100,19 @@ class AccessForm
     /** For the form: a saved time in the admin's time zone */
     public static function show(?Carbon $t): string
     {
-        return $t ? $t->copy()->setTimezone(config('admin.timezone'))->format('Y-m-d\TH:i') : '';
+        return DateWindow::fields($t, 'secular')['secular'];
+    }
+
+    /** A cleared who-can-see setting: everyone, with no dates. */
+    public static function cleared(): array
+    {
+        $clear = ['roles' => null, 'download_roles' => null, 'starts_at' => null, 'ends_at' => null];
+        if (self::storesEnteredAs()) {
+            $clear['starts_entered_as'] = null;
+            $clear['ends_entered_as'] = null;
+        }
+
+        return $clear;
     }
 
     /** @return array{0: ?Carbon, 1: ?string} the moment, and "hebrew", "secular", or null when the box was left empty */
@@ -131,7 +144,7 @@ class AccessForm
         if (! $date) {
             throw ValidationException::withMessages([$which.'_at' => "The Hebrew {$label} date doesn't exist. Check the day, month and year."]);
         }
-        if (! preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $time)) {
+        if (! DateWindow::isClock($time)) {
             throw ValidationException::withMessages([$which.'_at' => "Choose the {$label} time."]);
         }
 
@@ -145,7 +158,7 @@ class AccessForm
             return null;
         }
         try {
-            return Carbon::createFromFormat('Y-m-d\TH:i', $v, config('admin.timezone'))->setTimezone(config('app.timezone'));
+            return DateWindow::moment($v);
         } catch (\Throwable) {
             throw ValidationException::withMessages([$which.'_at' => 'Enter the date and time again.']);
         }

@@ -39,7 +39,25 @@ class FileVisibilityController extends FileDashboardController
         [$issues, $features] = $this->structure($site->id);
         $weekIds = array_map('strval', array_keys($issues));
         $in = (array) $request->json()->all();
+        $v = FileVisibility::forSite($site->id);
+        $full = (bool) ($in['full'] ?? true);
+        $feats = self::featuresFrom($in, $features, $weekIds);
+        if ($full !== (bool) $v->full) {
+            $feats = self::matchFull($full, $features, $feats, $v);
+        }
+        $v->fill([
+            'full' => $full,
+            'weeks_off' => array_values(array_intersect($weekIds, array_map('strval', (array) ($in['weeks_off'] ?? [])))),
+            'features' => $feats,
+            'updated_by' => $request->user()->id,
+        ])->save();
 
+        return response()->json(['saved' => true, 'state' => self::state($v, $weekIds, array_keys($features))]);
+    }
+
+    /** @param  array<string, mixed>  $in  @param  array<string, mixed>  $features  @param  list<string>  $weekIds */
+    private static function featuresFrom(array $in, array $features, array $weekIds): array
+    {
         $feats = [];
         foreach ((array) ($in['features'] ?? []) as $key => $f) {
             if (! isset($features[$key]) || ! is_array($f)) {
@@ -52,22 +70,22 @@ class FileVisibilityController extends FileDashboardController
             ];
         }
 
-        $v = FileVisibility::forSite($site->id);
-        $full = (bool) ($in['full'] ?? true);
-        if ($full !== (bool) $v->full) {
-            // Full is the master switch: turning it off (or on) turns every feature off (or on) too
-            foreach (array_keys($features) as $key) {
-                $feats[$key] = ['on' => $full, 'weeks' => $feats[$key]['weeks'] ?? ((($v->features ?? [])[$key]['weeks'] ?? null))];
-            }
-        }
-        $v->fill([
-            'full' => $full,
-            'weeks_off' => array_values(array_intersect($weekIds, array_map('strval', (array) ($in['weeks_off'] ?? [])))),
-            'features' => $feats,
-            'updated_by' => $request->user()->id,
-        ])->save();
+        return $feats;
+    }
 
-        return response()->json(['saved' => true, 'state' => self::state($v, $weekIds, array_keys($features))]);
+    /**
+     * Full is the master switch: turning it off or on turns every feature off or on too.
+     *
+     * @param  array<string, mixed>  $features
+     * @param  array<string, array{on: bool, weeks: ?array}>  $feats
+     */
+    private static function matchFull(bool $full, array $features, array $feats, FileVisibility $v): array
+    {
+        foreach (array_keys($features) as $key) {
+            $feats[$key] = ['on' => $full, 'weeks' => $feats[$key]['weeks'] ?? ((($v->features ?? [])[$key]['weeks'] ?? null))];
+        }
+
+        return $feats;
     }
 
     private static function state(FileVisibility $v, array $weekIds, array $featureIds): array

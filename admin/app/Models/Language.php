@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 class Language extends Model
 {
@@ -44,19 +46,58 @@ class Language extends Model
     }
 
     /** English strings now on the site that were not on the sheet they uploaded. */
-    public function missingEnglishCount(): int
+    public function missingEnglishCount(?array $catalog = null): int
     {
         if (! $this->sheetUsers()->exists()) {
             return 0;
         }
         $have = array_flip($this->translations()->pluck('source_key')->all());
         $missing = 0;
-        foreach (SiteStrings::forSite($this->site_id) as $english) {
+        foreach ($catalog ?? SiteStrings::forSite($this->site_id) as $english) {
             if (! isset($have[SiteStrings::key($english)])) {
                 $missing++;
             }
         }
 
         return $missing;
+    }
+
+    /**
+     * Languages this person uploaded a sheet for, where English on the site has since changed.
+     *
+     * @return Collection<int, self>
+     */
+    public static function sheetUpdatesFor(User $user, int $siteId): Collection
+    {
+        if (! $user->canEditPages()) {
+            return new Collection;
+        }
+        $languages = static::query()->where('site_id', $siteId)->orderBy('name')->get();
+        $catalog = null;
+
+        return $languages->filter(function (self $language) use ($user, $siteId, &$catalog) {
+            if (! $language->sheetUsers()->where('users.id', $user->id)->exists()) {
+                return false;
+            }
+            $catalog ??= SiteStrings::forSite($siteId);
+
+            return $language->missingEnglishCount($catalog) > 0;
+        })->values();
+    }
+
+    public static function uniqueSlug(int $siteId, string $name): string
+    {
+        $base = Str::slug($name);
+        if ($base === '') {
+            $base = 'language';
+        }
+        $slug = $base;
+        $n = 2;
+        while (static::query()->where('site_id', $siteId)->where('slug', $slug)->exists()) {
+            $slug = $base.'-'.$n;
+            $n++;
+        }
+
+        return $slug;
     }
 }

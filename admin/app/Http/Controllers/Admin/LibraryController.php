@@ -16,7 +16,6 @@ use App\Support\Sichos;
 use App\Support\SitePages;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 
 /** Add and remove library topics, campaigns, and sub-campaigns, and set which demographic each campaign is for. HQ admin and HQ staff. */
 class LibraryController extends Controller
@@ -136,9 +135,9 @@ class LibraryController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:200'],
             'base' => ['required', 'string', 'size:64'],
-        ] + $this->demographicRules(), $this->demographicMessages());
-        if ($closed = $this->demographicsClosed($data['demographics'] ?? [])) {
-            return $closed;
+        ] + CampaignDemographic::rules(), CampaignDemographic::messages());
+        if (CampaignDemographic::refused($data['demographics'] ?? [])) {
+            return back()->withErrors(['demographics' => CampaignDemographic::CLOSED])->withInput();
         }
         if (HtmlGrid::typed($data['name']) === '') {
             return back()->withErrors(['name' => 'Type a name.'])->withInput();
@@ -172,13 +171,13 @@ class LibraryController extends Controller
 
     public function updateDemographics(Request $request)
     {
-        if ($closed = $this->demographicsClosed(['closed'])) {
-            return $closed;
+        if (CampaignDemographic::refused(['closed'])) {
+            return back()->withErrors(['demographics' => CampaignDemographic::CLOSED])->withInput();
         }
         $data = $request->validate([
             'parent' => ['required', 'string', 'max:100'],
             'go' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9_-]+$/'],
-        ] + $this->demographicRules(), $this->demographicMessages());
+        ] + CampaignDemographic::rules(), CampaignDemographic::messages());
         $parent = $this->parentBlock($data['parent']);
         if (! $parent) {
             return back()->withErrors(['library' => 'That campaign was not found. Reload the page and try again.']);
@@ -479,41 +478,6 @@ class LibraryController extends Controller
         }
 
         return $out;
-    }
-
-    /**
-     * While the choice is greyed out, any attempt to set ticks is refused.
-     * An empty list is not a change (disabled boxes are not sent).
-     *
-     * @param  list<mixed>  $picked
-     */
-    private function demographicsClosed(array $picked)
-    {
-        if (CampaignDemographic::editable() || $picked === []) {
-            return null;
-        }
-
-        return back()->withErrors(['demographics' => 'This cannot be changed right now.'])->withInput();
-    }
-
-    /** @return array<string, mixed> */
-    private function demographicRules(): array
-    {
-        return [
-            'demographics' => ['nullable', 'array', 'max:'.count(CampaignDemographic::CHOICES)],
-            'demographics.*' => ['string', Rule::in(CampaignDemographic::CHOICES)],
-        ];
-    }
-
-    /** @return array<string, string> */
-    private function demographicMessages(): array
-    {
-        return [
-            'demographics.array' => 'Choose a demographic from the list.',
-            'demographics.max' => 'Choose a demographic from the list.',
-            'demographics.*.string' => 'Choose a demographic from the list.',
-            'demographics.*.in' => 'Choose a demographic from the list.',
-        ];
     }
 
     private function freshKey(int $siteId, string $prefix): string

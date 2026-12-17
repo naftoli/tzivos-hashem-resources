@@ -16,10 +16,7 @@
             <div class="acc-group">
                 <span class="acc-l">Who can see</span>
                 <div class="acc-opts">
-                    <label class="chip"><input type="checkbox" checked disabled> HQ admin</label>
-                    @foreach ($levels as $role => $label)
-                        <label class="chip"><input type="checkbox" name="roles[]" value="{{ $role }}" checked> {{ $label }}</label>
-                    @endforeach
+                    @include('admin.files._levels', ['name' => 'roles[]', 'picked' => null])
                 </div>
             </div>
             <div class="acc-group">

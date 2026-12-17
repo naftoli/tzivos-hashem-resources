@@ -54,11 +54,7 @@
 
     <div class="tiles">
         @php
-            $languageNotices = $u->canEditPages()
-                ? \App\Models\Language::query()->where('site_id', $siteNow->id)->orderBy('name')->get()->filter(function ($language) use ($u) {
-                    return $language->sheetUsers()->where('users.id', $u->id)->exists() && $language->missingEnglishCount() > 0;
-                })
-                : collect();
+            $languageNotices = \App\Models\Language::sheetUpdatesFor($u, $siteNow->id);
         @endphp
         @foreach ($languageNotices as $notice)
             <div class="error">English words on the site changed for {{ $notice->name }}. <a href="{{ route('admin.languages.show', $notice) }}">Download a new sheet</a> so the new words can be translated.</div>
