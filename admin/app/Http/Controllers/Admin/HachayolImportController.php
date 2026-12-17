@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\PageBlock;
-use App\Models\Upload;
 use App\Support\CurrentSite;
 use App\Support\Hachayol\HachayolParser;
 use App\Support\Hachayol\HachayolSite;
@@ -13,8 +12,10 @@ use App\Support\Hachayol\MassPlacement;
 use App\Support\Hachayol\PdfTools;
 use App\Support\Hachayol\PlacementMemory;
 use App\Support\SiteUrl;
+use App\Support\UploadFiles;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -32,20 +33,10 @@ class HachayolImportController extends Controller
     /** The Mass Upload page: whole Hachayol PDFs, or a folder of mixed files */
     public function index()
     {
-        $pages = PageBlock::with('page')->where('site_id', CurrentSite::id())->orderBy('page_id')->orderBy('position')->get()
-            ->map(function (PageBlock $b) {
-                $label = SiteUrl::label($b);
-                if (preg_match('/^i(\d+)([a-z]+)$/', $b->block_key, $m) && isset(HachayolParser::FEATURES[$m[2]])) {
-                    $label = 'Hachayol #'.$m[1].' · '.HachayolParser::FEATURES[$m[2]][0];
-                }
-
-                return ['key' => $b->block_key, 'label' => $label];
-            })->values();
-
         return view('admin.hachayols.index', [
             'hachayolTools' => ['text' => PdfTools::hasText(), 'pictures' => PdfTools::hasPictures()],
             'perms' => app(UploadController::class)->formDefaults(null),   // the many-files form: who can see them
-            'massPages' => $pages,
+            'massPages' => $this->pageChoices(),
         ]);
     }
 
@@ -58,7 +49,7 @@ class HachayolImportController extends Controller
         $request->validate([
             'batch' => ['required', 'string', 'regex:/^[A-Za-z0-9]{16}$/'],
             'path' => ['required', 'string', 'max:500'],
-            'file' => ['required', 'file', 'max:102400'],
+            'file' => ['required', 'file', 'max:'.UploadFiles::MAX_KB],
         ], ['file.required' => 'Choose a file.', 'file.max' => 'That file is bigger than 100 MB.']);
 
         $path = $this->safePath((string) $request->input('path'));
@@ -131,9 +122,7 @@ class HachayolImportController extends Controller
         }
         File::deleteDirectory($dir);
 
-        $status = Upload::approvalStatusFor($request->user()) === Upload::APPROVAL_PENDING
-            ? "Uploaded {$saved} file(s). They will show on the site after an HQ admin approves them."
-            : "Uploaded {$saved} file(s).";
+        $status = UploadFiles::uploadedNotice($request->user(), $saved);
 
         return response()->json(['ok' => true, 'saved' => $saved, 'message' => $status]);
     }
@@ -154,10 +143,10 @@ class HachayolImportController extends Controller
     {
         $request->validate([
             'batch' => ['required', 'string', 'regex:/^[A-Za-z0-9]{16}$/'],
-            'pdf' => ['required', 'file', 'max:409600'],   // 400 MB
+            'pdf' => ['required', 'file', 'max:'.UploadFiles::HACHAYOL_MAX_KB],
         ], ['pdf.required' => 'Choose a Hachayol PDF.', 'pdf.max' => 'That PDF is bigger than 400 MB.']);
         $file = $request->file('pdf');
-        $name = basename(str_replace('\\', '/', $file->getClientOriginalName()));
+        $name = UploadFiles::clientName($file->getClientOriginalName());
         if (strtolower(pathinfo($name, PATHINFO_EXTENSION)) !== 'pdf') {
             return response()->json(['ok' => false, 'name' => $name, 'message' => 'Not a PDF.'], 422);
         }
@@ -179,28 +168,8 @@ class HachayolImportController extends Controller
 
         $site = new HachayolSite(CurrentSite::id());
         $slot = $site->slotFor($a['parsha_hebrew'], $a['issue']);
-        foreach ($a['sections'] as &$s) {
-            $parts = $s['feature'] ? $site->featureParts($s['feature']) : null;
-            $s['mission'] = $parts['mission'] ?? '';
-            $s['recordings'] = $s['feature'] === 'niggun' ? $site->recordings($s['title']) : [];
-            $s['text'] = HachayolSite::bodyText($s['body']);
-            unset($s['body']);
-        }
-        unset($s);
-
-        // small pictures of each section's first page, for the preview (when the picture tool is there)
-        $thumbs = false;
-        if (PdfTools::hasPictures()) {
-            try {
-                $pages = array_unique(array_merge([1], array_column($a['sections'], 'start')));
-                foreach ($pages as $p) {
-                    $made = PdfTools::pictures($pdf, $p, $p, $dir.'/'.$id.'-thumbs', 220);
-                }
-                $thumbs = true;
-            } catch (\Throwable) {
-                $thumbs = false;
-            }
-        }
+        $a = $this->previewSections($a, $site);
+        $thumbs = $this->makeThumbs($pdf, $dir, $id, $a);
 
         file_put_contents($dir.'/'.$id.'.json', json_encode([
             'id' => $id, 'name' => $name, 'size' => filesize($pdf), 'slot' => $slot, 'thumbs' => $thumbs, 'analysis' => $a,
@@ -262,35 +231,7 @@ class HachayolImportController extends Controller
             if (empty($in['on'])) {
                 continue;
             }
-            $pages = (int) $item['analysis']['pages'];
-            $sections = [];
-            foreach ($item['analysis']['sections'] as $i => $s) {
-                $f = (array) ($in['sections'][$i] ?? []);
-                $feature = (string) ($f['feature'] ?? '');
-                if ($feature !== '' && ! isset(HachayolParser::FEATURES[$feature])) {
-                    $feature = '';
-                }
-                $start = min(max(1, (int) ($f['start'] ?? $s['start'])), $pages);
-                $end = min(max($start, (int) ($f['end'] ?? $s['end'])), $pages);
-                $title = trim((string) ($f['title'] ?? $s['title']));
-                // recordings: only the ones the site already has for this niggun
-                $chips = [];
-                if ($feature === 'niggun') {
-                    $picked = (array) ($f['recordings'] ?? []);
-                    foreach ($site->recordings($title) as $r) {
-                        if (in_array($r['href'], $picked, true)) {
-                            $chips[] = $r['html'];
-                        }
-                    }
-                }
-                $sections[] = [
-                    'on' => ! empty($f['on']), 'feature' => $feature, 'label' => (string) ($s['label'] ?? ''), 'title' => $title,
-                    'start' => $start, 'end' => $end, 'mission' => (string) ($f['mission'] ?? $s['mission'] ?? ''),
-                    'body' => (string) ($f['text'] ?? $s['text'] ?? ''), 'recordings' => $chips,
-                ];
-            }
-            $issue = ['issue' => trim((string) ($in['issue'] ?? '')), 'slot' => (string) ($in['slot'] ?? ''), 'parsha_name' => (string) ($in['parsha_name'] ?? ''),
-                'date' => (string) ($in['date'] ?? ''), 'sections' => $sections];
+            $issue = $this->editedIssue($item, $in, $site);
             try {
                 $done[] = $site->publish($issue, $dir.'/'.$item['id'].'.pdf', $request->user());
                 $site = new HachayolSite(CurrentSite::id());   // the next issue sees this one
@@ -399,24 +340,127 @@ class HachayolImportController extends Controller
         return $parts === [] ? 'file' : implode('/', $parts);
     }
 
+    /** @return Collection<int, array{key: string, label: string}> */
+    private function pageChoices()
+    {
+        return PageBlock::with('page')->where('site_id', CurrentSite::id())->orderBy('page_id')->orderBy('position')->get()
+            ->map(function (PageBlock $b) {
+                $label = SiteUrl::label($b);
+                if (preg_match('/^i(\d+)([a-z]+)$/', $b->block_key, $m) && isset(HachayolParser::FEATURES[$m[2]])) {
+                    $label = 'Hachayol #'.$m[1].' · '.HachayolParser::FEATURES[$m[2]][0];
+                }
+
+                return ['key' => $b->block_key, 'label' => $label];
+            })->values();
+    }
+
+    /** Mission, recordings, and the preview text box for each section. The raw body is not kept. */
+    private function previewSections(array $analysis, HachayolSite $site): array
+    {
+        foreach ($analysis['sections'] as &$s) {
+            $parts = $s['feature'] ? $site->featureParts($s['feature']) : null;
+            $s['mission'] = $parts['mission'] ?? '';
+            $s['recordings'] = $s['feature'] === 'niggun' ? $site->recordings($s['title']) : [];
+            $s['text'] = HachayolSite::bodyText($s['body']);
+            unset($s['body']);
+        }
+        unset($s);
+
+        return $analysis;
+    }
+
+    /** Small pictures of the cover and each section's first page. 220px wide, for the preview only. */
+    private function makeThumbs(string $pdf, string $dir, string $id, array $analysis): bool
+    {
+        if (! PdfTools::hasPictures()) {
+            return false;
+        }
+        try {
+            $pages = array_unique(array_merge([1], array_column($analysis['sections'], 'start')));
+            foreach ($pages as $p) {
+                PdfTools::pictures($pdf, $p, $p, $dir.'/'.$id.'-thumbs', 220);
+            }
+
+            return true;
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /** The preview form for one issue, with page numbers kept inside the PDF. */
+    private function editedIssue(array $item, array $in, HachayolSite $site): array
+    {
+        $pages = (int) $item['analysis']['pages'];
+        $sections = [];
+        foreach ($item['analysis']['sections'] as $i => $s) {
+            $sections[] = $this->editedSection($s, (array) ($in['sections'][$i] ?? []), $pages, $site);
+        }
+
+        return [
+            'issue' => trim((string) ($in['issue'] ?? '')),
+            'slot' => (string) ($in['slot'] ?? ''),
+            'parsha_name' => (string) ($in['parsha_name'] ?? ''),
+            'date' => (string) ($in['date'] ?? ''),
+            'sections' => $sections,
+        ];
+    }
+
+    /** @param  array<string, mixed>  $section  what was read from the PDF @param  array<string, mixed>  $form  what the preview sent back */
+    private function editedSection(array $section, array $form, int $pages, HachayolSite $site): array
+    {
+        $feature = (string) ($form['feature'] ?? '');
+        if ($feature !== '' && ! isset(HachayolParser::FEATURES[$feature])) {
+            $feature = '';
+        }
+        $start = min(max(1, (int) ($form['start'] ?? $section['start'])), $pages);
+        $end = min(max($start, (int) ($form['end'] ?? $section['end'])), $pages);
+        $title = trim((string) ($form['title'] ?? $section['title']));
+
+        return [
+            'on' => ! empty($form['on']),
+            'feature' => $feature,
+            'label' => (string) ($section['label'] ?? ''),
+            'title' => $title,
+            'start' => $start,
+            'end' => $end,
+            'mission' => (string) ($form['mission'] ?? $section['mission'] ?? ''),
+            'body' => (string) ($form['text'] ?? $section['text'] ?? ''),
+            'recordings' => $this->pickedRecordings($feature, $title, (array) ($form['recordings'] ?? []), $site),
+        ];
+    }
+
+    /** Recordings the site already has for this niggun, and only the ones the preview left ticked. */
+    private function pickedRecordings(string $feature, string $title, array $picked, HachayolSite $site): array
+    {
+        if ($feature !== 'niggun') {
+            return [];
+        }
+        $chips = [];
+        foreach ($site->recordings($title) as $recording) {
+            if (in_array($recording['href'], $picked, true)) {
+                $chips[] = $recording['html'];
+            }
+        }
+
+        return $chips;
+    }
+
     /** This person's mixed-folder batch (a batch belongs to whoever started it) */
     private function massDir(Request $request, string $batch, bool $create = false): string
     {
-        abort_unless(preg_match('/^[A-Za-z0-9]{16}$/', $batch), 404);
-        $dir = storage_path('app/mass-upload/'.$request->user()->id.'-'.$batch);
-        if ($create && ! is_dir($dir)) {
-            mkdir($dir, 0775, true);
-        }
-        abort_unless(is_dir($dir), 404);
-
-        return $dir;
+        return $this->batchDir($request, 'app/mass-upload', $batch, $create);
     }
 
-    /** This person's batch folder (a batch belongs to whoever started it) */
+    /** This person's whole-PDF batch (a batch belongs to whoever started it) */
     private function dir(Request $request, string $batch, bool $create = false): string
     {
+        return $this->batchDir($request, 'app/hachayol-import', $batch, $create);
+    }
+
+    private function batchDir(Request $request, string $root, string $batch, bool $create): string
+    {
         abort_unless(preg_match('/^[A-Za-z0-9]{16}$/', $batch), 404);
-        $dir = storage_path('app/hachayol-import/'.$request->user()->id.'-'.$batch);
+        $dir = storage_path($root.'/'.$request->user()->id.'-'.$batch);
         if ($create && ! is_dir($dir)) {
             mkdir($dir, 0775, true);
         }

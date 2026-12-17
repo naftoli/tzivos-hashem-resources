@@ -6,11 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Language;
 use App\Models\Translation;
 use App\Models\Upload;
-use App\Support\AccessForm;
 use App\Support\CurrentSite;
 use App\Support\FileLanguage;
 use App\Support\SiteStrings;
 use App\Support\TranslationSheet;
+use App\Support\UploadFiles;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -174,25 +174,15 @@ class LanguageController extends Controller
 
     private function keepFile(Request $request, Language $language, UploadedFile $file): void
     {
-        $name = basename(str_replace('\\', '/', $file->getClientOriginalName()));
-        $stored = $file->storeAs('uploads/languages/'.$language->id, Str::random(8).'-'.$name, 'public');
-        $upload = Upload::create([
+        UploadFiles::keep($file, 'languages/'.$language->id, [
             'site_id' => $language->site_id,
-            'original_name' => $name,
-            'stored_path' => $stored,
             'size' => $file->getSize() ?: 0,
-            'mime_type' => $file->getClientMimeType(),
             'uploaded_by' => $request->user()->id,
             'approval_status' => Upload::approvalStatusFor($request->user()),
             'language_id' => $language->id,
             'language_label' => $language->name,
             'language_staff_set' => true,
-        ]);
-        $rows = [['role' => 'hq_admin', 'mode' => 'always']];
-        foreach (array_keys(AccessForm::levels()) as $role) {
-            $rows[] = ['role' => $role, 'mode' => 'always'];
-        }
-        $upload->permissions()->createMany($rows);
+        ], UploadFiles::everyone());
     }
 
     private function language(Language $language): Language

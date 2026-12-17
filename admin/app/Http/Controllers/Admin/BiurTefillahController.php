@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Support\BiurTefillah;
+use App\Support\UploadFiles;
 use Illuminate\Http\Request;
 
 /** Biur Tefillah: each grade, the PDF that is there now, and an upload that replaces it. */
@@ -37,13 +38,9 @@ class BiurTefillahController extends Controller
     {
         $grade = $this->grade($grade);
         $rules = [
-            'pdf' => ['required', 'file', 'mimes:pdf', 'max:102400'],
+            'pdf' => UploadFiles::pdf(),
         ];
-        $messages = [
-            'pdf.required' => 'Choose a PDF.',
-            'pdf.mimes' => 'Choose a PDF.',
-            'pdf.max' => 'That PDF is bigger than 100 MB.',
-        ];
+        $messages = UploadFiles::pdfMessages();
         $replacing = BiurTefillah::exists($grade);
         if ($replacing) {
             $rules['mode'] = ['required', 'in:replace'];

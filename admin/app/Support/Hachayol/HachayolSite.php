@@ -2,12 +2,14 @@
 
 namespace App\Support\Hachayol;
 
-use App\Models\Page;
 use App\Models\PageBlock;
 use App\Models\PageBlockRevision;
 use App\Models\Upload;
 use App\Models\User;
+use App\Support\PictureCards;
+use App\Support\UploadFiles;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -216,14 +218,47 @@ class HachayolSite
      * Put one checked issue on the site: the full PDF (pdfs/<issue>.pdf), a page for each feature with its page pictures,
      * and the Hachayol bar and cards on the week's Parsha page.
      *
-     * @param array $issue  the preview form for one issue (see HachayolImportController)
+     * @param  array  $issue  the preview form for one issue (see HachayolImportController)
      * @return string what was added, for the message
      */
     public function publish(array $issue, string $pdf, User $user): string
     {
+        [$num, $slot] = $this->readyToPublish($issue);
+        $dp = $this->blocks[$slot['key']];
+        $parsha = trim((string) ($issue['parsha_name'] ?? '')) ?: $slot['english'];
+        $date = trim((string) ($issue['date'] ?? ''));
+        $source = 'Parshas '.$parsha.($date !== '' ? ' · '.$date : '');
+        $proxy = rtrim((string) config('admin.site_api'), '?');
+        $tmp = storage_path('app/hachayol-import/render-'.Str::random(10));
+        $stored = [];
+
+        try {
+            return DB::transaction(function () use ($issue, $pdf, $user, $num, $slot, $dp, $parsha, $source, $proxy, $tmp, &$stored) {
+                $status = Upload::approvalStatusFor($user);
+                $everyone = UploadFiles::everyone();
+                $this->storeMagazine($pdf, $num, $slot, $dp, $user, $status, $everyone, $stored);
+                [$cards, $made] = $this->publishSections($issue, $pdf, $num, $slot, $dp, $parsha, $source, $proxy, $tmp, $user, $status, $everyone, $stored);
+                $this->attachToParsha($dp, $num, $slot, $source, $cards, $user);
+
+                return "Hachayol #{$num} (Parshas {$parsha}): {$made} section(s)";
+            });
+        } catch (\Throwable $e) {
+            foreach ($stored as $path) {
+                Storage::disk('public')->delete($path);   // nothing half-done stays behind
+            }
+            throw $e;
+        } finally {
+            if (is_dir($tmp)) {
+                File::deleteDirectory($tmp);
+            }
+        }
+    }
+
+    /** @return array{0: string, 1: array<string, mixed>} */
+    private function readyToPublish(array $issue): array
+    {
         $num = (string) $issue['issue'];
-        $slots = $this->slots();
-        $slot = $slots[$issue['slot']] ?? null;
+        $slot = $this->slots()[$issue['slot']] ?? null;
         if (! preg_match('/^\d{1,4}$/', $num)) {
             throw new RuntimeException('Hachayol: the issue number must be a number.');
         }
@@ -238,107 +273,131 @@ class HachayolSite
                 throw new RuntimeException("Hachayol #{$num} is already on the site (i{$num}{$s['feature']}). Nothing was changed.");
             }
         }
-        $dp = $this->blocks[$slot['key']];
-        $parsha = trim((string) ($issue['parsha_name'] ?? '')) ?: $slot['english'];
-        $date = trim((string) ($issue['date'] ?? ''));
-        $source = 'Parshas '.$parsha.($date !== '' ? ' · '.$date : '');
-        $proxy = rtrim((string) config('admin.site_api'), '?');
-        $tmp = storage_path('app/hachayol-import/render-'.Str::random(10));
-        $stored = [];
 
-        try {
-            return DB::transaction(function () use ($issue, $pdf, $user, $num, $slot, $dp, $parsha, $date, $source, $proxy, $tmp, &$stored) {
-                $status = Upload::approvalStatusFor($user);
-                $everyone = array_map(fn ($r) => ['role' => $r, 'mode' => 'always'], array_keys(User::ROLES));
+        return [$num, $slot];
+    }
 
-                // the whole magazine, at the address the pages already use for it
-                $path = 'uploads/hachayol/'.$num.'/'.Str::random(8).'-'.$num.'.pdf';
-                Storage::disk('public')->put($path, fopen($pdf, 'r'));
-                $stored[] = $path;
-                $full = Upload::create(['site_id' => $this->siteId, 'original_name' => $num.'.pdf', 'stored_path' => $path, 'size' => filesize($pdf),
-                    'mime_type' => 'application/pdf', 'page_url' => null, 'page_key' => $slot['key'], 'page_block_id' => $dp->id, 'destination' => 'pdfs',
-                    'uploaded_by' => $user->id, 'file_type' => 'hachayol_issue', 'approval_status' => $status]);
-                $full->permissions()->createMany($everyone);
+    /**
+     * The whole magazine, at the address the pages already use for it.
+     *
+     * @param  list<array<string, mixed>>  $permissions
+     * @param  list<string>  $stored
+     */
+    private function storeMagazine(string $pdf, string $num, array $slot, PageBlock $dp, User $user, string $status, array $permissions, array &$stored): void
+    {
+        $path = 'uploads/hachayol/'.$num.'/'.Str::random(8).'-'.$num.'.pdf';
+        $this->storePublic($path, fopen($pdf, 'r'), filesize($pdf), [
+            'site_id' => $this->siteId,
+            'original_name' => $num.'.pdf',
+            'mime_type' => 'application/pdf',
+            'page_url' => null,
+            'page_key' => $slot['key'],
+            'page_block_id' => $dp->id,
+            'destination' => 'pdfs',
+            'uploaded_by' => $user->id,
+            'file_type' => 'hachayol_issue',
+            'approval_status' => $status,
+        ], $permissions, $stored);
+    }
 
-                $page = $dp->page_id;
-                $position = (int) PageBlock::where('page_id', $page)->max('position');
-                $cards = [];
-                $made = 0;
-                foreach ($issue['sections'] as $i => $s) {
-                    if (empty($s['on'])) {
-                        continue;
-                    }
-                    $first = max(1, (int) $s['start']);
-                    $last = max($first, (int) $s['end']);
-                    $title = trim((string) $s['title']);
-                    $pics = PdfTools::pictures($pdf, $first, $last, $tmp.'/'.$i);
-                    $feature = $s['feature'] ?? '';
-                    $key = $feature !== '' ? 'i'.$num.$feature : null;
-                    $block = null;
-                    if ($key) {
-                        $block = PageBlock::create(['site_id' => $this->siteId, 'page_id' => $page, 'block_key' => $key, 'position' => ++$position, 'html' => '<section class="page" data-page="'.$key.'"></section>']);
-                    }
-                    $urls = [];
-                    foreach ($pics as $k => $file) {
-                        $name = str_replace(['/', '\\'], '-', $title ?: ('Hachayol '.$num)).' — page '.($k + 1).'.jpg';
-                        $path = 'uploads/hachayol/'.$num.'/'.Str::random(8).'-'.($key ?? 'p'.$first).'-'.($k + 1).'.jpg';
-                        Storage::disk('public')->put($path, file_get_contents($file));
-                        $stored[] = $path;
-                        $u = Upload::create(['site_id' => $this->siteId, 'original_name' => $name, 'stored_path' => $path, 'size' => filesize($file),
-                            'mime_type' => 'image/jpeg', 'page_key' => $key ?? $slot['key'], 'page_block_id' => $block?->id ?? $dp->id,
-                            'uploaded_by' => $user->id, 'file_type' => 'hachayol_issue', 'approval_status' => $status]);
-                        $u->permissions()->createMany($everyone);
-                        $urls[] = $proxy.'?file='.$u->id;
-                    }
-                    if ($block) {
-                        $parts = $this->featureParts($feature);
-                        $block->update(['html' => $this->featureHtml($key, $parts, $s, $slot, $parsha, $source, $num, $urls)]);
-                        $cards[$feature] = $this->featureCard($key, $parts, $s, $urls[0] ?? null);
-                    } else {
-                        $cards['~'.$i] = $this->pictureCardHtml($s, $urls, $num);
-                    }
-                    $made++;
-                }
-
-                // the week's Parsha page: the Hachayol bar and the cards, in the same order as the other weeks
-                $ordered = [];
-                foreach ($this->cardOrder() as $f) {
-                    if (isset($cards[$f])) {
-                        $ordered[] = $cards[$f];
-                    }
-                }
-                foreach ($cards as $k => $c) {
-                    if (str_starts_with($k, '~')) {
-                        $ordered[] = $c;
-                    }
-                }
-                $bar = '<a class="hachayolbar" href="pdfs/'.$num.'.pdf" target="_blank" rel="noopener" title="Open the printable Hachayol magazine PDF">'
-                    .'<span class="hb-l">Hachayol</span><span class="hb-i">Hachayol #'.e($num).' · '.e($source).'</span><span class="hb-a">Printable PDF &#8599;</span></a>'
-                    .'<div class="cards">'.implode('', $ordered).'</div>';
-                $html = $dp->html;
-                if (preg_match('/<div class="note"><b>Awaiting issue<\/b>.*?<\/div>/s', $html)) {
-                    $html = (string) preg_replace('/<div class="note"><b>Awaiting issue<\/b>.*?<\/div>/s', str_replace(['\\', '$'], ['\\\\', '\\$'], $bar), $html, 1);
-                } elseif (str_contains($html, '</h2></div>')) {
-                    $html = preg_replace('/<\/h2><\/div>/', '</h2></div>'.str_replace(['\\', '$'], ['\\\\', '\\$'], $bar), $html, 1);
-                } else {
-                    throw new RuntimeException("Hachayol #{$num}: the page for Parshas {$slot['english']} does not look like the other weeks. Nothing was changed.");
-                }
-                PageBlockRevision::record($dp, $dp->html, $user->id);
-                $dp->update(['html' => $html, 'edited_at' => now(), 'edited_by' => $user->id]);
-                $this->blocks[$slot['key']] = $dp;
-
-                return "Hachayol #{$num} (Parshas {$parsha}): {$made} section(s)";
-            });
-        } catch (\Throwable $e) {
-            foreach ($stored as $p) {
-                Storage::disk('public')->delete($p);   // nothing half-done stays behind
+    /**
+     * One page per ticked feature, with its page pictures, plus a picture card for a section that has no page.
+     *
+     * @param  list<array<string, mixed>>  $permissions
+     * @param  list<string>  $stored
+     * @return array{0: array<string, string>, 1: int}
+     */
+    private function publishSections(array $issue, string $pdf, string $num, array $slot, PageBlock $dp, string $parsha, string $source, string $proxy, string $tmp, User $user, string $status, array $permissions, array &$stored): array
+    {
+        $page = $dp->page_id;
+        $position = (int) PageBlock::where('page_id', $page)->max('position');
+        $cards = [];
+        $made = 0;
+        foreach ($issue['sections'] as $i => $s) {
+            if (empty($s['on'])) {
+                continue;
             }
-            throw $e;
-        } finally {
-            if (is_dir($tmp)) {
-                \Illuminate\Support\Facades\File::deleteDirectory($tmp);
+            $first = max(1, (int) $s['start']);
+            $last = max($first, (int) $s['end']);
+            $title = trim((string) $s['title']);
+            $pics = PdfTools::pictures($pdf, $first, $last, $tmp.'/'.$i);
+            $feature = $s['feature'] ?? '';
+            $key = $feature !== '' ? 'i'.$num.$feature : null;
+            $block = null;
+            if ($key) {
+                $block = PageBlock::create(['site_id' => $this->siteId, 'page_id' => $page, 'block_key' => $key, 'position' => ++$position, 'html' => '<section class="page" data-page="'.$key.'"></section>']);
+            }
+            $urls = [];
+            foreach ($pics as $k => $file) {
+                $name = str_replace(['/', '\\'], '-', $title ?: ('Hachayol '.$num)).' — page '.($k + 1).'.jpg';
+                $path = 'uploads/hachayol/'.$num.'/'.Str::random(8).'-'.($key ?? 'p'.$first).'-'.($k + 1).'.jpg';
+                $upload = $this->storePublic($path, file_get_contents($file), filesize($file), [
+                    'site_id' => $this->siteId,
+                    'original_name' => $name,
+                    'mime_type' => 'image/jpeg',
+                    'page_key' => $key ?? $slot['key'],
+                    'page_block_id' => $block?->id ?? $dp->id,
+                    'uploaded_by' => $user->id,
+                    'file_type' => 'hachayol_issue',
+                    'approval_status' => $status,
+                ], $permissions, $stored);
+                $urls[] = $proxy.'?file='.$upload->id;
+            }
+            if ($block) {
+                $parts = $this->featureParts($feature);
+                $block->update(['html' => $this->featureHtml($key, $parts, $s, $slot, $parsha, $source, $num, $urls)]);
+                $cards[$feature] = $this->featureCard($key, $parts, $s, $urls[0] ?? null);
+            } else {
+                $cards['~'.$i] = $this->pictureCardHtml($s, $urls, $num);
+            }
+            $made++;
+        }
+
+        return [$cards, $made];
+    }
+
+    /** The week's Parsha page: the Hachayol bar and the cards, in the same order as the other weeks. */
+    private function attachToParsha(PageBlock $dp, string $num, array $slot, string $source, array $cards, User $user): void
+    {
+        $ordered = [];
+        foreach ($this->cardOrder() as $feature) {
+            if (isset($cards[$feature])) {
+                $ordered[] = $cards[$feature];
             }
         }
+        foreach ($cards as $key => $card) {
+            if (str_starts_with($key, '~')) {
+                $ordered[] = $card;
+            }
+        }
+        $bar = '<a class="hachayolbar" href="pdfs/'.$num.'.pdf" target="_blank" rel="noopener" title="Open the printable Hachayol magazine PDF">'
+            .'<span class="hb-l">Hachayol</span><span class="hb-i">Hachayol #'.e($num).' · '.e($source).'</span><span class="hb-a">Printable PDF &#8599;</span></a>'
+            .'<div class="cards">'.implode('', $ordered).'</div>';
+        $html = $dp->html;
+        if (preg_match('/<div class="note"><b>Awaiting issue<\/b>.*?<\/div>/s', $html)) {
+            $html = (string) preg_replace('/<div class="note"><b>Awaiting issue<\/b>.*?<\/div>/s', str_replace(['\\', '$'], ['\\\\', '\\$'], $bar), $html, 1);
+        } elseif (str_contains($html, '</h2></div>')) {
+            $html = preg_replace('/<\/h2><\/div>/', '</h2></div>'.str_replace(['\\', '$'], ['\\\\', '\\$'], $bar), $html, 1);
+        } else {
+            throw new RuntimeException("Hachayol #{$num}: the page for Parshas {$slot['english']} does not look like the other weeks. Nothing was changed.");
+        }
+        PageBlockRevision::record($dp, $dp->html, $user->id);
+        $dp->update(['html' => $html, 'edited_at' => now(), 'edited_by' => $user->id]);
+        $this->blocks[$slot['key']] = $dp;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $permissions
+     * @param  list<string>  $stored
+     */
+    private function storePublic(string $path, mixed $contents, int|false $size, array $attributes, array $permissions, array &$stored): Upload
+    {
+        Storage::disk('public')->put($path, $contents);
+        $stored[] = $path;
+        $upload = Upload::create($attributes + ['stored_path' => $path, 'size' => $size]);
+        $upload->permissions()->createMany($permissions);
+
+        return $upload;
     }
 
     /** A feature page, laid out like the newest page of that feature */
@@ -393,6 +452,7 @@ class HachayolSite
             }
             if (str_starts_with($para, '## ')) {
                 $out .= '<h3>'.e(trim(substr($para, 3))).'</h3>';
+
                 continue;
             }
             $out .= ($first && $lead ? '<p class="lead">' : '<p>').e($para).'</p>';
@@ -431,7 +491,7 @@ class HachayolSite
     private function pictureCardHtml(array $s, array $urls, string $num = ''): string
     {
         // which part of the Hachayol it is (e.g. i682tanyabaalpeh), so Full, the week, its own switch and Remove work on it
-        $part = $num !== '' ? ' data-part="i'.$num.\App\Support\PictureCards::key((string) $s['label']).'"' : '';
+        $part = $num !== '' ? ' data-part="i'.$num.PictureCards::key((string) $s['label']).'"' : '';
         $pages = (int) $s['start'] === (int) $s['end'] ? $s['start'] : $s['start'].'-'.$s['end'];
         $about = '<b>In this issue</b>'.e(trim((string) $s['title'])).' · pp. '.$pages;
         $card = $this->pictureCard((string) $s['label']);

@@ -84,6 +84,19 @@ class Niggunim
     public static function forSite(int $siteId, ?string $year, User $user): array
     {
         $blocks = PageBlock::where('site_id', $siteId)->get();
+        [$niggunBlocks, $barsByIssue, $sourcesByIssue] = self::issueNotes($blocks);
+        $uploadsByBlock = self::uploadsFor($siteId, $niggunBlocks);
+        $rulesByBlock = self::rulesFor($niggunBlocks);
+
+        return self::yearView(self::grouped($niggunBlocks, $barsByIssue, $sourcesByIssue, $uploadsByBlock, $rulesByBlock, $user), $year);
+    }
+
+    /**
+     * @param  iterable<int, PageBlock>  $blocks
+     * @return array{0: array<string, PageBlock>, 1: array<string, list<string>>, 2: array<string, list<string>>}
+     */
+    private static function issueNotes(iterable $blocks): array
+    {
         $niggunBlocks = [];
         $barsByIssue = [];
         $sourcesByIssue = [];
@@ -107,44 +120,81 @@ class Niggunim
             }
         }
 
+        return [$niggunBlocks, $barsByIssue, $sourcesByIssue];
+    }
+
+    /**
+     * @param  array<string, PageBlock>  $niggunBlocks
+     * @return array<int, list<Upload>>
+     */
+    private static function uploadsFor(int $siteId, array $niggunBlocks): array
+    {
         $byId = [];
         foreach ($niggunBlocks as $block) {
             $byId[$block->id] = $block;
         }
         $uploadsByBlock = [];
-        if ($byId !== []) {
-            $uploads = Upload::withTrashed()
-                ->where('site_id', $siteId)
-                ->where(function ($q) use ($byId, $niggunBlocks) {
-                    $q->whereIn('page_block_id', array_keys($byId))
-                        ->orWhereIn('page_key', array_map(fn ($b) => $b->block_key, $niggunBlocks));
-                })
-                ->orderBy('id')
-                ->get();
-            foreach ($uploads as $upload) {
-                $block = $byId[$upload->page_block_id] ?? null;
-                if (! $block && $upload->page_key) {
-                    foreach ($niggunBlocks as $candidate) {
-                        if ($candidate->block_key === $upload->page_key) {
-                            $block = $candidate;
-                            break;
-                        }
+        if ($byId === []) {
+            return $uploadsByBlock;
+        }
+        $uploads = Upload::withTrashed()
+            ->where('site_id', $siteId)
+            ->where(function ($q) use ($byId, $niggunBlocks) {
+                $q->whereIn('page_block_id', array_keys($byId))
+                    ->orWhereIn('page_key', array_map(fn ($b) => $b->block_key, $niggunBlocks));
+            })
+            ->orderBy('id')
+            ->get();
+        foreach ($uploads as $upload) {
+            $block = $byId[$upload->page_block_id] ?? null;
+            if (! $block && $upload->page_key) {
+                foreach ($niggunBlocks as $candidate) {
+                    if ($candidate->block_key === $upload->page_key) {
+                        $block = $candidate;
+                        break;
                     }
                 }
-                if ($block) {
-                    $uploadsByBlock[$block->id][] = $upload;
-                }
+            }
+            if ($block) {
+                $uploadsByBlock[$block->id][] = $upload;
             }
         }
 
+        return $uploadsByBlock;
+    }
+
+    /**
+     * @param  array<string, PageBlock>  $niggunBlocks
+     * @return array<int, array<string, PageFileRule>>
+     */
+    private static function rulesFor(array $niggunBlocks): array
+    {
+        $ids = [];
+        foreach ($niggunBlocks as $block) {
+            $ids[$block->id] = $block;
+        }
         $rulesByBlock = [];
-        if ($byId !== []) {
-            foreach (PageFileRule::whereIn('page_block_id', array_keys($byId))->get() as $rule) {
-                $rulesByBlock[(int) $rule->page_block_id][$rule->ref] = $rule;
-            }
+        if ($ids === []) {
+            return $rulesByBlock;
         }
-        $linker = app(PageFileLinker::class);
+        foreach (PageFileRule::whereIn('page_block_id', array_keys($ids))->get() as $rule) {
+            $rulesByBlock[(int) $rule->page_block_id][$rule->ref] = $rule;
+        }
 
+        return $rulesByBlock;
+    }
+
+    /**
+     * @param  array<string, PageBlock>  $niggunBlocks
+     * @param  array<string, list<string>>  $barsByIssue
+     * @param  array<string, list<string>>  $sourcesByIssue
+     * @param  array<int, list<Upload>>  $uploadsByBlock
+     * @param  array<int, array<string, PageFileRule>>  $rulesByBlock
+     * @return array<string, list<array<string, mixed>>>
+     */
+    private static function grouped(array $niggunBlocks, array $barsByIssue, array $sourcesByIssue, array $uploadsByBlock, array $rulesByBlock, User $user): array
+    {
+        $linker = app(PageFileLinker::class);
         $groups = [];
         foreach ($niggunBlocks as $issue => $block) {
             $bars = $barsByIssue[$issue] ?? [];
@@ -170,6 +220,15 @@ class Niggunim
             ];
         }
 
+        return $groups;
+    }
+
+    /**
+     * @param  array<string, list<array<string, mixed>>>  $groups
+     * @return array{years: list<array{key:string,label:string,count:int}>, selected: ?string, missing: ?string, niggunim: list<array>, current: ?array}
+     */
+    private static function yearView(array $groups, ?string $year): array
+    {
         foreach ($groups as &$rows) {
             usort($rows, fn ($a, $b) => (int) $b['issue'] <=> (int) $a['issue']);
         }
@@ -186,12 +245,22 @@ class Niggunim
         }
 
         $selected = $year !== null && isset($groups[$year]) ? $year : null;
+        $current = null;
+        if ($selected !== null) {
+            foreach ($years as $row) {
+                if ($row['key'] === $selected) {
+                    $current = $row;
+                    break;
+                }
+            }
+        }
 
         return [
             'years' => $years,
             'selected' => $selected,
             'missing' => $year !== null && $selected === null ? $year : null,
             'niggunim' => $selected ? $groups[$selected] : [],
+            'current' => $current,
         ];
     }
 
