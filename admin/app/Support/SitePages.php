@@ -31,12 +31,7 @@ class SitePages
         if ($name === '' || ! self::is($key)) {
             throw new \InvalidArgumentException('A page needs a name.');
         }
-        $p = $desc === '' ? '' : '<p>'.HtmlGrid::esc($desc).'</p>';
 
-        return '<section class="page" data-page="'.HtmlGrid::attr($key).'">'
-            .'<div class="crumb"><div class="wrap"><button class="back" data-back="home">&#8592; Back<span class="bn"> to Resources</span></button>'
-            .'<span class="csep"></span><button data-go="home">Resources</button><span class="sep">›</span><span>'.HtmlGrid::esc($name).'</span></div></div>'
-            .'<div class="sec"><div class="wrap"><div class="sec-h"><h2>'.HtmlGrid::esc($name).'</h2>'.$p.'</div></div></div>'
-            .'</section>';
+        return PageSection::page($key, PageSection::fromResources($name), null, $name, $desc);
     }
 }

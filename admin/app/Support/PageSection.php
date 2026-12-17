@@ -3,9 +3,9 @@
 namespace App\Support;
 
 /**
- * The shell of a page added in Library: the section, the breadcrumb, and the
- * heading. Campaigns, sub-campaigns, and topics each fill this in their own way.
- * The markup matches the pages already on the site.
+ * The shell of a page added in the admin: the section, the breadcrumb, and the
+ * heading. Campaigns, topics, categories, Sichos, and staff pages each fill this
+ * in their own way. The markup matches the pages already on the site.
  */
 class PageSection
 {
@@ -13,13 +13,14 @@ class PageSection
 
     public const CSEP = '<span class="csep"></span>';
 
-    public static function page(string $key, string $crumb, string $eyebrow, string $title, string $blurb, string $afterHeading = ''): string
+    public static function page(string $key, string $crumb, ?string $eyebrow, string $title, string $blurb, string $afterHeading = ''): string
     {
         $blurb = $blurb === '' ? '' : '<p>'.HtmlGrid::esc($blurb).'</p>';
+        $eye = $eyebrow === null ? '' : '<div class="eyebrow">'.HtmlGrid::esc($eyebrow).'</div>';
 
         return '<section class="page" data-page="'.HtmlGrid::attr($key).'">'
             .$crumb
-            .'<div class="sec"><div class="wrap"><div class="sec-h"><div class="eyebrow">'.HtmlGrid::esc($eyebrow).'</div><h2>'.HtmlGrid::esc($title).'</h2>'.$blurb.'</div>'
+            .'<div class="sec"><div class="wrap"><div class="sec-h">'.$eye.'<h2>'.HtmlGrid::esc($title).'</h2>'.$blurb.'</div>'
             .$afterHeading
             .'</div></div></section>';
     }

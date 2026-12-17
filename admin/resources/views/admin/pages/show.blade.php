@@ -4,7 +4,6 @@
 @section('page-title', 'Site pages')
 
 @section('content')
-    @php $allPages = \App\Models\Page::where('site_id', $page->site_id)->orderBy('position')->get(['slug']); $total = $page->blocks()->count(); @endphp
     <div class="card">
         <div class="card-head">
             <nav class="tabs">

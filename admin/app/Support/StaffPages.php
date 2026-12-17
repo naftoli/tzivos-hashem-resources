@@ -6,17 +6,43 @@ use App\Models\PageBlock;
 use Illuminate\Support\Collection;
 
 /**
- * A topic or campaign added in Library. It is on the public site only while a
- * page that is itself on the site still links to it. Removing the card takes
- * it, and anything added under it, off the site. The saved page is kept, so
- * nothing that was already there is deleted, and Undo on the page can put the
- * card back.
+ * A topic, campaign, category, or sicha added in Library. It is on the public
+ * site only while a page that is itself on the site still links to it. Removing
+ * the card takes it, and anything added under it, off the site. The saved page
+ * is kept, so nothing that was already there is deleted, and Undo on the page
+ * can put the card back.
  */
 class StaffPages
 {
+    /** @var list<string> */
+    private const KINDS = ['camp', 'topic', 'cat', 'sicha'];
+
+    public static function isKind(string $kind, string $key): bool
+    {
+        return in_array($kind, self::KINDS, true)
+            && (bool) preg_match('/^'.$kind.'_[a-z0-9]+$/', $key);
+    }
+
     public static function is(string $key): bool
     {
-        return (bool) preg_match('/^(?:camp|topic|cat|sicha)_[a-z0-9]+$/', $key);
+        foreach (self::KINDS as $kind) {
+            if (self::isKind($kind, $key)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * A built-in page is always listed. A page added in Library is listed only
+     * while a page that was not added there still links to it.
+     *
+     * @param  array<string, true>  $reachable
+     */
+    public static function visible(string $key, array $reachable): bool
+    {
+        return ! self::is($key) || isset($reachable[$key]);
     }
 
     /** @param Collection<int, PageBlock>|null $blocks */
@@ -40,28 +66,19 @@ class StaffPages
     {
         if ($blocks === null) {
             $has = PageBlock::query()->where('site_id', $siteId)->where(function ($q) {
-                $q->whereRaw("block_key like 'camp!_%' escape '!'")
-                    ->orWhereRaw("block_key like 'topic!_%' escape '!'")
-                    ->orWhereRaw("block_key like 'cat!_%' escape '!'")
-                    ->orWhereRaw("block_key like 'sicha!_%' escape '!'");
+                self::whereStaffKey($q);
             })->exists();
             if (! $has) {
                 return [];
             }
             $blocks = PageBlock::query()->where('site_id', $siteId)->where(function ($q) {
-                $q->whereRaw("block_key like 'camp!_%' escape '!'")
-                    ->orWhereRaw("block_key like 'topic!_%' escape '!'")
-                    ->orWhereRaw("block_key like 'cat!_%' escape '!'")
-                    ->orWhereRaw("block_key like 'sicha!_%' escape '!'")
-                    ->orWhereRaw("html like '%data-go=\"camp!_%' escape '!'")
-                    ->orWhereRaw("html like '%data-go=\"topic!_%' escape '!'")
-                    ->orWhereRaw("html like '%data-go=\"cat!_%' escape '!'")
-                    ->orWhereRaw("html like '%data-go=\"sicha!_%' escape '!'");
+                self::whereStaffKey($q, true);
             })->get(['block_key', 'html']);
         }
         $points = [];
+        $kinds = implode('|', self::KINDS);
         foreach ($blocks as $block) {
-            if (preg_match_all('/data-go="((?:camp|topic|cat|sicha)_[a-z0-9]+)"/', $block->html, $m)) {
+            if (preg_match_all('/data-go="((?:'.$kinds.')_[a-z0-9]+)"/', $block->html, $m)) {
                 $points[$block->block_key] = array_values(array_unique($m[1]));
             }
         }
@@ -86,5 +103,19 @@ class StaffPages
         }
 
         return $reachable;
+    }
+
+    private static function whereStaffKey($query, bool $linkedHtml = false): void
+    {
+        foreach (self::KINDS as $i => $kind) {
+            $sql = "block_key like '{$kind}!_%' escape '!'";
+            $i === 0 ? $query->whereRaw($sql) : $query->orWhereRaw($sql);
+        }
+        if (! $linkedHtml) {
+            return;
+        }
+        foreach (self::KINDS as $kind) {
+            $query->orWhereRaw("html like '%data-go=\"{$kind}!_%' escape '!'");
+        }
     }
 }

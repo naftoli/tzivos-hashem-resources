@@ -13,7 +13,7 @@ class LibraryTopics
 
     public static function isStaffKey(string $key): bool
     {
-        return StaffPages::isTopic($key);
+        return StaffPages::isKind('topic', $key);
     }
 
     /**

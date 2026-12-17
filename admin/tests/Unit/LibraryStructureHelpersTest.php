@@ -3,8 +3,11 @@
 namespace Tests\Unit;
 
 use App\Support\Campaigns;
+use App\Support\Categories;
 use App\Support\HtmlText;
 use App\Support\LibraryTopics;
+use App\Support\Sichos;
+use App\Support\SitePages;
 use App\Support\StaffPages;
 use PHPUnit\Framework\TestCase;
 
@@ -37,22 +40,43 @@ class LibraryStructureHelpersTest extends TestCase
         );
     }
 
+    public function test_a_category_a_sicha_and_a_staff_page_use_the_same_shell(): void
+    {
+        $parent = '<section class="page"><div class="crumb"><div class="wrap"><button class="back" data-back="home">&#8592; Back<span class="bn"> to Resources</span></button><span class="csep"></span><button data-go="home">Resources</button><span class="sep">›</span><span>Topic</span></div></div><h2>Topic</h2></section>';
+        $this->assertSame(
+            '<section class="page" data-page="cat_abc"><div class="crumb"><div class="wrap"><button class="back" data-back="topic_x">&#8592; Back<span class="bn"> to Topic</span></button><span class="csep"></span><button data-go="home">Resources</button><span class="sep">›</span><button data-go="topic_x">Topic</button><span class="sep">›</span><span>Nested</span></div></div><div class="sec"><div class="wrap"><div class="sec-h"><div class="eyebrow">Topic</div><h2>Nested</h2><p>Line</p></div></div></div></section>',
+            Categories::childPage('cat_abc', 'Nested', 'Line', 'topic_x', 'Topic', $parent)
+        );
+        $this->assertSame(
+            '<section class="page" data-page="sicha_abc"><div class="crumb"><div class="wrap"><button class="back" data-back="hkT4">&#8592; Back<span class="bn"> to Topic</span></button><span class="csep"></span><button data-go="home">Resources</button><span class="sep">›</span><button data-go="hkT4">Topic</button><span class="sep">›</span><span>A title</span></div></div><div class="sec"><div class="wrap"><div class="sec-h"><div class="eyebrow">Hiskashrus · Sichos</div><h2>A title</h2><p>A line</p></div></div></div></section>',
+            Sichos::entryPage('sicha_abc', 'A title', 'A line', $parent)
+        );
+        $this->assertSame(
+            '<section class="page" data-page="page_abc12345"><div class="crumb"><div class="wrap"><button class="back" data-back="home">&#8592; Back<span class="bn"> to Resources</span></button><span class="csep"></span><button data-go="home">Resources</button><span class="sep">›</span><span>My Page</span></div></div><div class="sec"><div class="wrap"><div class="sec-h"><h2>My Page</h2><p>Hello</p></div></div></div></section>',
+            SitePages::shell('page_abc12345', 'My Page', 'Hello')
+        );
+    }
+
     public function test_staff_keys_are_only_the_library_prefixes(): void
     {
-        $this->assertTrue(StaffPages::isCampaign('camp_abc12345'));
+        $this->assertTrue(StaffPages::isKind('camp', 'camp_abc12345'));
         $this->assertTrue(Campaigns::isStaffKey('camp_abc12345'));
-        $this->assertFalse(StaffPages::isCampaign('campXabcd1234'));
+        $this->assertFalse(StaffPages::isKind('camp', 'campXabcd1234'));
         $this->assertFalse(Campaigns::isStaffKey('cHiskashrus'));
 
-        $this->assertTrue(StaffPages::isTopic('topic_abc12345'));
+        $this->assertTrue(StaffPages::isKind('topic', 'topic_abc12345'));
         $this->assertTrue(LibraryTopics::isStaffKey('topic_abc12345'));
-        $this->assertFalse(StaffPages::isTopic('topic_ABC'));
+        $this->assertFalse(StaffPages::isKind('topic', 'topic_ABC'));
+        $this->assertTrue(Categories::isStaffKey('cat_abc12345'));
+        $this->assertTrue(Sichos::isStaffKey('sicha_abc12345'));
         $this->assertFalse(StaffPages::is('home'));
+        $this->assertFalse(StaffPages::is('page_abc12345'));
 
         $reachable = ['camp_abc12345' => true];
         $this->assertTrue(StaffPages::visible('home', $reachable));
         $this->assertTrue(StaffPages::visible('camp_abc12345', $reachable));
         $this->assertFalse(StaffPages::visible('topic_abc12345', $reachable));
+        $this->assertFalse(StaffPages::visible('cat_abc12345', $reachable));
     }
 
     public function test_search_words_skip_hidden_code(): void

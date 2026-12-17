@@ -14,7 +14,7 @@ class Campaigns
 
     public static function isStaffKey(string $key): bool
     {
-        return StaffPages::isCampaign($key);
+        return StaffPages::isKind('camp', $key);
     }
 
     /**
@@ -79,15 +79,10 @@ class Campaigns
     public static function addSub(string $html, string $name, string $desc, string $go): string
     {
         [$name, $desc] = HtmlGrid::label($name, $desc, $go, 'A campaign needs a name.');
-        $html = self::ensureSubgrid($html);
+        $html = HtmlGrid::ensure($html, 'subgrid', 'sc', '<div class="subgrid"></div>', 'This page has no place to add a sub-campaign.');
         $grid = HtmlGrid::gridOrFail($html, 'subgrid', 'sc', 'This page has no place to add a sub-campaign.');
-        $button = '<button class="sc" data-go="'.HtmlGrid::attr($go).'"><b>'.HtmlGrid::esc($name).'</b>';
-        if ($desc !== '') {
-            $button .= '<span>'.HtmlGrid::esc($desc).'</span>';
-        }
-        $button .= '</button>';
 
-        return HtmlGrid::insert($html, $grid, $button);
+        return HtmlGrid::insert($html, $grid, HtmlGrid::namedButton('sc', $go, $name, $desc));
     }
 
     public static function removeCard(string $html, int $n): string
@@ -97,21 +92,7 @@ class Campaigns
 
     public static function removeSub(string $html, int $n): string
     {
-        $grid = HtmlGrid::grid($html, 'subgrid', 'sc');
-        if ($grid === null) {
-            throw new \InvalidArgumentException('That sub-campaign was not found.');
-        }
-        $html = HtmlGrid::remove($html, $grid, $n);
-        $left = HtmlGrid::grid($html, 'subgrid', 'sc');
-        if ($left === null || $left['items'] !== []) {
-            return $html;
-        }
-        $inner = substr($html, $left['open'], $left['close'] - $left['open']);
-        if (trim($inner) !== '') {
-            return $html;
-        }
-
-        return substr($html, 0, $left['start']).substr($html, $left['end']);
+        return HtmlGrid::removeEmpty($html, 'subgrid', 'sc', $n, 'That sub-campaign was not found.');
     }
 
     /** A new campaign page: the parent's breadcrumb, the name, and an empty place for sub-campaigns. */
@@ -125,7 +106,7 @@ class Campaigns
         }
         $eyebrow = $parentKey === 'campaign' ? 'Campaign' : $parentName;
 
-        return PageSection::page($key, self::crumb($parentHtml, $parentKey, $parentName, $name), $eyebrow, $name, $desc, '<div class="subgrid"></div>');
+        return PageSection::page($key, PageCrumb::bar($parentHtml, $parentKey, $parentName, $name), $eyebrow, $name, $desc, '<div class="subgrid"></div>');
     }
 
     /** @return array{name:string, desc:string, go:string} */
@@ -141,11 +122,7 @@ class Campaigns
     /** @return array{name:string, desc:string, go:string} */
     private static function sub(string $src): array
     {
-        return [
-            'name' => HtmlGrid::capture($src, '/<b>(.*?)<\/b>/s'),
-            'desc' => HtmlGrid::capture($src, '/<span(?:\s[^>]*)?>(.*?)<\/span>/s'),
-            'go' => HtmlGrid::buttonGo($src),
-        ];
+        return HtmlGrid::namedItem($src);
     }
 
     /**
@@ -160,48 +137,5 @@ class Campaigns
         }
 
         return array_map($parse, $pieces);
-    }
-
-    private static function ensureSubgrid(string $html): string
-    {
-        if (HtmlGrid::grid($html, 'subgrid', 'sc') !== null) {
-            return $html;
-        }
-        $at = HtmlGrid::wrapClose($html);
-        if ($at === null) {
-            throw new \InvalidArgumentException('This page has no place to add a sub-campaign.');
-        }
-
-        return substr($html, 0, $at).'<div class="subgrid"></div>'.substr($html, $at);
-    }
-
-    private static function crumb(string $parentHtml, string $parentKey, string $parentName, string $name): string
-    {
-        $fallback = PageSection::crumb(
-            PageSection::back($parentKey, $parentName)
-            .PageSection::CSEP
-            .PageSection::link('home', 'Resources')
-            .PageSection::SEP
-            .PageSection::link($parentKey, $parentName)
-            .PageSection::SEP
-            .PageSection::here($name)
-        );
-        if (! preg_match('/<div class="crumb"><div class="wrap">(.*?)<\/div><\/div>/s', $parentHtml, $m)) {
-            return $fallback;
-        }
-        $inner = $m[1];
-        $inner = preg_replace('/<button class="back" data-back="[^"]*">.*?<\/button>/s', PageSection::back($parentKey, $parentName), $inner, 1, $count);
-        if ($count !== 1) {
-            return $fallback;
-        }
-        $inner = preg_replace(
-            '/<span>([^<]*)<\/span>\s*$/',
-            '<button data-go="'.HtmlGrid::attr($parentKey).'">$1</button>'.PageSection::SEP.PageSection::here($name),
-            $inner,
-            1,
-            $count
-        );
-
-        return $count === 1 ? PageSection::crumb($inner) : $fallback;
     }
 }
