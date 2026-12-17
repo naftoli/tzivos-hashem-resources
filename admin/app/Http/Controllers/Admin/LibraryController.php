@@ -9,7 +9,9 @@ use App\Models\PageBlockRevision;
 use App\Support\Campaigns;
 use App\Support\Categories;
 use App\Support\CurrentSite;
+use App\Support\HtmlGrid;
 use App\Support\LibraryTopics;
+use App\Support\LibraryTree;
 use App\Support\Sichos;
 use App\Support\SitePages;
 use Illuminate\Http\Request;
@@ -44,35 +46,27 @@ class LibraryController extends Controller
                 }
                 $seenCats[$go] = true;
                 $bases[$go] = hash('sha256', $topicBlock->html);
-                $categoryTrees[$go] = $this->categoryNodes($siteId, $go, $topicBlock->html, 0, $seenCats, $bases);
+                $categoryTrees[$go] = LibraryTree::categories($siteId, $go, $topicBlock->html, $seenCats, $bases);
             }
         }
-        if ($campaign && Campaigns::cards($campaign->html) !== null) {
+        $hasCampaign = $campaign && Campaigns::cards($campaign->html) !== null;
+        if ($hasCampaign) {
             $bases['campaign'] = hash('sha256', $campaign->html);
-            $seen = [];
-            $nodes = $this->nodes($siteId, 'campaign', $campaign->html, 0, $seen, $bases, $this->demographicMap($siteId));
+            [$nodes, $childBases] = LibraryTree::of($siteId, $campaign->html, $this->demographicMap($siteId));
+            $bases = array_merge($bases, $childBases);
         }
         $sichosBlock = $this->block($siteId, Sichos::PAGE_KEY);
         $sichos = null;
         if ($sichosBlock) {
             $bases[Sichos::PAGE_KEY] = hash('sha256', $sichosBlock->html);
-            $sichos = [];
-            foreach (Sichos::entries($sichosBlock->html) as $i => $item) {
-                $child = $item['go'] !== '' ? $this->block($siteId, $item['go']) : null;
-                $page = $child?->page;
-                $sichos[] = $item + [
-                    'index' => $i,
-                    'edit' => $child && $page ? route('admin.pages.block', [$page, $child]) : null,
-                    'files' => $child && $page ? route('admin.pages.block.files', [$page, $child]) : null,
-                ];
-            }
+            $sichos = LibraryTree::withLinks($siteId, Sichos::entries($sichosBlock->html));
         }
 
         return view('admin.library.index', [
             'topics' => $topics,
             'nodes' => $nodes,
             'bases' => $bases,
-            'hasCampaign' => $campaign && Campaigns::cards($campaign->html) !== null,
+            'hasCampaign' => $hasCampaign,
             'categoryTrees' => $categoryTrees,
             'sichos' => $sichos,
         ]);
@@ -86,8 +80,7 @@ class LibraryController extends Controller
             'under' => ['nullable', 'string', 'max:200'],
             'base' => ['required', 'string', 'size:64'],
         ]);
-        $name = trim(preg_replace('/\s+/u', ' ', strip_tags($data['name'])) ?? '');
-        if ($name === '') {
+        if (HtmlGrid::typed($data['name']) === '') {
             return back()->withErrors(['name' => 'Type a name.'])->withInput();
         }
         $home = $this->block(CurrentSite::id(), 'home');
@@ -147,8 +140,7 @@ class LibraryController extends Controller
         if ($closed = $this->demographicsClosed($data['demographics'] ?? [])) {
             return $closed;
         }
-        $name = trim(preg_replace('/\s+/u', ' ', strip_tags($data['name'])) ?? '');
-        if ($name === '') {
+        if (HtmlGrid::typed($data['name']) === '') {
             return back()->withErrors(['name' => 'Type a name.'])->withInput();
         }
         $parent = $this->parentBlock($data['parent']);
@@ -249,8 +241,7 @@ class LibraryController extends Controller
             'description' => ['nullable', 'string', 'max:200'],
             'base' => ['required', 'string', 'size:64'],
         ]);
-        $name = trim(preg_replace('/\s+/u', ' ', strip_tags($data['name'])) ?? '');
-        if ($name === '') {
+        if (HtmlGrid::typed($data['name']) === '') {
             return back()->withErrors(['name' => 'Type a name.'])->withInput();
         }
         $parent = $this->categoryParent($data['parent']);
@@ -307,8 +298,7 @@ class LibraryController extends Controller
             'description' => ['nullable', 'string', 'max:200'],
             'base' => ['required', 'string', 'size:64'],
         ]);
-        $name = trim(preg_replace('/\s+/u', ' ', strip_tags($data['name'])) ?? '');
-        if ($name === '') {
+        if (HtmlGrid::typed($data['name']) === '') {
             return back()->withErrors(['name' => 'Type a title.'])->withInput();
         }
         $parent = $this->block(CurrentSite::id(), Sichos::PAGE_KEY);
@@ -376,29 +366,11 @@ class LibraryController extends Controller
             return Campaigns::cards($block->html) !== null ? $block : null;
         }
         $campaign = $this->block($siteId, 'campaign');
-        if (! $campaign) {
+        if (! $campaign || ! LibraryTree::contains($siteId, $campaign->html, $key)) {
             return null;
         }
-        $seen = [];
-        $bases = [];
-        $nodes = $this->nodes($siteId, 'campaign', $campaign->html, 0, $seen, $bases, $this->demographicMap($siteId));
 
-        return $this->allowed($key, $nodes) ? $block : null;
-    }
-
-    /** @param array<int, array<string, mixed>> $nodes */
-    private function allowed(string $key, array $nodes): bool
-    {
-        foreach ($nodes as $n) {
-            if ($n['go'] === $key && $n['has_block']) {
-                return true;
-            }
-            if ($this->allowed($key, $n['children'])) {
-                return true;
-            }
-        }
-
-        return false;
+        return $block;
     }
 
     /** A library topic, a staff page, or a category already under one of those. */
@@ -470,92 +442,6 @@ class LibraryController extends Controller
         }
 
         return false;
-    }
-
-    /**
-     * @param  array<string, true>  $seen
-     * @param  array<string, string>  $bases
-     * @return array<int, array<string, mixed>>
-     */
-    private function categoryNodes(int $siteId, string $parentKey, string $html, int $depth, array &$seen, array &$bases): array
-    {
-        if ($depth > 40) {
-            return [];
-        }
-        $out = [];
-        foreach (Categories::items($html) as $i => $item) {
-            $go = $item['go'];
-            $block = null;
-            $children = [];
-            if ($go !== '' && ! isset($seen[$go])) {
-                $seen[$go] = true;
-                $block = $this->block($siteId, $go);
-                if ($block) {
-                    $bases[$go] = hash('sha256', $block->html);
-                    $children = $this->categoryNodes($siteId, $go, $block->html, $depth + 1, $seen, $bases);
-                }
-            }
-            $page = $block?->page;
-            $out[] = [
-                'name' => $item['name'] !== '' ? $item['name'] : $go,
-                'desc' => $item['desc'],
-                'go' => $go,
-                'index' => $i,
-                'depth' => $depth,
-                'parent' => $parentKey,
-                'staff' => Categories::isStaffKey($go),
-                'has_block' => $block !== null,
-                'edit' => $block && $page ? route('admin.pages.block', [$page, $block]) : null,
-                'files' => $block && $page ? route('admin.pages.block.files', [$page, $block]) : null,
-                'children' => $children,
-            ];
-        }
-
-        return $out;
-    }
-
-    /**
-     * @param  array<string, true>  $seen
-     * @param  array<string, string>  $bases
-     * @param  array<string, list<string>>  $demographics
-     * @return array<int, array<string, mixed>>
-     */
-    private function nodes(int $siteId, string $parentKey, string $html, int $depth, array &$seen, array &$bases, array $demographics): array
-    {
-        if ($depth > 40) {
-            return [];
-        }
-        $items = $parentKey === 'campaign' ? (Campaigns::cards($html) ?? []) : Campaigns::subs($html);
-        $out = [];
-        foreach ($items as $i => $item) {
-            $go = $item['go'];
-            $block = null;
-            $children = [];
-            if ($go !== '' && ! isset($seen[$go])) {
-                $seen[$go] = true;
-                $block = $this->block($siteId, $go);
-                if ($block) {
-                    $bases[$go] = hash('sha256', $block->html);
-                    $children = $this->nodes($siteId, $go, $block->html, $depth + 1, $seen, $bases, $demographics);
-                }
-            }
-            $page = $block?->page;
-            $out[] = [
-                'name' => $item['name'] !== '' ? $item['name'] : $go,
-                'desc' => $item['desc'],
-                'go' => $go,
-                'index' => $i,
-                'depth' => $depth,
-                'parent' => $parentKey,
-                'staff' => Campaigns::isStaffKey($go),
-                'has_block' => $block !== null,
-                'edit' => $block && $page ? route('admin.pages.block', [$page, $block]) : null,
-                'demographics' => $go !== '' ? ($demographics[$go] ?? []) : [],
-                'children' => $children,
-            ];
-        }
-
-        return $out;
     }
 
     /** @param  list<string>|null  $demographics  Set for a new campaign. Null leaves ticks untouched (topics, removes). */

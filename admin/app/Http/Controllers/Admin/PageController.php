@@ -9,10 +9,12 @@ use App\Models\PageBlockRevision;
 use App\Support\AutoWeekFields;
 use App\Support\Categories;
 use App\Support\CurrentSite;
+use App\Support\HtmlGrid;
 use App\Support\HtmlLayout;
 use App\Support\HtmlMove;
 use App\Support\HtmlText;
 use App\Support\LibraryTopics;
+use App\Support\LibraryTree;
 use App\Support\PageSections;
 use App\Support\RallyBoxes;
 use App\Support\SitePages;
@@ -38,14 +40,20 @@ class PageController extends Controller
         $blocks = $page->blocks()->get();
         if ($blocks->contains(fn (PageBlock $b) => StaffPages::is($b->block_key))) {
             $onSite = StaffPages::reachable($page->site_id);
-            $blocks = $blocks->filter(fn (PageBlock $b) => ! StaffPages::is($b->block_key) || isset($onSite[$b->block_key]))->values();
+            $blocks = $blocks->filter(fn (PageBlock $b) => StaffPages::visible($b->block_key, $onSite))->values();
         }
         if ($q !== '') {
             $blocks = $blocks->filter(fn (PageBlock $b) => stripos($b->block_key, $q) !== false
                 || stripos((string) $b->heading(), $q) !== false)->values();
         }
 
-        return view('admin.pages.show', compact('page', 'blocks', 'q'));
+        return view('admin.pages.show', [
+            'page' => $page,
+            'blocks' => $blocks,
+            'q' => $q,
+            'allPages' => Page::where('site_id', $page->site_id)->orderBy('position')->get(['slug']),
+            'total' => $page->blocks()->count(),
+        ]);
     }
 
     /** Search the words of every part (and part names/headings). */
@@ -62,12 +70,12 @@ class PageController extends Controller
             $onSite = StaffPages::reachable($siteId);
             $ids = PageBlock::where('site_id', $siteId)->where(fn ($w) => $w->where('block_key', 'like', $like)->orWhere('html', 'like', $like))
                 ->get(['id', 'page_id', 'block_key', 'position'])
-                ->reject(fn ($r) => StaffPages::is($r->block_key) && ! isset($onSite[$r->block_key]))
+                ->filter(fn ($r) => StaffPages::visible($r->block_key, $onSite))
                 ->sortBy(fn ($r) => [$order[$r->page_id] ?? 0, $r->position])
                 ->pluck('id');
             foreach ($ids->chunk(25) as $chunk) {
                 foreach (PageBlock::whereIn('id', $chunk)->get()->sortBy(fn ($b) => $chunk->search($b->id)) as $b) {
-                    $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(preg_replace('/<(template|script|style)\b.*?<\/\1>/is', ' ', $b->html)), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+                    $text = HtmlText::words($b->html);
                     $pos = mb_stripos($text, $q);
                     if ($pos === false && mb_stripos($b->block_key, $q) === false) {
                         continue; // only matched inside the code, not the words
@@ -117,8 +125,7 @@ class PageController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:200'],
         ]);
-        $name = trim(preg_replace('/\s+/u', ' ', strip_tags($data['name'])) ?? '');
-        if ($name === '') {
+        if (HtmlGrid::typed($data['name']) === '') {
             return back()->withErrors(['name' => 'Type a name.'])->withInput();
         }
         $siteId = CurrentSite::id();
@@ -201,8 +208,7 @@ class PageController extends Controller
         if ($stale = $this->stale($block, $data['base'], 'sections')) {
             return $stale;
         }
-        $title = trim(preg_replace('/\s+/u', ' ', strip_tags($data['title'])) ?? '');
-        if ($title === '') {
+        if (HtmlGrid::typed($data['title']) === '') {
             return back()->withErrors(['title' => 'Type a heading.'])->withInput();
         }
         try {
@@ -241,8 +247,7 @@ class PageController extends Controller
         if ($stale = $this->stale($block, $data['base'], 'sections')) {
             return $stale;
         }
-        $name = trim(preg_replace('/\s+/u', ' ', strip_tags($data['name'])) ?? '');
-        if ($name === '') {
+        if (HtmlGrid::typed($data['name']) === '') {
             return back()->withErrors(['name' => 'Type a name.'])->withInput();
         }
         $key = $this->freshKey($block->site_id, 'cat_');
@@ -342,7 +347,7 @@ class PageController extends Controller
             'suggested' => ['nullable', 'boolean'],
             'base' => ['required', 'string'],
         ]);
-        if ($stale = $this->staleRally($block, $data['base'])) {
+        if ($stale = $this->stale($block, $data['base'], 'rally')) {
             return $stale;
         }
         try {
@@ -359,7 +364,7 @@ class PageController extends Controller
     {
         abort_unless($block->page_id === $page->id, 404);
         $data = $request->validate(['base' => ['required', 'string']]);
-        if ($stale = $this->staleRally($block, $data['base'])) {
+        if ($stale = $this->stale($block, $data['base'], 'rally')) {
             return $stale;
         }
         try {
@@ -369,15 +374,6 @@ class PageController extends Controller
         }
 
         return $this->store($request, $page, $block, $html, false, 'Box deleted.');
-    }
-
-    private function staleRally(PageBlock $block, string $base)
-    {
-        if (! hash_equals(hash('sha256', $block->html), $base)) {
-            return back()->withErrors(['rally' => 'This part was changed by someone else since you opened it. Nothing was changed. Reload the page and try again.']);
-        }
-
-        return null;
     }
 
     private function store(Request $request, Page $page, PageBlock $block, string $html, bool $code, string $saved = 'Saved.')
@@ -397,20 +393,7 @@ class PageController extends Controller
     /** @return array<int, array<string, mixed>> */
     private function categoryLinks(PageBlock $block): array
     {
-        $out = [];
-        foreach (Categories::items($block->html) as $i => $item) {
-            $child = $item['go'] !== ''
-                ? PageBlock::query()->where('site_id', $block->site_id)->where('block_key', $item['go'])->first()
-                : null;
-            $owner = $child?->page;
-            $out[] = $item + [
-                'index' => $i,
-                'edit' => $child && $owner ? route('admin.pages.block', [$owner, $child]) : null,
-                'files' => $child && $owner ? route('admin.pages.block.files', [$owner, $child]) : null,
-            ];
-        }
-
-        return $out;
+        return LibraryTree::withLinks($block->site_id, Categories::items($block->html));
     }
 
     private function saveChild(Request $request, PageBlock $parent, string $html, string $key, string $pageHtml): void
