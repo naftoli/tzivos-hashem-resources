@@ -1,8 +1,6 @@
 {{-- Shared by "Upload" and "Edit": page on the site, and who can see the file. Needs $perms; $upload when editing. --}}
 @php
     $roleNames = \App\Models\User::ROLES;
-    $modes = \App\Models\UploadPermission::MODES;
-    $months = \App\Support\HebrewDate::MONTHS;
     $old = old('perm');
     $val = function ($role, ...$path) use ($perms, $old) {
         $v = $old !== null ? ($old[$role] ?? []) : $perms[$role];
@@ -40,52 +38,73 @@
 
 <div class="field">
     <label>Who can see it</label>
-    <div class="perm-list">
-        @foreach ($roleNames as $role => $label)
-            <div class="perm @if ($isOn($role)) on @endif" data-role="{{ $role }}">
-                <label class="perm-name">
-                    <input type="checkbox" name="perm[{{ $role }}][on]" value="1" @checked($isOn($role)) @disabled($role === 'hq_admin')>
-                    {{ $label }}
-                </label>
-                @if ($role === 'hq_admin')
-                    <div class="perm-when"><span class="pill blue">Always</span> <span class="hint">HQ admin can always see every file.</span></div>
-                @else
+    <div class="acc">
+        <div class="sched" data-sched>
+            <div class="sched-tools">
+                <span class="acc-l">Each role</span>
+                <button type="button" class="sched-apply" data-apply>Apply to all roles</button>
+            </div>
+            @php $blank = \App\Support\DateWindow::fields(null, 'secular'); @endphp
+            <div class="sched-source" data-apply-source>
+                <span class="sched-check"></span>
+                <span class="sched-role">Same dates</span>
+                @foreach (['start' => 'From', 'end' => 'Until'] as $which => $wLabel)
+                    @include('admin.files._when', [
+                        'which' => $which,
+                        'label' => $wLabel,
+                        'fields' => $blank,
+                        'secularType' => 'date',
+                        'timeAlways' => true,
+                        'names' => [
+                            'kind' => 'apply['.$which.'][kind]',
+                            'at' => 'apply['.$which.'][date]',
+                            'hd' => 'apply['.$which.'][hd]',
+                            'hm' => 'apply['.$which.'][hm]',
+                            'hy' => 'apply['.$which.'][hy]',
+                            'time' => 'apply['.$which.'][time]',
+                        ],
+                    ])
+                @endforeach
+            </div>
+            @foreach ($roleNames as $role => $label)
+                <div class="perm sched-row @if ($isOn($role)) on @endif" data-role="{{ $role }}" data-role-row>
+                    <label class="sched-check">
+                        <input type="checkbox" name="perm[{{ $role }}][on]" value="1" @checked($isOn($role)) @disabled($role === 'hq_admin') aria-label="{{ $label }}">
+                        @if ($role === 'hq_admin')<input type="hidden" name="perm[{{ $role }}][on]" value="1">@endif
+                    </label>
+                    <span class="sched-role">{{ $label }}@if ($role === 'hq_admin')<span class="sched-note">Leave the dates empty to see it at any time</span>@endif</span>
                     <div class="perm-when">
-                        <select name="perm[{{ $role }}][mode]" class="mode">
-                            @foreach ($modes as $m => $mLabel)
-                                <option value="{{ $m }}" @selected(($val($role, 'mode') ?? 'always') === $m)>{{ $mLabel }}</option>
-                            @endforeach
-                        </select>
-                        @foreach (['start' => 'Starts', 'end' => 'Ends'] as $which => $wLabel)
-                            @php $kind = $val($role, $which, 'kind') ?? 'secular'; @endphp
-                            <div class="when {{ $which }}" data-which="{{ $which }}">
-                                <span class="when-label">{{ $wLabel }}</span>
-                                <span class="kind">
-                                    <label><input type="radio" name="perm[{{ $role }}][{{ $which }}][kind]" value="secular" @checked($kind !== 'hebrew')> Secular date</label>
-                                    <label><input type="radio" name="perm[{{ $role }}][{{ $which }}][kind]" value="hebrew" @checked($kind === 'hebrew')> Hebrew date</label>
-                                </span>
-                                <span class="secular"><input type="date" name="perm[{{ $role }}][{{ $which }}][date]" value="{{ $val($role, $which, 'date') }}"></span>
-                                <span class="hebrew">
-                                    <select name="perm[{{ $role }}][{{ $which }}][hd]" class="hd" aria-label="Hebrew day">
-                                        <option value="">Day</option>
-                                        @for ($d = 1; $d <= 30; $d++)<option value="{{ $d }}" @selected((int) $val($role, $which, 'hd') === $d)>{{ $d }}</option>@endfor
-                                    </select>
-                                    <select name="perm[{{ $role }}][{{ $which }}][hm]" class="hm" aria-label="Hebrew month">
-                                        <option value="">Month</option>
-                                        @foreach ($months as $n => $mName)<option value="{{ $n }}" @selected((int) $val($role, $which, 'hm') === $n)>{{ $n === 7 ? 'Adar / Adar II' : $mName }}</option>@endforeach
-                                    </select>
-                                    <input type="number" name="perm[{{ $role }}][{{ $which }}][hy]" class="hy" value="{{ $val($role, $which, 'hy') }}" placeholder="Year (5787)" min="5600" max="6000" style="width:110px" aria-label="Hebrew year">
-                                    <span class="heb-out"></span>
-                                </span>
-                                <span class="time"><input type="time" name="perm[{{ $role }}][{{ $which }}][time]" value="{{ $val($role, $which, 'time') ?? ($which === 'start' ? '00:00' : '23:59') }}"> <span class="hint">New York time</span></span>
-                            </div>
+                        @foreach (['start' => 'From', 'end' => 'Until'] as $which => $wLabel)
+                            @include('admin.files._when', [
+                                'which' => $which,
+                                'label' => $wLabel,
+                                'secularType' => 'date',
+                                'timeAlways' => true,
+                                'fields' => [
+                                    'kind' => $val($role, $which, 'kind') ?: 'secular',
+                                    'date' => $val($role, $which, 'date') ?? '',
+                                    'secular' => '',
+                                    'time' => $val($role, $which, 'time') ?? '',
+                                    'hd' => $val($role, $which, 'hd'),
+                                    'hm' => $val($role, $which, 'hm'),
+                                    'hy' => $val($role, $which, 'hy'),
+                                ],
+                                'names' => [
+                                    'kind' => 'perm['.$role.']['.$which.'][kind]',
+                                    'at' => 'perm['.$role.']['.$which.'][date]',
+                                    'hd' => 'perm['.$role.']['.$which.'][hd]',
+                                    'hm' => 'perm['.$role.']['.$which.'][hm]',
+                                    'hy' => 'perm['.$role.']['.$which.'][hy]',
+                                    'time' => 'perm['.$role.']['.$which.'][time]',
+                                ],
+                            ])
                         @endforeach
                     </div>
-                @endif
-            </div>
-        @endforeach
+                </div>
+            @endforeach
+        </div>
+        <div class="hint">Roles that aren't checked can't see the file. A checked role with no dates can see it at any time. Each role can have its own From and Until.</div>
     </div>
-    <div class="hint">Levels that aren't checked can't see the file. Each checked level gets its own time setting.</div>
 </div>
 
 {{-- "Open site": browse the site's pages and click where the file goes --}}
@@ -109,21 +128,10 @@
     .url-check { margin-top: 6px; font-weight: 500; font-size: 12.5px; min-height: 18px; }
     .url-check.good { color: #1bc5bd; }
     .url-check.bad { color: #f64e60; }
-    .perm-list { border: 1px solid var(--line); border-radius: 8px; }
-    .perm { display: flex; gap: 14px; padding: 12px 14px; border-top: 1px solid var(--line); align-items: flex-start; flex-wrap: wrap; }
-    .perm:first-child { border-top: 0; }
-    .perm-name { width: 170px; margin: 6px 0 0; font-weight: 600; display: flex; gap: 8px; align-items: center; }
-    .perm-when { flex: 1; min-width: 300px; }
+    @include('admin.files._access_css')
+    .perm-when { display: contents; }
     .perm:not(.on) .perm-when { display: none; }
-    .perm-when .mode { height: 32px; }
-    .when { display: none; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 8px; }
-    .when.show { display: flex; }
-    .when-label { width: 46px; font-weight: 600; color: #7e8299; }
-    .when .kind label { display: inline-flex; gap: 4px; align-items: center; margin: 0 8px 0 0; font-weight: 400; }
-    .when input[type=date], .when input[type=time], .when select, .when input[type=number] { height: 32px; }
-    .when:not(.heb) .hebrew, .when.heb .secular { display: none; }
-    .heb-out { color: #1bc5bd; font-size: 12px; font-weight: 500; }
-    .heb-out.bad { color: #f64e60; }
+    .sched-row.perm { border-top: 1px solid #f3f4f7; }
     .picker { position: fixed; inset: 0; z-index: 200; background: rgba(30, 30, 45, .55); display: flex; padding: 28px; }
     .picker[hidden] { display: none; }
     .picker-box { background: #fff; border-radius: 10px; flex: 1; display: flex; flex-direction: column; overflow: hidden; }
@@ -154,30 +162,13 @@
     urlIn.addEventListener('input', () => { blockIn.value = ''; clearTimeout(timer); timer = setTimeout(check, 300); });
     check();
 
-    // --- who can see it ---
+    // --- who can see it: hide a role's dates until it is checked ---
     document.querySelectorAll('.perm').forEach(row => {
-        const box = row.querySelector('input[type=checkbox]'), mode = row.querySelector('.mode');
-        if (!mode) return;
-        const show = () => {
-            row.classList.toggle('on', box.checked);
-            row.querySelector('.when.start').classList.toggle('show', ['start', 'limited'].includes(mode.value));
-            row.querySelector('.when.end').classList.toggle('show', ['end', 'limited'].includes(mode.value));
-        };
-        box.addEventListener('change', show); mode.addEventListener('change', show); show();
-        row.querySelectorAll('.when').forEach(w => {
-            const heb = () => { w.classList.toggle('heb', w.querySelector('input[value=hebrew]').checked); conv(); };
-            const outH = w.querySelector('.heb-out');
-            const conv = () => {
-                const d = w.querySelector('.hd').value, m = w.querySelector('.hm').value, y = w.querySelector('.hy').value;
-                if (!w.classList.contains('heb') || !d || !m || !y) { outH.textContent = ''; return; }
-                fetch(@json(route('admin.uploads.hebrew')) + `?d=${d}&m=${m}&y=${y}`, { headers: { Accept: 'application/json' } }).then(r => r.json()).then(j => {
-                    outH.className = 'heb-out' + (j.ok ? '' : ' bad'); outH.textContent = j.ok ? '= ' + j.label : j.message;
-                }).catch(() => {});
-            };
-            w.querySelectorAll('input[type=radio]').forEach(r => r.addEventListener('change', heb));
-            w.querySelectorAll('.hd,.hm,.hy').forEach(el => el.addEventListener('change', conv));
-            heb();
-        });
+        const box = row.querySelector('input[type=checkbox]');
+        if (!box || box.disabled) return;
+        const show = () => row.classList.toggle('on', box.checked);
+        box.addEventListener('change', show);
+        show();
     });
 
     // --- "Open site" picker: shows the site's pages from this admin, buttons go to other pages ---

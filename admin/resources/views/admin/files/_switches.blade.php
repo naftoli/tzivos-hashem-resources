@@ -106,13 +106,14 @@
                             $rule = $own ?? ($rules['feature:'.$it['id']] ?? null);
                         @endphp
                         <div class="wk-row" data-week-row="{{ $wk }}">
+                            <label class="wk-select"><input type="checkbox" data-pick data-part="{{ implode(' ', $w['parts']) }}" aria-label="Select"><span>Select</span></label>
+                            <div class="wk-row-main">
                             <div class="wk-row-head">
                                 <button type="button" class="wk-tile" role="switch" aria-label="{{ $w['name'] }}" data-week="{{ $wk }}">
                                     <span class="wk-tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
                                     <span class="wk-name">{{ $w['name'] }}</span>
                                 </button>
-                                <label class="wk-pick"><input type="checkbox" data-pick data-part="{{ implode(' ', $w['parts']) }}"> Tick</label>
-                                @if ($own)<span class="fx-pill limited">Own setting</span>@else<span class="fx-pill muted">Uses the broader settings</span>@endif
+                                @include('admin.files._badge', ['rule' => $own, 'removed' => (bool) $own?->removed, 'removedText' => 'Closed', 'plainLabel' => 'Own setting', 'emptyLabel' => 'Inherited', 'emptyClass' => 'muted'])
                             </div>
                             <form method="POST" action="{{ route('admin.files.update') }}" class="wk-row-form">
                                 @csrf
@@ -134,6 +135,7 @@
                                     </form>
                                 @endforeach
                             @endif
+                            </div>
                         </div>
                     @endforeach
                 </div>
@@ -305,7 +307,8 @@
                 i.type = 'hidden'; i.name = 'keys[]'; i.value = k;
                 keys.appendChild(i);
             }));
-            count.textContent = on.length ? on.length + (on.length === 1 ? ' week ticked' : ' weeks ticked') : 'No weeks ticked';
+            box.classList.toggle('is-on', on.length > 0);
+            count.textContent = on.length ? on.length + (on.length === 1 ? ' week selected' : ' weeks selected') : 'No weeks selected';
             form.querySelector('.acc-save').disabled = on.length === 0;
             all.checked = on.length > 0 && on.length === picks().length;
         };

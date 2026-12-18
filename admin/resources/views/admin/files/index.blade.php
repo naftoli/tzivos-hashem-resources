@@ -10,28 +10,27 @@
         @include('admin.files._switches_css')
 
         /* hero */
-        .fx-hero { position: relative; overflow: hidden; border-radius: 16px; padding: 26px 28px 22px; margin-bottom: 18px; color: #fff; background: radial-gradient(circle at 85% -20%, rgba(99,102,241,.55) 0%, rgba(99,102,241,0) 55%), radial-gradient(circle at 105% 120%, rgba(20,184,166,.35) 0%, rgba(20,184,166,0) 50%), linear-gradient(135deg, #151828 0%, #1f2340 60%, #262b52 100%); box-shadow: 0 10px 30px rgba(21,24,40,.18); }
-        .fx-hero-top { display: flex; align-items: center; gap: 16px; }
-        .fx-hero-icon { display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 14px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16); flex-shrink: 0; }
-        .fx-hero-icon svg { width: 26px; height: 26px; }
-        .fx-hero h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: .01em; }
-        .fx-hero-lead { margin: 4px 0 0; color: #c3c7e6; font-size: 13px; line-height: 1.55; max-width: 860px; }
-        .fx-help { margin-top: 16px; border-top: 1px solid rgba(255,255,255,.12); padding-top: 12px; }
-        .fx-help > summary { list-style: none; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; font-size: 12.5px; color: #e0e2ff; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.08); user-select: none; transition: background .15s; }
+        .fx-hero { border-radius: 16px; padding: 22px 24px 18px; margin-bottom: 18px; color: #1c1e2a; background: #fff; border: 1px solid #e6e8ef; }
+        .fx-hero-top { display: flex; align-items: flex-start; gap: 16px; }
+        .fx-hero-icon { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; background: #1e1e2d; color: #fff; flex-shrink: 0; }
+        .fx-hero-icon svg { width: 22px; height: 22px; }
+        .fx-hero h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.02em; color: #1c1e2a; }
+        .fx-hero-lead { margin: 6px 0 0; color: #5c6172; font-size: 13px; line-height: 1.6; max-width: 820px; }
+        .fx-help { margin-top: 14px; }
+        .fx-help > summary { list-style: none; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; font-size: 12.5px; color: #3f4254; padding: 6px 0; user-select: none; }
         .fx-help > summary::-webkit-details-marker { display: none; }
-        .fx-help > summary:hover { background: rgba(255,255,255,.14); }
         .fx-help > summary svg { width: 15px; height: 15px; transition: transform .2s; }
         .fx-help[open] > summary svg { transform: rotate(180deg); }
-        .fx-help-body { margin-top: 12px; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
-        .fx-help-body p { margin: 0; padding: 12px 14px; border-radius: 10px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); color: #d4d7f0; line-height: 1.55; font-size: 12.5px; }
-        .fx-help-body b { color: #fff; }
+        .fx-help-body { margin-top: 8px; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+        .fx-help-body p { margin: 0; padding: 12px 14px; border-radius: 10px; background: #f7f8fb; border: 1px solid #eef0f4; color: #5c6172; line-height: 1.55; font-size: 12.5px; }
+        .fx-help-body b { color: #1c1e2a; }
 
         /* tabs */
-        .fx-tabs { display: inline-flex; gap: 4px; padding: 5px; margin-bottom: 18px; border-radius: 14px; background: #fff; box-shadow: var(--fx-shadow); border: 1px solid #eceef5; max-width: 100%; overflow-x: auto; }
-        .fx-tab { display: inline-flex; align-items: center; gap: 10px; height: 42px; padding: 0 18px; border: 0; border-radius: 10px; background: transparent; color: #5e6278; font: inherit; font-weight: 600; font-size: 13.5px; cursor: pointer; white-space: nowrap; transition: background .15s, color .15s; }
-        .fx-tab svg { width: 17px; height: 17px; }
-        .fx-tab:hover { color: var(--fx-ink); background: #f4f5fa; }
-        .fx-tab[aria-selected="true"] { background: var(--fx-navy); color: #fff; box-shadow: 0 4px 12px rgba(21,24,40,.2); }
+        .fx-tabs { display: inline-flex; gap: 2px; padding: 3px; margin-bottom: 20px; border-radius: 12px; background: #eceef3; border: 0; max-width: 100%; overflow-x: auto; }
+        .fx-tab { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border: 0; border-radius: 9px; background: transparent; color: #5c6172; font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; white-space: nowrap; }
+        .fx-tab svg { width: 16px; height: 16px; }
+        .fx-tab:hover { color: var(--fx-ink); }
+        .fx-tab[aria-selected="true"] { background: #fff; color: #1c1e2a; box-shadow: 0 1px 2px rgba(21,24,40,.08); }
         .fx-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; background: #eef0f6; color: #5e6278; font-size: 11px; font-weight: 600; }
         .fx-tab[aria-selected="true"] .fx-badge { background: rgba(255,255,255,.16); color: #fff; }
         .fx-panel[hidden] { display: none; }
@@ -137,9 +136,9 @@
         <details class="fx-help">
             <summary>How visibility rules work <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></summary>
             <div class="fx-help-body">
-                <p><b>Which setting wins:</b> a setting on a single file wins over everything. Next comes a feature in one week. Otherwise the whole Hachayol and the whole feature both count: a person must be allowed by both. HQ admin always sees everything.</p>
-                <p><b>On / off:</b> Full and each feature also have a switch. Turning a switch off hides it on the site for everyone, without unticking who can see it. Full off hides every Hachayol and turns every feature off with it (Full on turns them all back on); a feature off hides that feature. Sections that are only in some weeks (like Tanya Baal Peh) have their own switch too. Choose weeks sets which weeks it shows.</p>
-                <p>All levels ticked and no dates means everyone, at any time.</p>
+                <p><b>Which setting wins:</b> a setting on a single file wins over everything. Next comes a feature in one week. Otherwise the whole Hachayol and the whole feature both count: a person must be allowed by both. HQ admin always sees everything, unless that role has its own dates.</p>
+                <p><b>On / off:</b> Full and each feature also have a switch. Turning a switch off hides it on the site for everyone, without changing who can see it. Full off hides every Hachayol and turns every feature off with it (Full on turns them all back on); a feature off hides that feature. Sections that are only in some weeks (like Tanya Baal Peh) have their own switch too. Choose weeks sets which weeks it shows.</p>
+                <p>Each role has its own From and Until. A checked role with no dates can see it at any time. All roles checked and no dates means everyone, at any time.</p>
             </div>
         </details>
     </section>
@@ -168,7 +167,7 @@
                         <span class="sw-ico">{!! $svgDoc !!}</span>
                         <div class="fx-title"><span class="fname">{{ $feature['name'] }}</span><span class="fsub">{{ $feature['weeks'] }} week(s)</span></div>
                         <div class="fx-meta">
-                            @if ($gone)<span class="fx-pill removed">Closed</span>@elseif ($rule)<span class="fx-pill limited">Limited</span>@else<span class="fx-pill everyone">Everyone</span>@endif
+                            @include('admin.files._badge', ['rule' => $rule, 'removed' => $gone, 'removedText' => 'Closed', 'plainLabel' => 'Limited', 'emptyLabel' => 'Everyone', 'emptyClass' => 'everyone'])
                             @include('admin.files._remove', ['action' => route('admin.files.remove'), 'restore' => route('admin.files.restore'), 'closable' => true, 'removed' => $gone, 'name' => $feature['name'].' (all weeks)', 'fields' => ['scope' => 'feature', 'key' => $key]])
                         </div>
                     </div>
@@ -197,7 +196,7 @@
                     <span class="fx-num">#{{ $issue['num'] }}</span>
                     <div class="fx-title"><span class="fname">{{ $issue['label'] }}</span></div>
                     <div class="fx-meta">
-                        @if ($gone)<span class="fx-pill removed">Removed from the site</span>@elseif ($rule)<span class="fx-pill limited">Limited</span>@else<span class="fx-pill everyone">Everyone</span>@endif
+                        @include('admin.files._badge', ['rule' => $rule, 'removed' => $gone, 'removedText' => 'Removed from the site', 'plainLabel' => 'Limited', 'emptyLabel' => 'Everyone', 'emptyClass' => 'everyone'])
                         @if ($issue['bar'])<span class="fx-chip">{!! $svgDoc !!}<code>{{ rawurldecode($issue['bar']['href']) }}</code></span>@endif
                         @include('admin.files._remove', ['action' => route('admin.files.remove'), 'restore' => route('admin.files.restore'), 'removed' => $gone, 'name' => $issue['label'], 'fields' => ['scope' => 'issue', 'key' => $issue['num']]])
                     </div>
@@ -223,7 +222,7 @@
                                         <span class="fsub">{{ $part['title'] }}</span>
                                     </div>
                                     <div class="fx-meta">
-                                        @if ($pgone)<span class="fx-pill removed">Closed</span>@elseif ($prule)<span class="fx-pill limited">Own setting</span>@else<span class="fx-pill muted">Uses the broader settings</span>@endif
+                                        @include('admin.files._badge', ['rule' => $prule, 'removed' => $pgone, 'removedText' => 'Closed', 'plainLabel' => 'Own setting', 'emptyLabel' => 'Inherited', 'emptyClass' => 'muted'])
                                         <a class="fx-link" href="{{ route('admin.pages.block.files', [$part['block']->page, $part['block']]) }}">Single files →</a>
                                         @include('admin.files._remove', ['action' => route('admin.files.remove'), 'restore' => route('admin.files.restore'), 'closable' => true, 'removed' => $pgone, 'name' => $pname, 'fields' => ['scope' => 'part', 'key' => $part['key']]])
                                     </div>
@@ -275,7 +274,7 @@
                                 <td><div class="fname">{{ $row['file']['label'] !== '' ? $row['file']['label'] : basename($row['file']['path']) }}</div><div class="fsub">{{ $row['file']['kind'] === 'image' ? 'Picture' : $row['file']['path'] }}</div></td>
                                 <td>{{ $row['block']->page->slug }} / {{ $row['block']->block_key }}</td>
                                 <td class="acts"><div class="fx-acts">
-                                    @if ($row['removed'])<span class="fx-pill removed">Removed</span>@endif
+                                    @if ($row['removed'])<span class="fx-pill removed">Hidden</span>@endif
                                     <a class="btn light" href="{{ route('admin.pages.block.files', [$row['block']->page, $row['block']]) }}">Open</a>
                                     @include('admin.files._remove', ['action' => route('admin.pages.block.files.remove', [$row['block']->page, $row['block']]), 'restore' => route('admin.pages.block.files.restore', [$row['block']->page, $row['block']]), 'removed' => $row['removed'], 'name' => $row['file']['label'] !== '' ? $row['file']['label'] : basename($row['file']['path']), 'fields' => ['ref' => $row['file']['ref']]])
                                 </div></td>

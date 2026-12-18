@@ -8,6 +8,7 @@ use App\Models\Upload;
 use App\Models\User;
 use App\Services\PageFileLinker;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\In;
@@ -162,8 +163,12 @@ class UploadFiles
      */
     public static function sameViewers(?Upload $old, ?PageFileRule $rule): array
     {
-        $rows = [['role' => 'hq_admin', 'mode' => 'always']];
         if ($old) {
+            $rows = [];
+            $admin = $old->permissions->firstWhere('role', 'hq_admin');
+            $rows[] = ($admin && $admin->mode !== 'always')
+                ? $admin->only(['role', 'mode', 'starts_at', 'ends_at', 'start_entered_as', 'end_entered_as', 'start_hebrew', 'end_hebrew'])
+                : ['role' => 'hq_admin', 'mode' => 'always'];
             foreach ($old->permissions as $permission) {
                 if ($permission->role !== 'hq_admin') {
                     $rows[] = $permission->only(['role', 'mode', 'starts_at', 'ends_at', 'start_entered_as', 'end_entered_as', 'start_hebrew', 'end_hebrew']);
@@ -173,8 +178,15 @@ class UploadFiles
             return $rows;
         }
 
+        $windows = is_array($rule?->role_windows) ? $rule->role_windows : null;
+        $rows = [self::rowFromWindow('hq_admin', is_array($windows) ? ($windows['hq_admin'] ?? null) : null)];
         $roles = $rule?->roles ?? array_keys(AccessForm::levels());
         foreach ($roles as $role) {
+            if ($windows !== null && array_key_exists($role, $windows)) {
+                $rows[] = self::rowFromWindow($role, is_array($windows[$role]) ? $windows[$role] : []);
+
+                continue;
+            }
             $rows[] = [
                 'role' => $role,
                 'mode' => self::windowMode($rule),
@@ -184,6 +196,38 @@ class UploadFiles
         }
 
         return $rows;
+    }
+
+    /**
+     * One upload permission from a per-role window. No dates means that role can see it at any time.
+     *
+     * @param  array<string, mixed>|null  $window
+     * @return array<string, mixed>
+     */
+    private static function rowFromWindow(string $role, ?array $window): array
+    {
+        $start = is_array($window) ? ($window['starts_at'] ?? null) : null;
+        $end = is_array($window) ? ($window['ends_at'] ?? null) : null;
+        if (! $start && ! $end) {
+            return ['role' => $role, 'mode' => 'always'];
+        }
+        $mode = $start && $end ? 'limited' : ($start ? 'start' : 'end');
+        $row = [
+            'role' => $role,
+            'mode' => $mode,
+            'starts_at' => $start ? Carbon::parse($start) : null,
+            'ends_at' => $end ? Carbon::parse($end) : null,
+        ];
+        foreach (['start' => 'starts', 'end' => 'ends'] as $which => $col) {
+            if (! is_array($window) || ($window[$col.'_entered_as'] ?? null) !== 'hebrew' || empty($window[$col.'_at'])) {
+                continue;
+            }
+            $fields = DateWindow::fields(Carbon::parse((string) $window[$col.'_at']), 'hebrew');
+            $row[$which.'_entered_as'] = 'hebrew';
+            $row[$which.'_hebrew'] = HebrewDate::label((int) $fields['hd'], (int) $fields['hm'], (int) $fields['hy']);
+        }
+
+        return $row;
     }
 
     /**

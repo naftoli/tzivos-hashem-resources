@@ -72,19 +72,20 @@ class FeatureWeekVisibilityTest extends TestCase
         }
         $this->assertSame(3, substr_count($orders, 'name="keys[]"'), 'one form per week');
         $this->assertStringContainsString('data-bulk="orders"', $orders);
-        $this->assertStringContainsString('Save for ticked weeks', $orders);
+        $this->assertStringContainsString('Apply to selected weeks', $orders);
+        $this->assertStringContainsString('>Select</span>', $orders);
         $this->assertStringContainsString('name="back" value="weeks-feature-orders"', $orders);
-        $this->assertStringContainsString('Uses the broader settings', $orders);
+        $this->assertStringContainsString('Inherited', $orders);
 
         $bulk = substr($orders, strpos($orders, 'data-bulk="orders"'));
         $bulk = substr($bulk, 0, strpos($bulk, 'wk-rows'));
         $week = substr($orders, strpos($orders, 'data-week-row="666"'));
         $week = substr($week, 0, strpos($week, 'data-week-row="667"'));
         foreach ([$bulk, $week] as $form) {
-            $this->assertStringContainsString('Secular date', $form);
+            $this->assertStringContainsString('Regular date', $form);
             $this->assertStringContainsString('Hebrew date', $form);
-            $this->assertStringContainsString('name="starts_kind"', $form);
-            $this->assertStringContainsString('name="ends_kind"', $form);
+            $this->assertStringContainsString('[starts_kind]', $form);
+            $this->assertStringContainsString('[ends_kind]', $form);
             $this->assertStringContainsString('type="datetime-local"', $form);
             $this->assertStringContainsString('aria-label="Hebrew day"', $form);
         }
@@ -193,8 +194,8 @@ class FeatureWeekVisibilityTest extends TestCase
 
         $html = $this->actingAs($this->admin)->get(route('admin.files'))->getContent();
         $row = $this->weekRow($html, 'orders', '667');
-        $this->assertMatchesRegularExpression('/name="starts_kind" value="secular"[^>]*checked/', $row);
-        $this->assertDoesNotMatchRegularExpression('/name="starts_kind" value="hebrew"[^>]*checked/', $row);
+        $this->assertMatchesRegularExpression('/\[starts_kind\]" value="secular"[^>]*checked/', $row);
+        $this->assertDoesNotMatchRegularExpression('/\[starts_kind\]" value="hebrew"[^>]*checked/', $row);
         $this->assertStringContainsString('value="2026-12-01T09:00"', $row);
         $this->assertStringContainsString('value="2026-12-20T09:00"', $row);
 
@@ -221,11 +222,11 @@ class FeatureWeekVisibilityTest extends TestCase
 
         $html = $this->actingAs($this->admin)->get(route('admin.files'))->getContent();
         $row = $this->weekRow($html, 'orders', '667');
-        $this->assertMatchesRegularExpression('/name="starts_kind" value="hebrew"[^>]*checked/', $row);
-        $this->assertMatchesRegularExpression('/name="ends_kind" value="hebrew"[^>]*checked/', $row);
+        $this->assertMatchesRegularExpression('/\[starts_kind\]" value="hebrew"[^>]*checked/', $row);
+        $this->assertMatchesRegularExpression('/\[ends_kind\]" value="hebrew"[^>]*checked/', $row);
         $this->assertStringContainsString('value="15" selected', $row);
         $this->assertStringContainsString('value="3" selected', $row);
-        $this->assertStringContainsString('name="starts_hy" class="hy" value="5787"', $row);
+        $this->assertStringContainsString('[starts_hy]" class="hy" value="5787"', $row);
         $this->assertStringContainsString('value="09:00"', $row);
         $this->assertStringContainsString('value="17:30"', $row);
 

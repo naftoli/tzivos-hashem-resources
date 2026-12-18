@@ -11,9 +11,9 @@ class PageFileRule extends Model
 {
     use FileAccessRule;
 
-    protected $fillable = ['page_block_id', 'ref', 'removed', 'roles', 'download_roles', 'starts_at', 'ends_at', 'starts_entered_as', 'ends_entered_as', 'updated_by'];
+    protected $fillable = ['page_block_id', 'ref', 'removed', 'roles', 'download_roles', 'starts_at', 'ends_at', 'starts_entered_as', 'ends_entered_as', 'role_windows', 'updated_by'];
 
-    protected $casts = ['removed' => 'boolean', 'roles' => 'array', 'download_roles' => 'array', 'starts_at' => 'datetime', 'ends_at' => 'datetime'];
+    protected $casts = ['removed' => 'boolean', 'roles' => 'array', 'download_roles' => 'array', 'starts_at' => 'datetime', 'ends_at' => 'datetime', 'role_windows' => 'array'];
 
     public function pageBlock(): BelongsTo
     {

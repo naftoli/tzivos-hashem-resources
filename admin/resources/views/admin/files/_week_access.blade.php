@@ -1,10 +1,10 @@
-{{-- Choose weeks of a feature: who can see and when, for the ticked weeks (or for one week). Same setting as "Features in this Hachayol" (one feature in one week).
+{{-- Choose weeks of a feature: who can see and when, for the selected weeks (or for one week). Same setting as "Features in this Hachayol" (one feature in one week).
      Needs $levels, $back. --}}
 <div class="wk-bulk" data-bulk="{{ $feature }}">
     <div class="wk-bulk-head">
-        <span class="sw-panel-title">Who can see and when · ticked weeks</span>
-        <span class="wk-count" data-bulk-count>No weeks ticked</span>
-        <label class="chip wk-all"><input type="checkbox" data-bulk-all> All weeks</label>
+        <span class="sw-panel-title">Who can see, and when</span>
+        <span class="wk-count" data-bulk-count>No weeks selected</span>
+        <label class="wk-all"><input type="checkbox" data-bulk-all aria-label="All weeks"> All weeks</label>
     </div>
     <form method="POST" action="{{ route('admin.files.update') }}" class="acc" data-bulk-form>
         @csrf
@@ -12,21 +12,6 @@
         <input type="hidden" name="scope" value="part">
         <input type="hidden" name="back" value="{{ $back }}">
         <span data-bulk-keys></span>
-        <div class="acc-grid">
-            <div class="acc-group">
-                <span class="acc-l">Who can see</span>
-                <div class="acc-opts">
-                    @include('admin.files._levels', ['name' => 'roles[]', 'picked' => null])
-                </div>
-            </div>
-            <div class="acc-group">
-                <span class="acc-l">When</span>
-                <div class="acc-when">
-                    @include('admin.files._when', ['which' => 'starts', 'label' => 'From', 'rule' => null])
-                    @include('admin.files._when', ['which' => 'ends', 'label' => 'Until', 'rule' => null])
-                </div>
-            </div>
-        </div>
-        <div class="acc-foot"><button class="btn acc-save" type="submit" disabled>Save for ticked weeks</button></div>
+        @include('admin.files._access', ['rule' => null, 'levels' => $levels, 'download' => false, 'saveLabel' => 'Apply to selected weeks'])
     </form>
 </div>

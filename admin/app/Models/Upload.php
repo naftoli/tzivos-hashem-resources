@@ -164,13 +164,16 @@ class Upload extends Model
         return $user ? $this->visibleToRole($user->role) : false;
     }
 
-    /** Same check for a level name, when the person is not an admin account. */
+    /**
+     * Same check for a level name, when the person is not an admin account.
+     * HQ admin can always see a file that has no window of its own. A From or Until on HQ admin counts.
+     */
     public function visibleToRole(string $role): bool
     {
-        if ($role === 'hq_admin') {
-            return true;
-        }
         $perm = $this->permissions->firstWhere('role', $role);
+        if ($role === 'hq_admin') {
+            return $perm === null || $perm->isOpen();
+        }
 
         return $perm !== null && $perm->isOpen();
     }

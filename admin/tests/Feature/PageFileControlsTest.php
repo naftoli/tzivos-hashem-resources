@@ -56,7 +56,7 @@ class PageFileControlsTest extends TestCase
         $this->assertStringContainsString('Who can download', $html);
         $this->assertStringContainsString('>Remove</button>', $html);
         $this->assertStringContainsString('Hebrew date', $html);
-        $this->assertStringContainsString('Secular date', $html);
+        $this->assertStringContainsString('Regular date', $html);
     }
 
     public function test_teachers_cannot_open_the_files_screen(): void
@@ -122,8 +122,8 @@ class PageFileControlsTest extends TestCase
         $this->assertStringContainsString('guides/story.pdf', $this->pageAs('teach@example.org'));
 
         $html = $this->actingAs($this->admin)->get(route('admin.pages.block.files', [$this->page, $this->block]))->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('/name="starts_kind" value="hebrew"[^>]*checked/', $html);
-        $this->assertStringContainsString('name="starts_hy" class="hy" value="5787"', $html);
+        $this->assertMatchesRegularExpression('/\[starts_kind\]" value="hebrew"[^>]*checked/', $html);
+        $this->assertStringContainsString('[starts_hy]" class="hy" value="5787"', $html);
     }
 
     public function test_a_file_that_is_not_on_the_part_cannot_be_set(): void
