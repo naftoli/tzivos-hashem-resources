@@ -84,7 +84,13 @@ export function ContentPage({ pageId }: ContentPageProps) {
     if (pageId === 'home') {
       const heroWrap = container.querySelector('.hero .wrap');
       if (heroWrap) {
+        // Keep the Parsha text together on the left so the rally can sit beside it.
+        const copy = document.createElement('div');
+        copy.className = 'hero-copy';
+        while (heroWrap.firstChild) copy.appendChild(heroWrap.firstChild);
+        heroWrap.appendChild(copy);
         heroRally = document.createElement('div');
+        heroRally.className = 'hero-rally-slot';
         heroWrap.appendChild(heroRally);
       }
       const anchor = container.querySelector('.band') || container.querySelector('.hero') || container.firstElementChild;
