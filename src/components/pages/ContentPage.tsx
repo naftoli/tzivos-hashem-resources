@@ -59,7 +59,8 @@ export function ContentPage({ pageId }: ContentPageProps) {
   const html = usePageHtml(pageId);
   const [promoPortalNode, setPromoPortalNode] = useState<HTMLElement | null>(null);
   const [chitasPortalNode, setChitasPortalNode] = useState<HTMLElement | null>(null);
-  const [rallyMount, setRallyMount] = useState<HTMLElement | null>(null);
+  const [heroRallyMount, setHeroRallyMount] = useState<HTMLElement | null>(null);
+  const [belowRallyMount, setBelowRallyMount] = useState<HTMLElement | null>(null);
 
   useLayoutEffect(() => {
     const container = containerRef.current;
@@ -78,17 +79,24 @@ export function ContentPage({ pageId }: ContentPageProps) {
 
     const promo = pageId === 'promotions' ? swapLiveRegion(container, ['#promoMonth', 'table.tbl']) : null;
     const chitas = pageId === 'chitas' ? swapLiveRegion(container, ['#chFeed']) : null;
-    let rallyNode: HTMLElement | null = null;
+    let heroRally: HTMLElement | null = null;
+    let belowRally: HTMLElement | null = null;
     if (pageId === 'home') {
+      const heroWrap = container.querySelector('.hero .wrap');
+      if (heroWrap) {
+        heroRally = document.createElement('div');
+        heroWrap.appendChild(heroRally);
+      }
       const anchor = container.querySelector('.band') || container.querySelector('.hero') || container.firstElementChild;
       if (anchor?.parentNode) {
-        rallyNode = document.createElement('div');
-        anchor.parentNode.insertBefore(rallyNode, anchor.nextSibling);
+        belowRally = document.createElement('div');
+        anchor.parentNode.insertBefore(belowRally, anchor.nextSibling);
       }
     }
     setPromoPortalNode(promo);
     setChitasPortalNode(chitas);
-    setRallyMount(rallyNode);
+    setHeroRallyMount(heroRally);
+    setBelowRallyMount(belowRally);
 
     const h = container.querySelector('h1,h2');
     document.title = `Tzivos Hashem · ${h ? (h.textContent ?? '').trim() : 'Resources'}`;
@@ -96,7 +104,8 @@ export function ContentPage({ pageId }: ContentPageProps) {
     return () => {
       setPromoPortalNode(null);
       setChitasPortalNode(null);
-      setRallyMount(null);
+      setHeroRallyMount(null);
+      setBelowRallyMount(null);
       container.innerHTML = '';
     };
   }, [html, pageId, branch, strings]);
@@ -150,7 +159,9 @@ export function ContentPage({ pageId }: ContentPageProps) {
       <div ref={containerRef} onClick={handleClick} />
       {promoPortalNode && createPortal(<PromotionsTable />, promoPortalNode)}
       {chitasPortalNode && createPortal(<ChitasFeed />, chitasPortalNode)}
-      {rallyMount && createPortal(<RallyWeekHighlight />, rallyMount)}
+      {(heroRallyMount || belowRallyMount) && (
+        <RallyWeekHighlight hero={heroRallyMount} below={belowRallyMount} />
+      )}
     </>
   );
 }
