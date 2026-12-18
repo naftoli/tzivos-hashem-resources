@@ -93,6 +93,9 @@ if (isset($_GET['pdf'])) {
     readfile($file);
     exit;
 }
+if (isset($_GET['rallyarticle']) && preg_match('/^(sie|chabad)-[0-9]+$/', (string) $_GET['rallyarticle'])) {
+    proxy_json($admin.'/api/content/rallies/articles/'.$_GET['rallyarticle'], $headers);
+}
 // A sicha PDF stored on the admin. The site's reader only (X-Resources-View: 1). Opened inline, never kept.
 if (isset($_GET['rallyfile']) && preg_match('/^[A-Za-z0-9_-]+$/', (string) $_GET['rallyfile'])) {
     need_reader();

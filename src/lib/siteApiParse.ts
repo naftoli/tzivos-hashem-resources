@@ -36,6 +36,7 @@ export interface RallyLink {
   file: string | null;
   embed: string | null;
   href: string | null;
+  article: string | null;
 }
 
 export interface RallySicha {
@@ -74,7 +75,8 @@ function rallyLinkFrom(value: unknown): RallyLink | null {
   const row = value as Record<string, unknown>;
   if (typeof row.label !== 'string' || row.label === '') return null;
   const file = typeof row.file === 'string' && /^[A-Za-z0-9_-]+$/.test(row.file) ? row.file : null;
-  return { label: row.label, file, embed: httpsUrl(row.embed), href: httpsUrl(row.href) };
+  const article = typeof row.article === 'string' && /^(sie|chabad)-\d+$/.test(row.article) ? row.article : null;
+  return { label: row.label, file, embed: httpsUrl(row.embed), href: httpsUrl(row.href), article };
 }
 
 function rallyFrom(value: unknown): RallyItem | null {

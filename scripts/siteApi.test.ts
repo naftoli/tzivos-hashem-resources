@@ -33,7 +33,7 @@ const rallies = ralliesFrom({
     current: true,
     learnt: false,
     sichos: [{ title: 'A sicha', pages: 9, links: [
-      { label: 'אידיש', file: 'abc', embed: null, href: null },
+      { label: 'אידיש', file: 'abc', embed: null, href: null, article: null },
       { label: 'English', file: null, embed: null, href: 'https://www.sie.org/a' },
       { label: 'Audio (1:00)', file: null, embed: 'http://evil.example/a', href: null },
     ] }],

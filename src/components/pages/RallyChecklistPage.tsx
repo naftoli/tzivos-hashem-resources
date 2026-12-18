@@ -4,7 +4,7 @@ import { useTzhUser } from '@/components/AuthGate';
 import { learnsRallies } from '@/lib/rallies';
 import { phpUrl } from '@/lib/phpUrl';
 import { openPdfViewer } from '@/lib/pdfViewer';
-import { fetchRallies, setRallyLearnt } from '@/lib/siteApi';
+import { fetchRallies, fetchRallyArticle, setRallyLearnt } from '@/lib/siteApi';
 import type { RallyItem, RallyLink, RallySicha } from '@/lib/siteApiParse';
 
 interface Playing {
@@ -19,6 +19,7 @@ export function RallyChecklistPage() {
   const [rallies, setRallies] = useState<RallyItem[] | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [playing, setPlaying] = useState<Playing | null>(null);
+  const [article, setArticle] = useState<{ key: string; html: string } | null>(null);
 
   useEffect(() => {
     if (!allowed) return;
@@ -37,6 +38,16 @@ export function RallyChecklistPage() {
   }, [current]);
 
   if (!allowed) return null;
+
+  async function openArticle(link: RallyLink) {
+    if (!link.article) return;
+    if (article?.key === link.article) {
+      setArticle(null);
+      return;
+    }
+    const html = await fetchRallyArticle(link.article);
+    if (html) setArticle({ key: link.article, html });
+  }
 
   async function toggle(rally: RallyItem) {
     const next = !rally.learnt;
@@ -87,6 +98,9 @@ export function RallyChecklistPage() {
                     onPlay={(link) =>
                       setPlaying({ key: `${rally.id}.${index}:${link.label}`, url: link.embed || '', label: link.label })
                     }
+                    articleKey={article?.key ?? null}
+                    articleHtml={article?.html ?? null}
+                    onArticle={(link) => void openArticle(link)}
                   />
                 ))}
               </article>
@@ -103,11 +117,17 @@ function Sicha({
   playing,
   playKey,
   onPlay,
+  articleKey,
+  articleHtml,
+  onArticle,
 }: {
   sicha: RallySicha;
   playing: Playing | null;
   playKey: string;
   onPlay: (link: RallyLink) => void;
+  articleKey: string | null;
+  articleHtml: string | null;
+  onArticle: (link: RallyLink) => void;
 }) {
   return (
     <div className="rally-sicha">
@@ -122,6 +142,13 @@ function Sicha({
                 type="button"
                 onClick={() => void openPdfViewer(`${phpUrl('siteApi.php')}?rallyfile=${link.file}`, sicha.title)}
               >
+                {link.label}
+              </button>
+            );
+          }
+          if (link.article) {
+            return (
+              <button key={link.label} type="button" aria-pressed={articleKey === link.article} onClick={() => onArticle(link)}>
                 {link.label}
               </button>
             );
@@ -146,6 +173,9 @@ function Sicha({
       </div>
       {playing && playing.key.startsWith(`${playKey}:`) && (
         <iframe className="rally-frame" src={playing.url} title={playing.label} allow="autoplay; encrypted-media" />
+      )}
+      {sicha.links.some((link) => link.article && link.article === articleKey) && articleHtml && (
+        <div className="rally-article" dangerouslySetInnerHTML={{ __html: articleHtml }} />
       )}
     </div>
   );

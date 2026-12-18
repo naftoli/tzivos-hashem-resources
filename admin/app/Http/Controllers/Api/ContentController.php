@@ -186,6 +186,21 @@ class ContentController extends Controller
         return response()->json(TeacherRallies::listFor($viewer));
     }
 
+    /** English article text stored from the source page. */
+    public function rallyArticle(Request $request, string $article)
+    {
+        $viewer = $this->mechanch($request);
+        if ($viewer instanceof JsonResponse) {
+            return $viewer;
+        }
+        $html = TeacherRallies::articleHtml($article);
+        if ($html === null) {
+            return $this->message('The article could not be found.', 404);
+        }
+
+        return response()->json(['html' => $html]);
+    }
+
     /** One stored sicha PDF, for the site's viewer only. */
     public function rallyFile(Request $request, string $file)
     {

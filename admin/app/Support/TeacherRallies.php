@@ -82,7 +82,7 @@ class TeacherRallies
      * Anything else with an address is `href`, opened from our page.
      *
      * @param  list<mixed>  $links
-     * @return list<array{label: string, file: ?string, embed: ?string, href: ?string}>
+     * @return list<array{label: string, file: ?string, embed: ?string, href: ?string, article: ?string}>
      */
     private static function links(array $links): array
     {
@@ -102,11 +102,17 @@ class TeacherRallies
         return $out;
     }
 
-    /** @return array{label: string, file: ?string, embed: ?string, href: ?string} */
+    /** @return array{label: string, file: ?string, embed: ?string, href: ?string, article: ?string} */
     private static function present(string $label, string $href): array
     {
-        $row = ['label' => $label, 'file' => null, 'embed' => null, 'href' => null];
+        $row = ['label' => $label, 'file' => null, 'embed' => null, 'href' => null, 'article' => null];
         if ($href === '' || ! preg_match('#^https?://#i', $href)) {
+            return $row;
+        }
+        $article = self::articles()[$href] ?? null;
+        if (is_string($article) && self::articleHtml($article) !== null) {
+            $row['article'] = $article;
+
             return $row;
         }
         if (preg_match('#drive\.google\.com/(?:file/d/|open\?id=)([A-Za-z0-9_-]+)#', $href, $match) && self::pdfPath($match[1]) !== null) {
@@ -152,6 +158,41 @@ class TeacherRallies
         }
 
         return $magic === '%PDF' ? $path : null;
+    }
+
+    /** @return array<string, string> source address => article key */
+    private static function articles(): array
+    {
+        static $map = null;
+        if ($map === null) {
+            $path = database_path('data/rally-articles.json');
+            $decoded = is_file($path) ? json_decode((string) file_get_contents($path), true) : [];
+            $map = is_array($decoded) ? $decoded : [];
+        }
+
+        return $map;
+    }
+
+    /** The stored English article, already limited to the words from the source page. */
+    public static function articleHtml(string $key): ?string
+    {
+        if (! preg_match('/^(sie|chabad)-\d+$/', $key)) {
+            return null;
+        }
+        if (! in_array($key, self::articles(), true)) {
+            return null;
+        }
+        $root = realpath(database_path('data/rally-articles'));
+        if ($root === false) {
+            return null;
+        }
+        $path = realpath($root.DIRECTORY_SEPARATOR.$key.'.html');
+        if ($path === false || ! is_file($path) || ! str_starts_with($path, $root.DIRECTORY_SEPARATOR)) {
+            return null;
+        }
+        $html = file_get_contents($path);
+
+        return is_string($html) && $html !== '' ? $html : null;
     }
 
     private static function remember(SiteViewer $viewer): RallyLearner

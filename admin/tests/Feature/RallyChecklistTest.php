@@ -72,7 +72,18 @@ class RallyChecklistTest extends TestCase
         $this->assertSame('אידיש', $yiddish['label']);
         $this->assertSame('1srVsvLcaHTi3TUbif4IMIMnCpl092vK6', $yiddish['file']);
         $this->assertNull($yiddish['href']);
-        $this->assertStringContainsString('sie.org', $this->byWeek($ada, 'Week 1')['sichos'][0]['links'][1]['href']);
+        $english = $this->byWeek($ada, 'Week 1')['sichos'][0]['links'][1];
+        $this->assertSame('English', $english['label']);
+        $this->assertSame('sie-2518358', $english['article']);
+        $this->assertNull($english['href']);
+        $article = $this->asPerson('ada@example.org', 'Teacher')
+            ->getJson('/api/content/rallies/articles/sie-2518358')
+            ->assertOk()
+            ->json('html');
+        $this->assertStringContainsString('Members of Tzivos Hashem are gathered together', $article);
+        $this->assertStringNotContainsString('<script', $article);
+        $this->assertStringNotContainsString('href=', $article);
+        $this->asPerson('boaz@example.org', 'Base Commander')->getJson('/api/content/rallies/articles/sie-2518358')->assertForbidden();
         $this->assertStringContainsString('ashreinu.app', $this->byWeek($ada, 'Week 1')['sichos'][0]['links'][3]['embed']);
         $this->assertStringContainsString('videos.jem.tv', $this->byWeek($ada, 'Week 1')['sichos'][0]['links'][4]['embed']);
         $this->assertStringNotContainsString('link.jem.tv', $encoded);

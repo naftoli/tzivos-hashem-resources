@@ -209,6 +209,7 @@ Route::middleware(ApiPageAccess::class)->group(function () {
     Route::get('/api/content/languages/{language}', [ApiContentController::class, 'language'])->whereNumber('language')->name('api.content.language');
     Route::get('/api/content/rallies', [ApiContentController::class, 'rallies'])->name('api.content.rallies');
     Route::get('/api/content/rallies/files/{file}', [ApiContentController::class, 'rallyFile'])->where('file', '[A-Za-z0-9_-]+')->name('api.content.rallies.file');
+    Route::get('/api/content/rallies/articles/{article}', [ApiContentController::class, 'rallyArticle'])->where('article', 'sie-\d+|chabad-\d+')->name('api.content.rallies.article');
     Route::post('/api/content/rallies/{rally}/learnt', [ApiContentController::class, 'learnt'])->whereNumber('rally')->name('api.content.rallies.learnt');
 });
 
