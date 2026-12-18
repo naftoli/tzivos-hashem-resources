@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 
 class Language extends Model
 {
-    protected $fillable = ['site_id', 'name', 'slug', 'rtl', 'created_by'];
+    protected $fillable = ['site_id', 'name', 'slug', 'rtl', 'created_by', 'google_sheet_tab'];
 
     protected function casts(): array
     {
@@ -43,6 +43,34 @@ class Language extends Model
     public function sheetUsers(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'language_sheet_users')->withTimestamps();
+    }
+
+    /**
+     * Replace every saved row with the sheet that was just read.
+     *
+     * @param  list<array{key: string, english: string, translation: string}>  $rows
+     */
+    public function replaceTranslations(array $rows, ?int $userId): int
+    {
+        $this->translations()->delete();
+        $count = 0;
+        foreach ($rows as $row) {
+            $translation = $row['translation'];
+            Translation::create([
+                'language_id' => $this->id,
+                'source_key' => $row['key'],
+                'english' => $row['english'],
+                'translation' => $translation,
+            ]);
+            if (trim($translation) !== '') {
+                $count++;
+            }
+        }
+        if ($userId !== null) {
+            $this->sheetUsers()->syncWithoutDetaching([$userId]);
+        }
+
+        return $count;
     }
 
     /** English strings now on the site that were not on the sheet they uploaded. */

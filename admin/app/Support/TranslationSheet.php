@@ -46,15 +46,33 @@ class TranslationSheet
      */
     public static function read(string $path, array $catalog): array
     {
-        $byKey = [];
-        foreach ($catalog as $text) {
-            $byKey[SiteStrings::key($text)] = $text;
-        }
         $table = self::table(self::sheets($path));
         if ($table === null) {
             throw new RuntimeException('The sheet needs a column named English and a column named Translation.');
         }
-        $out = self::rows($table[0], $table[1], $byKey);
+
+        return self::fromRows($table[0], $catalog);
+    }
+
+    /**
+     * Rows from one tab that was already read. The English column is kept when they left it alone.
+     * An id from our sheet wins if they edited the English cell.
+     *
+     * @param  list<list<string>>  $rows
+     * @param  list<string>  $catalog
+     * @return list<array{key: string, english: string, translation: string}>
+     */
+    public static function fromRows(array $rows, array $catalog): array
+    {
+        $byKey = [];
+        foreach ($catalog as $text) {
+            $byKey[SiteStrings::key($text)] = $text;
+        }
+        $header = self::header($rows);
+        if ($header === null) {
+            throw new RuntimeException('The sheet needs a column named English and a column named Translation.');
+        }
+        $out = self::rows($rows, $header, $byKey);
         if ($out === []) {
             throw new RuntimeException('No English words from the site were found on that sheet.');
         }
