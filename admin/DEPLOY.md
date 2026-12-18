@@ -189,3 +189,21 @@ role list (Teachers, Base commanders, and so on).
 
 HQ admin opens **Stats** for the most opened pages, the most opened files, each person, a date range,
 and a CSV download. Other levels cannot open that screen.
+
+## 7. Rally checklist and the sichos
+
+Teachers and principals read the rallies on the public site. The PDFs are on the admin, not on Google Drive.
+Do these after the steps in section 6:
+
+1. Copy `admin/deploy/siteApi.php` over the live copy again. It now also reads the rally list, saves a check,
+   and sends a sicha PDF to the site's viewer. Put the sign-in lines from `checkAuth.php` back into the new
+   file (`$email`, `$name`, `$role`). If that block is left empty, the site says nobody is signed in.
+2. On the admin, run `php artisan migrate --force`. That adds the rally tables and fills them from
+   `database/data/rallies.json`. It does not choose a Rally of the Week.
+3. The admin deploy must include the folder `admin/rally-files/` (the sicha PDFs) and
+   `database/data/rally-articles/` (the English articles, and `rally-articles.json`).
+   Copy both folders again when articles are added. One English sicha is a PDF in
+   `rally-files/` and opens in the viewer. The PDFs are not in `public/`.
+   The site's viewer asks for them. A plain link cannot download them.
+4. Copy the new public site build into `site/dist/`.
+5. An HQ admin opens **Rallies** and sets which one is the Rally of the Week. Teachers then see it on the homepage.

@@ -97,6 +97,11 @@
                 <h3>Files</h3>
                 <p>Who can see what, and when</p>
             </a>
+            <a class="tile" href="{{ route('admin.rallies') }}">
+                <div class="ic" style="background:#fff4de;color:#ffa800"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>
+                <h3>Rallies</h3>
+                <p>Rally of the Week</p>
+            </a>
         @endif
         @if ($u->isHQAdmin())
             <a class="tile" href="{{ route('admin.roles') }}">

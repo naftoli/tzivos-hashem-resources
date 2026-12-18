@@ -14,6 +14,7 @@ import { useLightbox } from '@/components/Lightbox';
 import { navigateBack, setCtxFrom, wantedBranch } from '@/lib/navState';
 import { PromotionsTable } from '@/components/pages/PromotionsTable';
 import { ChitasFeed } from '@/components/pages/ChitasFeed';
+import { RallyWeekHighlight } from '@/components/RallyWeekHighlight';
 
 interface ContentPageProps {
   pageId: string;
@@ -58,6 +59,7 @@ export function ContentPage({ pageId }: ContentPageProps) {
   const html = usePageHtml(pageId);
   const [promoPortalNode, setPromoPortalNode] = useState<HTMLElement | null>(null);
   const [chitasPortalNode, setChitasPortalNode] = useState<HTMLElement | null>(null);
+  const [rallyMount, setRallyMount] = useState<HTMLElement | null>(null);
 
   useLayoutEffect(() => {
     const container = containerRef.current;
@@ -76,8 +78,17 @@ export function ContentPage({ pageId }: ContentPageProps) {
 
     const promo = pageId === 'promotions' ? swapLiveRegion(container, ['#promoMonth', 'table.tbl']) : null;
     const chitas = pageId === 'chitas' ? swapLiveRegion(container, ['#chFeed']) : null;
+    let rallyNode: HTMLElement | null = null;
+    if (pageId === 'home') {
+      const anchor = container.querySelector('.band') || container.querySelector('.hero') || container.firstElementChild;
+      if (anchor?.parentNode) {
+        rallyNode = document.createElement('div');
+        anchor.parentNode.insertBefore(rallyNode, anchor.nextSibling);
+      }
+    }
     setPromoPortalNode(promo);
     setChitasPortalNode(chitas);
+    setRallyMount(rallyNode);
 
     const h = container.querySelector('h1,h2');
     document.title = `Tzivos Hashem · ${h ? (h.textContent ?? '').trim() : 'Resources'}`;
@@ -85,6 +96,7 @@ export function ContentPage({ pageId }: ContentPageProps) {
     return () => {
       setPromoPortalNode(null);
       setChitasPortalNode(null);
+      setRallyMount(null);
       container.innerHTML = '';
     };
   }, [html, pageId, branch, strings]);
@@ -138,6 +150,7 @@ export function ContentPage({ pageId }: ContentPageProps) {
       <div ref={containerRef} onClick={handleClick} />
       {promoPortalNode && createPortal(<PromotionsTable />, promoPortalNode)}
       {chitasPortalNode && createPortal(<ChitasFeed />, chitasPortalNode)}
+      {rallyMount && createPortal(<RallyWeekHighlight />, rallyMount)}
     </>
   );
 }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { languagePackFrom, languagesFrom, pageHtmlFrom, searchHitsFrom } from '../src/lib/siteApiParse.ts';
+import { languagePackFrom, languagesFrom, pageHtmlFrom, ralliesFrom, searchHitsFrom } from '../src/lib/siteApiParse.ts';
 
 assert.equal(pageHtmlFrom({ html: '<h1>Home</h1>' }), '<h1>Home</h1>');
 assert.equal(pageHtmlFrom({ html: '' }), null);
@@ -22,6 +22,29 @@ assert.equal(pack?.files[0].href, '/resources/siteApi.php?file=9');
 assert.equal(languagePackFrom({ name: 'Hebrew', strings: {} }, 3)?.id, 3);
 assert.equal(languagePackFrom({ rtl: true }, 3), null);
 assert.equal(languagePackFrom(null, 3), null);
+
+const rallies = ralliesFrom({
+  current_id: 2,
+  rallies: [{
+    id: 2,
+    week: 'Week 1',
+    parsha: 'פ\' וילך',
+    date: 'ה\' תשרי',
+    current: true,
+    learnt: false,
+    sichos: [{ title: 'A sicha', pages: 9, links: [
+      { label: 'אידיש', file: 'abc', embed: null, href: null, article: null },
+      { label: 'English', file: null, embed: null, href: 'https://www.sie.org/a' },
+      { label: 'Audio (1:00)', file: null, embed: 'http://evil.example/a', href: null },
+    ] }],
+  }],
+});
+assert.equal(rallies?.currentId, 2);
+assert.equal(rallies?.rallies[0].sichos[0].links[0].file, 'abc');
+assert.equal(rallies?.rallies[0].sichos[0].links[1].href, 'https://www.sie.org/a');
+assert.equal(rallies?.rallies[0].sichos[0].links[2].embed, null);
+assert.equal(ralliesFrom({ rallies: [{ id: 'nope' }] }), null);
+assert.equal(ralliesFrom(null), null);
 
 assert.deepEqual(searchHitsFrom({ results: [{ g: 'home', t: 'Home', k: 'Page' }] }), [{ g: 'home', t: 'Home', k: 'Page' }]);
 assert.equal(searchHitsFrom({ results: null }), null);

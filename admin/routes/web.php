@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\MashpiaRoleMapController;
 use App\Http\Controllers\Admin\NiggunimController;
 use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\PageFileController;
+use App\Http\Controllers\Admin\RallyController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SiteController;
 use App\Http\Controllers\Admin\StatsController;
@@ -88,6 +89,16 @@ Route::middleware('auth')->group(function () {
             Route::put('/admin/files/visibility', [FileVisibilityController::class, 'update'])->name('admin.files.visibility.update');
             Route::get('/admin/stats', [StatsController::class, 'index'])->name('admin.stats');
             Route::get('/admin/stats.csv', [StatsController::class, 'csv'])->name('admin.stats.csv');
+            // Rally of the Week, the rally list, and each teacher's checks. HQ admin only.
+            Route::get('/admin/rallies', [RallyController::class, 'index'])->name('admin.rallies');
+            Route::get('/admin/rallies/create', [RallyController::class, 'create'])->name('admin.rallies.create');
+            Route::post('/admin/rallies', [RallyController::class, 'store'])->name('admin.rallies.store');
+            Route::get('/admin/rallies/progress', [RallyController::class, 'progress'])->name('admin.rallies.progress');
+            Route::get('/admin/rallies/progress/{learner}', [RallyController::class, 'learner'])->whereNumber('learner')->name('admin.rallies.learner');
+            Route::get('/admin/rallies/{rally}/edit', [RallyController::class, 'edit'])->whereNumber('rally')->name('admin.rallies.edit');
+            Route::put('/admin/rallies/{rally}', [RallyController::class, 'update'])->whereNumber('rally')->name('admin.rallies.update');
+            Route::delete('/admin/rallies/{rally}', [RallyController::class, 'destroy'])->whereNumber('rally')->name('admin.rallies.destroy');
+            Route::post('/admin/rallies/{rally}/current', [RallyController::class, 'current'])->whereNumber('rally')->name('admin.rallies.current');
         });
 
         Route::middleware('role:hq_admin,hq_staff')->group(function () {
@@ -196,6 +207,10 @@ Route::middleware(ApiPageAccess::class)->group(function () {
     Route::get('/api/content/bar', [ApiContentController::class, 'bar'])->name('api.content.bar');
     Route::get('/api/content/languages', [ApiContentController::class, 'languages'])->name('api.content.languages');
     Route::get('/api/content/languages/{language}', [ApiContentController::class, 'language'])->whereNumber('language')->name('api.content.language');
+    Route::get('/api/content/rallies', [ApiContentController::class, 'rallies'])->name('api.content.rallies');
+    Route::get('/api/content/rallies/files/{file}', [ApiContentController::class, 'rallyFile'])->where('file', '[A-Za-z0-9_-]+')->name('api.content.rallies.file');
+    Route::get('/api/content/rallies/articles/{article}', [ApiContentController::class, 'rallyArticle'])->where('article', 'sie-\d+|chabad-\d+')->name('api.content.rallies.article');
+    Route::post('/api/content/rallies/{rally}/learnt', [ApiContentController::class, 'learnt'])->whereNumber('rally')->name('api.content.rallies.learnt');
 });
 
 // Uploaded files, at the address the app gives them (signed in + allowed level + inside its dates)

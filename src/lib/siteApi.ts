@@ -4,7 +4,9 @@ import {
   languagePackFrom,
   languagesFrom,
   pageHtmlFrom,
+  ralliesFrom,
   searchHitsFrom,
+  type RallyList,
   type RemoteSearchHit,
 } from '@/lib/siteApiParse';
 
@@ -67,6 +69,40 @@ export async function fetchLanguage(id: number): Promise<LanguagePack | null> {
  * Search results the signed-in person is allowed to see, or null when the admin
  * can't be reached (the caller then uses the built-in search list).
  */
+/** The signed-in teacher's or principal's rallies, or null when they can't be read. */
+export async function fetchRallies(): Promise<RallyList | null> {
+  const data = await readJson('rallies=1');
+  return data == null ? null : ralliesFrom(data);
+}
+
+/** English article text stored from the source page, or null when it cannot be read. */
+export async function fetchRallyArticle(key: string): Promise<string | null> {
+  const data = await readJson(`rallyarticle=${encodeURIComponent(key)}`);
+  if (!data || typeof data !== 'object') return null;
+  const html = (data as { html?: unknown }).html;
+  return typeof html === 'string' && html !== '' ? html : null;
+}
+
+/** Save this person's check. The admin keeps it with their email. */
+export async function setRallyLearnt(id: number, learnt: boolean): Promise<boolean> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  try {
+    const response = await fetch(`${phpUrl('siteApi.php')}?rally=${id}`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `learnt=${learnt ? '1' : '0'}`,
+      signal: ctrl.signal,
+    });
+    return response.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function fetchRemoteSearch(query: string): Promise<RemoteSearchHit[] | null> {
   const data = await readJson(`q=${encodeURIComponent(query)}`);
   return data == null ? null : searchHitsFrom(data);
