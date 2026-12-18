@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Crumb } from '@/components/Crumb';
 import { useTzhUser } from '@/components/AuthGate';
+import { useLanguage } from '@/components/LanguageProvider';
 import { learnsRallies } from '@/lib/rallies';
 import { phpUrl } from '@/lib/phpUrl';
-import { openPdfViewer } from '@/lib/pdfViewer';
+import { openPdfViewer, pdfDownloadName } from '@/lib/pdfViewer';
 import { fetchRallies, fetchRallyArticle, setRallyLearnt } from '@/lib/siteApi';
 import type { RallyItem, RallyLink, RallySicha } from '@/lib/siteApiParse';
 
@@ -186,6 +187,7 @@ function Sicha({
   articleHtml: string | null;
   onArticle: (link: RallyLink) => void;
 }) {
+  const { t } = useLanguage();
   return (
     <div className="rally-sicha">
       <h4 dir="rtl">{sicha.title}</h4>
@@ -197,7 +199,12 @@ function Sicha({
               <button
                 key={link.label}
                 type="button"
-                onClick={() => void openPdfViewer(`${phpUrl('siteApi.php')}?rallyfile=${link.file}`, sicha.title)}
+                onClick={() =>
+                  void openPdfViewer(`${phpUrl('siteApi.php')}?rallyfile=${link.file}`, sicha.title, {
+                    fileName: pdfDownloadName(sicha.title, link.label),
+                    t,
+                  })
+                }
               >
                 {link.label}
               </button>
