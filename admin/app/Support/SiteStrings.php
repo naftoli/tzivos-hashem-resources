@@ -68,6 +68,7 @@ class SiteStrings
         'No promotions yet this month',
         'Couldn’t load this month’s promotions — try again in a moment.',
         'Close',
+        'Download',
         'Nothing scheduled.',
         'None.',
         'Share with WhatsApp',
