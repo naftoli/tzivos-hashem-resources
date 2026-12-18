@@ -109,9 +109,17 @@ class TeacherRallies
         if ($href === '' || ! preg_match('#^https?://#i', $href)) {
             return $row;
         }
-        $article = self::articles()[$href] ?? null;
-        if (is_string($article) && self::articleHtml($article) !== null) {
-            $row['article'] = $article;
+        $stored = self::articles()[$href] ?? null;
+        if (is_string($stored) && str_starts_with($stored, 'file:')) {
+            $id = substr($stored, 5);
+            if (self::pdfPath($id) !== null) {
+                $row['file'] = $id;
+
+                return $row;
+            }
+        }
+        if (is_string($stored) && self::articleHtml($stored) !== null) {
+            $row['article'] = $stored;
 
             return $row;
         }

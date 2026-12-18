@@ -118,6 +118,77 @@ class RallyChecklistTest extends TestCase
         $this->asPerson('ada@example.org', 'Teacher')->get('/api/content/rallies/files/not-a-real-file')->assertNotFound();
     }
 
+    public function test_the_last_english_articles_open_on_our_site(): void
+    {
+        $ada = $this->asPerson('ada@example.org', 'Teacher')->getJson('/api/content/rallies')->assertOk()->json();
+
+        $week4 = $this->linkMatching($ada, 'Week 4', 'article', 'chabad-2466880');
+        $this->assertSame('English', $week4['label']);
+        $this->assertNull($week4['href']);
+        $sukkos = $this->asPerson('ada@example.org', 'Teacher')
+            ->getJson('/api/content/rallies/articles/chabad-2466880')
+            ->assertOk()
+            ->json('html');
+        $this->assertStringContainsString('4th Day of Sukkos, 5752', $sukkos);
+        $this->assertStringContainsString('skin of the Leviathan', $sukkos);
+        $this->assertStringNotContainsString('href=', $sukkos);
+
+        $week6 = $this->linkMatching($ada, 'Week 6', 'article', 'chabad-2497598');
+        $this->assertSame('English', $week6['label']);
+        $this->assertNull($week6['href']);
+        $fifth = $this->asPerson('ada@example.org', 'Teacher')
+            ->getJson('/api/content/rallies/articles/chabad-2497598')
+            ->assertOk()
+            ->json('html');
+        $this->assertStringContainsString('5th Day of Sukkos, 5751', $fifth);
+        $this->assertStringContainsString('We Want Mashiach Now', $fifth);
+
+        $week16 = $this->linkMatching($ada, 'Week 16', 'article', 'sie-2518538');
+        $this->assertSame('English', $week16['label']);
+        $this->assertNull($week16['href']);
+        $teves = $this->asPerson('ada@example.org', 'Teacher')
+            ->getJson('/api/content/rallies/articles/sie-2518538')
+            ->assertOk()
+            ->json('html');
+        $this->assertStringContainsString('1st Day of Rosh Chodesh Teves, 5745', $teves);
+        $this->assertStringContainsString('At every gathering of Jews', $teves);
+        $this->assertStringNotContainsString('href=', $teves);
+
+        $week50 = $this->linkMatching($ada, 'Week 50', 'article', 'chabad-2537575');
+        $this->assertSame('English', $week50['label']);
+        $this->assertNull($week50['href']);
+        $elul = $this->asPerson('ada@example.org', 'Teacher')
+            ->getJson('/api/content/rallies/articles/chabad-2537575')
+            ->assertOk()
+            ->json('html');
+        $this->assertStringContainsString('26th Day of Elul, 5742', $elul);
+        $this->assertStringContainsString('days of Selichos', $elul);
+        $this->assertStringNotContainsString('Nitzavim Vayeilech', $elul);
+
+        $week17 = $this->linkMatching($ada, 'Week 17', 'file', 'ebBJ11160290');
+        $this->assertSame('English', $week17['label']);
+        $this->assertSame('ebBJ11160290', $week17['file']);
+        $this->assertNull($week17['article']);
+        $this->assertNull($week17['href']);
+        $pdf = $this->asPerson('ada@example.org', 'Teacher')->get('/api/content/rallies/files/ebBJ11160290');
+        $pdf->assertOk();
+        $this->assertStringStartsWith('%PDF', (string) file_get_contents($pdf->baseResponse->getFile()->getPathname()));
+
+        $leaving = [];
+        foreach ($ada['rallies'] as $rally) {
+            foreach ($rally['sichos'] as $sicha) {
+                foreach ($sicha['links'] as $link) {
+                    if ($link['href'] !== null) {
+                        $leaving[] = $rally['week'].' '.$link['label'].' '.$link['href'];
+                    }
+                }
+            }
+        }
+        $this->assertSame([
+            'Week 27 Video (2:21) https://www.chabad.org/therebbe/livingtorah/player_cdo/aid/1827342/jewish/Lag-Bomer-Parade.htm',
+        ], $leaving);
+    }
+
     public function test_only_an_hq_admin_sets_the_current_rally_and_the_progress_count_is_that_persons_checks(): void
     {
         $week1 = Rally::query()->where('week_label', 'Week 1')->firstOrFail();
@@ -211,6 +282,21 @@ class RallyChecklistTest extends TestCase
 
         $this->actingAs($admin)->delete(route('admin.rallies.destroy', $extra))->assertRedirect(route('admin.rallies'));
         $this->assertNull(Rally::query()->find($extra->id));
+    }
+
+    /** @param  array<string, mixed>  $body */
+    private function linkMatching(array $body, string $week, string $field, string $value): array
+    {
+        foreach ($this->byWeek($body, $week)['sichos'] as $sicha) {
+            foreach ($sicha['links'] as $link) {
+                if (($link[$field] ?? null) === $value) {
+                    return $link;
+                }
+            }
+        }
+        $this->fail('Missing '.$week.' '.$field.' '.$value);
+
+        return [];
     }
 
     /** @param  array<string, mixed>  $body */
