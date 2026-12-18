@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Support\BiurTefillah;
+use App\Support\CurrentSite;
 use App\Support\UploadFiles;
 use Illuminate\Http\Request;
 
@@ -12,6 +13,11 @@ class BiurTefillahController extends Controller
 {
     public function index()
     {
+        $block = BiurTefillah::blockForSite(CurrentSite::id());
+        if ($block?->page) {
+            return redirect()->route('admin.pages.block.files', [$block->page, $block]);
+        }
+
         return view('admin.biur-tefillah.index', ['grades' => BiurTefillah::rows()]);
     }
 

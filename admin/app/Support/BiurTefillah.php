@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\PageBlock;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
 
@@ -30,6 +31,24 @@ class BiurTefillah
     public static function known(string $slug): bool
     {
         return isset(self::GRADES[$slug]);
+    }
+
+    /** The Campaign page part whose Files tab lists these grade PDFs. */
+    public static function managesBlock(PageBlock $block): bool
+    {
+        return $block->block_key === 'cBiurTefillah' || str_contains($block->html, 'data-tefpdf=');
+    }
+
+    /** That part on this site, preferring the original cBiurTefillah key. */
+    public static function blockForSite(int $siteId): ?PageBlock
+    {
+        return PageBlock::query()
+            ->where('site_id', $siteId)
+            ->where(function ($q) {
+                $q->where('block_key', 'cBiurTefillah')->orWhere('html', 'like', '%data-tefpdf=%');
+            })
+            ->orderByRaw('CASE WHEN block_key = ? THEN 0 ELSE 1 END', ['cBiurTefillah'])
+            ->first();
     }
 
     /** @return list<array{slug:string, label:string, file:?array{name:string, size:string}, previous:bool}> */

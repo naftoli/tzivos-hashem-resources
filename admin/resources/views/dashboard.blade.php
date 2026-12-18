@@ -85,11 +85,6 @@
                 <h3>Mass Upload</h3>
                 <p>PDFs or a whole folder</p>
             </a>
-            <a class="tile" href="{{ route('admin.biur-tefillah') }}">
-                <div class="ic" style="background:#e1f0ff;color:#3699ff"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M8 7h8M8 11h5"/></svg></div>
-                <h3>Biur Tefillah</h3>
-                <p>One PDF for each grade</p>
-            </a>
             <a class="tile" href="{{ route('admin.niggunim') }}">
                 <div class="ic" style="background:#c9f7f5;color:#1bc5bd"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></div>
                 <h3>Niggunim</h3>

@@ -28,6 +28,10 @@
         <div class="error">{{ $errors->first() }}</div>
     @endif
 
+    @if ($grades)
+        @include('admin.biur-tefillah._grades', ['grades' => $grades])
+    @endif
+
     <div class="card">
         <div class="card-head">
             <div>
@@ -122,7 +126,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5" class="empty">This part has no files.</td></tr>
+                    <tr><td colspan="5" class="empty">{{ $grades ? 'No other files on this part.' : 'This part has no files.' }}</td></tr>
                 @endforelse
                 </tbody>
             </table>

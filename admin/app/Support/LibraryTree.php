@@ -126,6 +126,9 @@ class LibraryTree
             } else {
                 $row['demographics'] = $go !== '' ? ($demographics[$go] ?? []) : [];
             }
+            if ($block && $page && BiurTefillah::managesBlock($block)) {
+                $row['pdfs'] = route('admin.pages.block.files', [$page, $block]);
+            }
             $out[] = $row;
         }
 

@@ -11,7 +11,6 @@
         'sites' => '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
         'signin' => '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
         'hachayols' => '<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H11v17H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 4.5A1.5 1.5 0 0 0 18.5 3H13v17h5.5a1.5 1.5 0 0 0 1.5-1.5z"/><path d="M7 7h1.5M7 10.5h1.5M15.5 7H17"/>',
-        'biur' => '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M8 7h8M8 11h5"/>',
         'niggunim' => '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
         'files' => '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
         'library' => '<rect x="3" y="4" width="8" height="6" rx="1"/><rect x="13" y="4" width="8" height="6" rx="1"/><rect x="3" y="14" width="8" height="6" rx="1"/><rect x="13" y="14" width="8" height="6" rx="1"/>',
@@ -24,7 +23,7 @@
     $nav = [];
     $nav['General'][] = ['Dashboard', route('dashboard'), 'dashboard', $is('dashboard')];
     if ($u->canEditPages()) {
-        $nav['Content'][] = ['Site pages', route('admin.pages'), 'pages', $is('admin.pages*')];
+        $nav['Content'][] = ['Site pages', route('admin.pages'), 'pages', $is('admin.pages*', 'admin.biur-tefillah*')];
         $nav['Content'][] = ['Languages', route('admin.languages'), 'languages', $is('admin.languages*')];
         $nav['Content'][] = ['Library', route('admin.library'), 'library', $is('admin.library*')];
     }
@@ -33,7 +32,6 @@
     }
     if ($u->isHQ()) {
         $nav['Content'][] = ['Mass Upload', route('admin.hachayols'), 'hachayols', $is('admin.hachayols*')];
-        $nav['Content'][] = ['Biur Tefillah', route('admin.biur-tefillah'), 'biur', $is('admin.biur-tefillah*')];
         $nav['Content'][] = ['Niggunim', route('admin.niggunim'), 'niggunim', $is('admin.niggunim')];
     }
     if ($u->isHQAdmin()) {
