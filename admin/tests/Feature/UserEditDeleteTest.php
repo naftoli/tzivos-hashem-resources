@@ -23,7 +23,7 @@ class UserEditDeleteTest extends TestCase
         $this->assertSame('+19175550100', User::where('email', 'yt@example.org')->value('phone'));
         $this->actingAs($admin)->get(route('admin.roles'))->assertOk()->assertSee('<th>Phone</th>', false)->assertSee('+19175550100');
 
-        $base = self::FORM + ['password' => 'secret-pass', 'password_confirmation' => 'secret-pass', 'role' => 'teacher'];
+        $base = self::FORM + ['password' => 'secret-pass', 'password_confirmation' => 'secret-pass', 'role' => 'hq_staff'];
         $this->actingAs($admin)->post(route('admin.roles.store'), $base + ['email' => 'nophone@example.org'])->assertRedirect(route('admin.roles'));
         $this->assertNull(User::where('email', 'nophone@example.org')->value('phone'));
         $this->actingAs($admin)->post(route('admin.roles.store'), $base + ['email' => 'long@example.org', 'phone' => str_repeat('1', 33)])->assertSessionHasErrors('phone');
@@ -67,7 +67,7 @@ class UserEditDeleteTest extends TestCase
     public function test_delete_a_user(): void
     {
         $admin = User::factory()->create(['role' => 'hq_admin']);
-        $user = User::factory()->create(['role' => 'teacher', 'email' => 'gone@example.org']);
+        $user = User::factory()->create(['role' => 'hq_staff', 'email' => 'gone@example.org']);
         $this->actingAs($admin)->get(route('admin.roles'))->assertOk()->assertSee("confirm('Delete gone@example.org? This cannot be undone.')", false);
         $this->actingAs($admin)->delete(route('admin.roles.destroy', $user))->assertRedirect(route('admin.roles'));
         $this->assertNull(User::find($user->id));

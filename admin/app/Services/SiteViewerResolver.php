@@ -26,7 +26,7 @@ class SiteViewerResolver
             return null;
         }
 
-        return new SiteViewer(strtolower($user->email), $user->role, $user->id, $user->mashpia_role);
+        return new SiteViewer(strtolower($user->email), $user->role, $user->id, $user->mashpia_role, $user->name);
     }
 
     private function fromProxy(Request $request): ?SiteViewer
@@ -37,13 +37,27 @@ class SiteViewerResolver
         }
 
         $mashpiaRole = trim((string) $request->header('X-Resources-Role'));
+        $name = trim((string) $request->header('X-Resources-Name'));
         $user = User::whereRaw('lower(email) = ?', [$email])->first();
         if ($user) {
-            return new SiteViewer($email, $user->role, $user->id, $mashpiaRole !== '' ? $mashpiaRole : $user->mashpia_role);
+            // A saved account wins, including a role an HQ admin set by hand.
+            return new SiteViewer(
+                $email,
+                $user->role,
+                $user->id,
+                $mashpiaRole !== '' ? $mashpiaRole : $user->mashpia_role,
+                $name !== '' ? $name : $user->name,
+            );
         }
 
         $mapped = $this->roles->resolve($mashpiaRole !== '' ? $mashpiaRole : null);
 
-        return new SiteViewer($email, $mapped['admin_role'] ?: MashpiaRoleMapper::UNKNOWN_LEVEL, null, $mashpiaRole !== '' ? $mashpiaRole : null);
+        return new SiteViewer(
+            $email,
+            $mapped['admin_role'] ?: MashpiaRoleMapper::UNKNOWN_LEVEL,
+            null,
+            $mashpiaRole !== '' ? $mashpiaRole : null,
+            $name !== '' ? $name : null,
+        );
     }
 }

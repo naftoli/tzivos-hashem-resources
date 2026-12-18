@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\FileVisibilityController;
 use App\Http\Controllers\Admin\HachayolImportController;
 use App\Http\Controllers\Admin\LanguageController;
 use App\Http\Controllers\Admin\LibraryController;
+use App\Http\Controllers\Admin\LoginLogController;
 use App\Http\Controllers\Admin\MashpiaRoleMapController;
 use App\Http\Controllers\Admin\NiggunimController;
 use App\Http\Controllers\Admin\PageController;
@@ -61,6 +62,7 @@ Route::middleware('auth')->group(function () {
             Route::put('/admin/roles/{user}/details', [RoleController::class, 'details'])->name('admin.roles.details');
             Route::delete('/admin/roles/{user}', [RoleController::class, 'destroy'])->name('admin.roles.destroy');
             Route::post('/admin/roles/{user}/owner', [RoleController::class, 'setOwner'])->name('admin.roles.owner');
+            Route::get('/admin/login-logs', [LoginLogController::class, 'index'])->name('admin.login-logs');
             Route::get('/admin/mashpia-roles', [MashpiaRoleMapController::class, 'index'])->name('admin.mashpia-roles');
             Route::post('/admin/mashpia-roles', [MashpiaRoleMapController::class, 'store'])->name('admin.mashpia-roles.store');
             Route::put('/admin/mashpia-roles/{map}', [MashpiaRoleMapController::class, 'update'])->name('admin.mashpia-roles.update');

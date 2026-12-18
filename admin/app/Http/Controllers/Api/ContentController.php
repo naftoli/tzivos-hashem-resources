@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\ContentView;
 use App\Models\Language;
+use App\Models\LoginLog;
 use App\Models\PageBlock;
 use App\Models\Site;
 use App\Models\Upload;
@@ -215,11 +216,46 @@ class ContentController extends Controller
     private function viewer(Request $request): SiteViewer|JsonResponse
     {
         $viewer = $this->viewers->from($request);
+        if ($request->attributes->get('resources_proxy')) {
+            $this->logVisit($request, $viewer instanceof SiteViewer ? $viewer : null);
+        }
         if (! $viewer) {
             return $this->message('Sign in to read the site.', 401);
         }
 
         return $viewer;
+    }
+
+    /** One row per person per half hour, so opening pages does not fill the log. */
+    private function logVisit(Request $request, ?SiteViewer $viewer): void
+    {
+        if ($viewer) {
+            LoginLog::record([
+                'name' => $viewer->name,
+                'email' => $viewer->email,
+                'mashpia_role' => $viewer->mashpiaRole,
+                'site_role' => $viewer->role,
+                'target' => LoginLog::TARGET_RESOURCES,
+                'status' => LoginLog::ALLOWED,
+                'reason' => 'Signed in via Mashpia',
+            ], true);
+
+            return;
+        }
+
+        $email = strtolower(trim((string) $request->header('X-Resources-Email')));
+        if ($email === '') {
+            return;
+        }
+
+        LoginLog::record([
+            'name' => $request->header('X-Resources-Name'),
+            'email' => $email,
+            'mashpia_role' => $request->header('X-Resources-Role'),
+            'target' => LoginLog::TARGET_RESOURCES,
+            'status' => LoginLog::DENIED,
+            'reason' => 'Sign in to read the site.',
+        ], true);
     }
 
     private function resources(): Site

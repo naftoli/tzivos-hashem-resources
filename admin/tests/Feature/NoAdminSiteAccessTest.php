@@ -57,9 +57,14 @@ class NoAdminSiteAccessTest extends TestCase
             ->assertRedirect(route('login'))
             ->assertSessionHasErrors(['email' => EnsureUserCanAccessAdminSite::MESSAGE]);
         $this->assertGuest();
-        $user = User::where('email', 'news-handoff@example.org')->first();
-        $this->assertNotNull($user);
-        $this->assertSame('news', $user->role);
+        $this->assertNull(User::where('email', 'news-handoff@example.org')->first());
+        $this->assertDatabaseHas('login_logs', [
+            'email' => 'news-handoff@example.org',
+            'target' => 'admin_site',
+            'status' => 'denied',
+            'site_role' => 'news',
+            'reason' => 'Role does not have admin access',
+        ]);
     }
 
     public function test_teachers_and_base_commanders_are_turned_away_at_password_login(): void
@@ -90,13 +95,19 @@ class NoAdminSiteAccessTest extends TestCase
         }
     }
 
-    public function test_teacher_handoff_login_is_rejected_and_the_account_is_kept(): void
+    public function test_teacher_handoff_login_is_rejected_without_creating_an_account(): void
     {
         $this->getHandoff('/login/mashpia/return', 'teacher-handoff@example.org', 'Teacher Person', 'Teacher')
             ->assertRedirect(route('login'))
             ->assertSessionHasErrors(['email' => EnsureUserCanAccessAdminSite::MESSAGE]);
         $this->assertGuest();
-        $this->assertNotNull(User::where('email', 'teacher-handoff@example.org')->first());
+        $this->assertNull(User::where('email', 'teacher-handoff@example.org')->first());
+        $this->assertDatabaseHas('login_logs', [
+            'email' => 'teacher-handoff@example.org',
+            'target' => 'admin_site',
+            'status' => 'denied',
+            'reason' => 'Role does not have admin access',
+        ]);
     }
 
     public function test_the_owner_can_always_use_the_admin(): void
@@ -157,7 +168,8 @@ class NoAdminSiteAccessTest extends TestCase
         $this->actingAs($news)->get(route('admin.uploads'))->assertRedirect(route('login'));
         $this->assertGuest();
     }
-protected function getHandoff(string $url, string $email, string $name, string $role)
+
+    protected function getHandoff(string $url, string $email, string $name, string $role)
     {
         $secret = str_repeat('a', 32);
         config([
@@ -176,6 +188,6 @@ protected function getHandoff(string $url, string $email, string $name, string $
         $p = rtrim(strtr(base64_encode($payload), '+/', '-_'), '=');
         $s = hash_hmac('sha256', $p, $secret);
 
-        return $this->get($url . '?p=' . urlencode($p) . '&s=' . $s);
+        return $this->get($url.'?p='.urlencode($p).'&s='.$s);
     }
 }

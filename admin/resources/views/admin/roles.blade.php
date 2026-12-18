@@ -23,7 +23,7 @@
     <div class="card">
         <div class="card-head"><h2>Create account</h2></div>
         <div class="card-body">
-            <p style="margin:0 0 14px;color:#7e8299">They can sign in with this email and password, even without Mashpia. If they later use Mashpia with the same email, the level you pick here will not be changed.</p>
+            <p style="margin:0 0 14px;color:#7e8299">Admin site accounts only (HQ admin or HQ staff). They can sign in here with this email and password, even without Mashpia. If they later use Mashpia with the same email, the level you pick here will not be changed. Teachers and other Resources site visitors are not added to this list.</p>
             <form method="POST" action="{{ route('admin.roles.store') }}" style="display:flex;gap:10px 14px;align-items:flex-end;flex-wrap:wrap;margin:0">
                 @csrf
                 <label style="display:flex;flex-direction:column;gap:4px">First name
@@ -52,8 +52,8 @@
                 </label>
                 <label style="display:flex;flex-direction:column;gap:4px">Role on site
                     <select name="role" style="height:32px">
-                        @foreach ($roles as $role => $label)
-                            <option value="{{ $role }}" @selected(old('role', 'teacher') === $role)>{{ $label }}</option>
+                        @foreach ($createRoles as $role => $label)
+                            <option value="{{ $role }}" @selected(old('role', 'hq_staff') === $role)>{{ $label }}</option>
                         @endforeach
                     </select>
                 </label>
@@ -63,9 +63,9 @@
     </div>
 
     <div class="card">
-        <div class="card-head"><h2>Users</h2><span class="sub">{{ $users->count() }} total</span></div>
+        <div class="card-head"><h2>Admin users</h2><span class="sub">{{ $users->count() }} admin accounts</span></div>
         <div class="card-body users-table-wrap" style="padding-top:6px">
-            <p style="margin:0 0 12px;color:#7e8299">A change you make here is set by hand, so signing in with Mashpia will not overwrite it. “Use Mashpia role” turns automatic updates back on. Nobody becomes HQ admin from Mashpia login; you can grant or remove HQ admin here (there must always be at least one). An Owner cannot be lowered or removed by any other admin; only an Owner can grant or remove the Owner flag.</p>
+            <p style="margin:0 0 12px;color:#7e8299">This list is HQ admin, HQ staff, and Owners. People who only use the Resources site are on <a href="{{ route('admin.login-logs') }}">Resources logins</a>. A change you make here is set by hand, so signing in with Mashpia will not overwrite it. “Use Mashpia role” turns automatic updates back on. Nobody becomes HQ admin from Mashpia login; you can grant or remove HQ admin here (there must always be at least one). An Owner cannot be lowered or removed by any other admin; only an Owner can grant or remove the Owner flag. Changing someone to Teachers, Base commanders, or News site takes them off this list. Their account stays on Resources logins.</p>
             <table class="tbl">
                 <thead>
                     <tr>

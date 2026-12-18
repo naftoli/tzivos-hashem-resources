@@ -42,11 +42,13 @@ if ($email === '') {
 }
 
 $admin = rtrim($config['admin'], '/');
+$name = str_replace(["\r", "\n"], '', (string) $name);
 $headers = [
     'Authorization: Bearer '.$config['token'],
     'Accept: application/json',
     'X-Resources-Email: '.$email,
     'X-Resources-Role: '.$role,
+    'X-Resources-Name: '.$name,
 ];
 
 if (isset($_GET['page'])) {
