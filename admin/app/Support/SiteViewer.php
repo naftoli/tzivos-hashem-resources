@@ -10,5 +10,6 @@ class SiteViewer
         public string $role,
         public ?int $userId = null,
         public ?string $mashpiaRole = null,
+        public ?string $name = null,
     ) {}
 }

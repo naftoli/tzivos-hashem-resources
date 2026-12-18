@@ -59,17 +59,22 @@ class MashpiaRoleMappingTest extends TestCase
         $this->assertSame('hq_staff', $got['admin_role']);
     }
 
-    public function test_handoff_login_assigns_mapped_level(): void
+    public function test_handoff_for_a_teacher_does_not_create_an_admin_user(): void
     {
-        // the level is still set from Mashpia (it decides what the public site shows); Teachers can't use the admin
+        // The public site still maps Teacher on its own. The admin does not keep an account for them.
         $this->getHandoff('/login/mashpia/return', 'teacher@example.org', 'Ada', 'Teacher')
             ->assertRedirect(route('login'));
         $this->assertGuest();
-        $user = User::where('email', 'teacher@example.org')->first();
-        $this->assertNotNull($user);
-        $this->assertSame('teacher', $user->role);
-        $this->assertSame('Teacher', $user->mashpia_role);
-        $this->assertFalse((bool) $user->role_locked);
+        $this->assertNull(User::where('email', 'teacher@example.org')->first());
+        $this->assertDatabaseHas('login_logs', [
+            'email' => 'teacher@example.org',
+            'name' => 'Ada',
+            'mashpia_role' => 'Teacher',
+            'site_role' => 'teacher',
+            'target' => 'admin_site',
+            'status' => 'denied',
+            'reason' => 'Role does not have admin access',
+        ]);
     }
 
     public function test_handoff_updates_unlocked_user_and_respects_lock(): void
@@ -259,7 +264,16 @@ class MashpiaRoleMappingTest extends TestCase
             ->get('/login/mashpia')
             ->assertRedirect(route('login'));
         $this->assertGuest();
-        $this->assertSame('teacher', User::where('email', 'sess@example.org')->first()->role);
+        $this->assertNull(User::where('email', 'sess@example.org')->first());
+        $this->assertDatabaseHas('login_logs', [
+            'email' => 'sess@example.org',
+            'name' => 'Sess',
+            'mashpia_role' => 'Teacher',
+            'site_role' => 'teacher',
+            'target' => 'admin_site',
+            'status' => 'denied',
+            'reason' => 'Role does not have admin access',
+        ]);
     }
 
     public function test_hq_admin_can_create_an_account_with_chosen_level(): void
@@ -295,17 +309,18 @@ class MashpiaRoleMappingTest extends TestCase
             ->assertSee('Director');
     }
 
-    public function test_create_account_form_defaults_to_teacher(): void
+    public function test_create_account_form_defaults_to_hq_staff(): void
     {
         $admin = $this->hqAdmin();
         $html = $this->actingAs($admin)->get(route('admin.roles'))->assertOk()->getContent();
         $this->assertSame(1, preg_match('/action="[^"]*\/admin\/roles"[^>]*>.*?<select name="role".*?<\/select>/s', $html, $m));
         $select = $m[0];
-        $this->assertMatchesRegularExpression('/<option value="teacher"\s+selected[^>]*>Teachers<\/option>/', $select);
+        $this->assertMatchesRegularExpression('/<option value="hq_staff"\s+selected[^>]*>HQ staff<\/option>/', $select);
+        $this->assertDoesNotMatchRegularExpression('/<option value="teacher"/', $select);
         $this->assertDoesNotMatchRegularExpression('/<option value="hq_admin"\s+selected/', $select);
     }
 
-    public function test_create_account_uses_teacher_when_no_level_is_sent(): void
+    public function test_create_account_uses_hq_staff_when_no_level_is_sent(): void
     {
         $admin = $this->hqAdmin();
         $this->actingAs($admin)->post(route('admin.roles.store'), [
@@ -320,7 +335,7 @@ class MashpiaRoleMappingTest extends TestCase
 
         $user = User::where('email', 'rivka.cohen@example.org')->first();
         $this->assertNotNull($user);
-        $this->assertSame('teacher', $user->role);
+        $this->assertSame('hq_staff', $user->role);
         $this->assertTrue($user->role_locked);
     }
 
@@ -347,6 +362,7 @@ class MashpiaRoleMappingTest extends TestCase
         $this->assertMatchesRegularExpression('/<option value="hq_staff"\s+selected[^>]*>HQ staff<\/option>/', $m[0]);
         $this->assertDoesNotMatchRegularExpression('/<option value="teacher"\s+selected/', $m[0]);
     }
+
     public function test_create_account_rejects_a_duplicate_email(): void
     {
         $admin = $this->hqAdmin();
@@ -359,27 +375,27 @@ class MashpiaRoleMappingTest extends TestCase
             'email' => 'TAKEN@example.org',
             'password' => 'secret-pass',
             'password_confirmation' => 'secret-pass',
-            'role' => 'teacher',
+            'role' => 'hq_staff',
         ])->assertSessionHasErrors('email');
         $this->assertSame(1, User::whereRaw('lower(email) = ?', ['taken@example.org'])->count());
     }
 
     public function test_created_account_keeps_its_level_when_logging_in_through_mashpia(): void
     {
-        $admin = $this->hqAdmin();
-        $this->actingAs($admin)->post(route('admin.roles.store'), [
+        User::factory()->create([
             'first_name' => 'Levi',
             'last_name' => 'Gold',
+            'name' => 'Levi Gold',
             'organization' => 'Camp Gan Israel',
             'organization_role' => 'Principal',
             'email' => 'levi.gold@example.org',
-            'password' => 'secret-pass',
-            'password_confirmation' => 'secret-pass',
             'role' => 'base',
-        ])->assertRedirect();
-        $this->post('/logout');
+            'role_locked' => true,
+        ]);
 
-        $this->getHandoff('/login/mashpia/return', 'Levi.Gold@Example.org', 'Someone Else', 'Teacher')->assertRedirect();
+        $this->getHandoff('/login/mashpia/return', 'Levi.Gold@Example.org', 'Someone Else', 'Teacher')
+            ->assertRedirect(route('login'));
+        $this->assertGuest();
         $user = User::whereRaw('lower(email) = ?', ['levi.gold@example.org'])->first();
         $this->assertSame(1, User::whereRaw('lower(email) = ?', ['levi.gold@example.org'])->count());
         $this->assertSame('base', $user->role);
@@ -415,7 +431,7 @@ class MashpiaRoleMappingTest extends TestCase
             'email' => 'ada@example.org',
             'password' => 'secret-pass',
             'password_confirmation' => 'different!',
-            'role' => 'teacher',
+            'role' => 'hq_staff',
         ])->assertSessionHasErrors('password');
         $this->assertDatabaseMissing('users', ['email' => 'ada@example.org']);
     }
@@ -552,6 +568,6 @@ class MashpiaRoleMappingTest extends TestCase
         $p = rtrim(strtr(base64_encode($payload), '+/', '-_'), '=');
         $s = hash_hmac('sha256', $p, $secret);
 
-        return $this->get($url . '?p=' . urlencode($p) . '&s=' . $s);
+        return $this->get($url.'?p='.urlencode($p).'&s='.$s);
     }
 }

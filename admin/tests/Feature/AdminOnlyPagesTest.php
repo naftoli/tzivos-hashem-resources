@@ -13,6 +13,7 @@ class AdminOnlyPagesTest extends TestCase
 
     private const ADMIN_PAGES = [
         'admin.roles',
+        'admin.login-logs',
         'admin.mashpia-roles',
         'admin.admin-requests',
         'admin.sites',
@@ -22,6 +23,7 @@ class AdminOnlyPagesTest extends TestCase
 
     private const ADMIN_LABELS = [
         'User roles',
+        'Resources logins',
         'Mashpia roles',
         'Admin requests',
         'Sign-in settings',

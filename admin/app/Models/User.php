@@ -5,6 +5,7 @@ namespace App\Models;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -26,6 +27,9 @@ class User extends Authenticatable
         'teacher' => 'Teachers',
         'news' => 'News site',
     ];
+
+    /** Levels that can sign in to the admin site. */
+    public const ADMIN_SITE_ROLES = ['hq_admin', 'hq_staff'];
 
     /** Who may edit site pages (words, moving things, search) */
     public const PAGE_EDITORS = ['hq_admin', 'hq_staff'];
@@ -143,6 +147,25 @@ class User extends Authenticatable
     public function canAccessAdminSite(): bool
     {
         return $this->isHQ() || $this->isOwner();
+    }
+
+    public static function roleHasAdminAccess(?string $role): bool
+    {
+        return in_array($role, self::ADMIN_SITE_ROLES, true);
+    }
+
+    /** HQ admin, HQ staff, and Owners. */
+    public function scopeOnAdminSite(Builder $query): Builder
+    {
+        return $query->where(function (Builder $q) {
+            $q->whereIn('role', self::ADMIN_SITE_ROLES)->orWhere('is_owner', true);
+        });
+    }
+
+    /** Teachers, Base commanders, News site, and anyone else who cannot use the admin. */
+    public function scopeSiteVisitors(Builder $query): Builder
+    {
+        return $query->whereNotIn('role', self::ADMIN_SITE_ROLES)->where('is_owner', false);
     }
 
     public function isLastHqAdmin(): bool

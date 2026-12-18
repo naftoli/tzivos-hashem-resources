@@ -102,7 +102,12 @@
             <a class="tile" href="{{ route('admin.roles') }}">
                 <div class="ic" style="background:#eee5ff;color:#8950fc"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
                 <h3>User roles</h3>
-                <p>{{ \App\Models\User::count() }} users</p>
+                <p>{{ \App\Models\User::onAdminSite()->count() }} admin accounts</p>
+            </a>
+            <a class="tile" href="{{ route('admin.login-logs') }}">
+                <div class="ic" style="background:#c9f7f5;color:#1bc5bd"><svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg></div>
+                <h3>Resources logins</h3>
+                <p>Who got in, and who was denied</p>
             </a>
             @if ($u->isOwner())
                 <a class="tile" href="{{ route('admin.admin-requests') }}">

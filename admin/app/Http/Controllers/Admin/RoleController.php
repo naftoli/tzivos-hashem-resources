@@ -20,16 +20,17 @@ class RoleController extends Controller
     public function index()
     {
         return view('admin.roles', [
-            'users' => User::orderBy('name')->get(),
+            'users' => User::query()->onAdminSite()->orderBy('name')->orderBy('email')->get(),
             'roles' => User::ROLES,
+            'createRoles' => array_intersect_key(User::ROLES, array_flip(User::ADMIN_SITE_ROLES)),
         ]);
     }
 
     public function store(Request $request)
     {
-        $request->mergeIfMissing(['role' => 'teacher']);
+        $request->mergeIfMissing(['role' => 'hq_staff']);
         $data = $request->validate(UserProfile::rules(true) + [
-            'role' => ['required', Rule::in(array_keys(User::ROLES))],
+            'role' => ['required', Rule::in(User::ADMIN_SITE_ROLES)],
         ]);
         $person = UserProfile::attributes($data);
         if (UserProfile::emailTaken($person['email'])) {
@@ -59,8 +60,15 @@ class RoleController extends Controller
 
         $user->update(['role' => $data['role'], 'role_locked' => true]);
 
-        return redirect()->route('admin.roles')
-            ->with('status', "{$user->email} is now ".User::roleLabel($data['role']).' (set by hand, so Mashpia login will not change it).');
+        $status = "{$user->email} is now ".User::roleLabel($data['role']).' (set by hand, so Mashpia login will not change it).';
+        if ($request->input('back') === 'logins' && $user->canAccessAdminSite()) {
+            $status .= ' They are now an admin site user, so they are listed under User roles.';
+        }
+        if ($request->input('back') !== 'logins' && ! $user->canAccessAdminSite()) {
+            $status .= ' They are not an admin site user, so they are listed under Resources logins.';
+        }
+
+        return $this->redirectAfterRoleChange($request, $status);
     }
 
     /** Edit everything on someone's account. A blank password keeps the old one. */
@@ -120,7 +128,7 @@ class RoleController extends Controller
         }
         $user->delete();
 
-        return redirect()->route('admin.roles')->with('status', "Deleted {$email}.");
+        return $this->redirectAfterRoleChange($request, "Deleted {$email}.");
     }
 
     /** Clear the "set by hand" flag and use the Mashpia role again. */
@@ -144,8 +152,7 @@ class RoleController extends Controller
         $mapper->resetToAutomatic($user);
         $user->refresh();
 
-        return redirect()->route('admin.roles')
-            ->with('status', "{$user->email} is now ".$user->roleName().', from their Mashpia role. Mashpia login will keep it up to date.');
+        return $this->redirectAfterRoleChange($request, "{$user->email} is now ".$user->roleName().', from their Mashpia role. Mashpia login will keep it up to date.');
     }
 
     /** Only an Owner can grant or remove the Owner flag. An Owner can't be removed by an Owner they made. */
@@ -226,6 +233,13 @@ class RoleController extends Controller
         }
 
         return null;
+    }
+
+    private function redirectAfterRoleChange(Request $request, string $status): RedirectResponse
+    {
+        $route = $request->input('back') === 'logins' ? 'admin.login-logs' : 'admin.roles';
+
+        return redirect()->route($route)->with('status', $status);
     }
 
     private function refuse(string $message): RedirectResponse
