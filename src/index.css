@@ -199,15 +199,23 @@ bdi{unicode-bidi:isolate}
 .facts .k{font-family:"Saira Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:#8FA4D2}
 .facts .v{font-size:19px;font-weight:600;margin-top:2px}
 .acts{display:flex;gap:11px;flex-wrap:wrap;margin-top:24px}
-/* Rally of the Week words, set in the hero's own type. The yellow card is not used here. */
-.hero-rally{display:block;width:100%;margin:22px 0 0;padding:20px 0 0;
-  border:0;border-top:1px solid rgba(255,255,255,.14);border-radius:0;background:transparent;box-shadow:none;
+/* Rally of the Week words, set in the hero's own type, to the right of the Parsha.
+   The yellow card is not used here. */
+.hero .wrap:has(.hero-rally){display:flex;align-items:center;justify-content:space-between;gap:28px 48px}
+.hero .wrap:has(.hero-rally) > .hero-copy{flex:1 1 auto;min-width:0}
+.hero .wrap:has(.hero-rally) > .hero-rally-slot{flex:0 1 auto;min-width:0;max-width:min(420px,42%);margin-inline-start:auto}
+.hero-rally{display:block;width:max-content;max-width:100%;margin:0;padding:2px 0;padding-inline-start:28px;
+  border:0;border-inline-start:1px solid rgba(255,255,255,.14);border-radius:0;background:transparent;box-shadow:none;
   color:inherit;font:inherit;text-align:left;cursor:pointer}
 .hero-rally .hebbig{margin-top:8px}
 .hero-rally .date{font-size:18px;color:#9DB2DE;margin-top:2px;text-align:left}
 .hero-rally .week{margin-top:6px;font-size:19px;font-weight:600;color:#fff}
 .hero-rally:hover .hebbig,.hero-rally:focus-visible .hebbig{color:#fff}
-@media(max-width:600px){.hero-rally{margin-top:18px;padding-top:16px}}
+@media(max-width:720px){
+  .hero .wrap:has(.hero-rally){flex-direction:column;align-items:stretch;gap:0}
+  .hero .wrap:has(.hero-rally) > .hero-rally-slot{max-width:none;width:100%;margin-inline-start:0}
+  .hero-rally{width:100%;margin-top:18px;padding:16px 0 0;border-inline-start:0;border-top:1px solid rgba(255,255,255,.14)}
+}
 .btn{font-family:"Saira Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;font-size:14px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
   border:0;cursor:pointer;padding:12px 22px;border-radius:6px;transition:transform .12s, filter .12s}
 .btn:hover{transform:translateY(-1px);filter:brightness(1.06)}
