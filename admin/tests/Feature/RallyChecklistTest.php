@@ -174,6 +174,10 @@ class RallyChecklistTest extends TestCase
         $pdf->assertOk();
         $this->assertStringStartsWith('%PDF', (string) file_get_contents($pdf->baseResponse->getFile()->getPathname()));
 
+        $video = $this->linkMatching($ada, 'Week 27', 'embed', 'https://hls-vod-cdn.chabad.org/vod/_definst_/smil:smil_cache1/64/6401203.smil/playlist.m3u8?v=22120841');
+        $this->assertSame('Video (2:21)', $video['label']);
+        $this->assertNull($video['href']);
+
         $leaving = [];
         foreach ($ada['rallies'] as $rally) {
             foreach ($rally['sichos'] as $sicha) {
@@ -184,9 +188,7 @@ class RallyChecklistTest extends TestCase
                 }
             }
         }
-        $this->assertSame([
-            'Week 27 Video (2:21) https://www.chabad.org/therebbe/livingtorah/player_cdo/aid/1827342/jewish/Lag-Bomer-Parade.htm',
-        ], $leaving);
+        $this->assertSame([], $leaving);
     }
 
     public function test_only_an_hq_admin_sets_the_current_rally_and_the_progress_count_is_that_persons_checks(): void

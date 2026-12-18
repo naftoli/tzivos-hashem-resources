@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Crumb } from '@/components/Crumb';
 import { useTzhUser } from '@/components/AuthGate';
 import { learnsRallies } from '@/lib/rallies';
@@ -112,6 +112,63 @@ export function RallyChecklistPage() {
   );
 }
 
+function isStream(url: string): boolean {
+  return /\.m3u8(?:$|\?)/i.test(url);
+}
+
+function RallyPlayer({ url, label }: { url: string; label: string }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !isStream(url)) return;
+    let dead = false;
+    let player: { destroy: () => void } | null = null;
+    void import('hls.js').then(({ default: Hls }) => {
+      const media = videoRef.current;
+      if (dead || !media) return;
+      if (!Hls.isSupported()) {
+        if (media.canPlayType('application/vnd.apple.mpegurl')) {
+          media.src = url;
+          void media.play().catch(() => {});
+        }
+        return;
+      }
+      const next = new Hls({ testBandwidth: false, abrEwmaDefaultEstimate: 1_000_000 });
+      next.loadSource(url);
+      next.attachMedia(media);
+      next.on(Hls.Events.MANIFEST_PARSED, () => {
+        let best = 0;
+        next.levels.forEach((level, index) => {
+          if (level.bitrate >= next.levels[best].bitrate) best = index;
+        });
+        next.currentLevel = best;
+        void videoRef.current?.play().catch(() => {});
+      });
+      player = next;
+      if (dead) next.destroy();
+    });
+    return () => {
+      dead = true;
+      player?.destroy();
+    };
+  }, [url]);
+
+  if (!isStream(url)) {
+    return <iframe className="rally-frame" src={url} title={label} allow="autoplay; encrypted-media" />;
+  }
+  return (
+    <video
+      ref={videoRef}
+      className="rally-frame"
+      controls
+      controlsList="nodownload"
+      playsInline
+      title={label}
+    />
+  );
+}
+
 function Sicha({
   sicha,
   playing,
@@ -171,9 +228,7 @@ function Sicha({
           return <span key={link.label}>{link.label}</span>;
         })}
       </div>
-      {playing && playing.key.startsWith(`${playKey}:`) && (
-        <iframe className="rally-frame" src={playing.url} title={playing.label} allow="autoplay; encrypted-media" />
-      )}
+      {playing && playing.key.startsWith(`${playKey}:`) && <RallyPlayer url={playing.url} label={playing.label} />}
       {sicha.links.some((link) => link.article && link.article === articleKey) && articleHtml && (
         <div className="rally-article" dangerouslySetInnerHTML={{ __html: articleHtml }} />
       )}

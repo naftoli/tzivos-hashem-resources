@@ -20,6 +20,14 @@ class TeacherRallies
         'https://link.jem.tv/MsViRI' => 'https://videos.jem.tv/video-player?clip=8808',
     ];
 
+    /**
+     * The Lag BaOmer 5717 page names this HLS stream in its public media data.
+     * The stream can be played here. The chabad.org page cannot.
+     */
+    private const STREAMS = [
+        'https://www.chabad.org/therebbe/livingtorah/player_cdo/aid/1827342/jewish/Lag-Bomer-Parade.htm' => 'https://hls-vod-cdn.chabad.org/vod/_definst_/smil:smil_cache1/64/6401203.smil/playlist.m3u8?v=22120841',
+    ];
+
     public static function allows(SiteViewer $viewer): bool
     {
         if ($viewer->role === 'teacher') {
@@ -128,7 +136,7 @@ class TeacherRallies
 
             return $row;
         }
-        $player = self::JEM_PLAYERS[$href] ?? null;
+        $player = self::JEM_PLAYERS[$href] ?? self::STREAMS[$href] ?? null;
         if ($player !== null) {
             $row['embed'] = $player;
 
