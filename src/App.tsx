@@ -5,6 +5,7 @@ import { LanguageProvider } from '@/components/LanguageProvider';
 import { ScheduleModalProvider } from '@/components/ScheduleModal';
 import { LightboxProvider } from '@/components/Lightbox';
 import { ContentPage } from '@/components/pages/ContentPage';
+import { RallyChecklistPage } from '@/components/pages/RallyChecklistPage';
 import { CalendarPage } from '@/components/pages/CalendarPage';
 import { MarkingPage } from '@/components/pages/MarkingPage';
 import { altCrumbBranch, branchOfPage, hasPage, pageBranch } from '@/data/pageMeta';
@@ -23,6 +24,7 @@ const BRANCH_OF = branchOf as Record<string, string>;
  */
 function resolveBranch(pageId: string): BranchId {
   if (pageId === 'marking' || pageId === 'calendar') return pageId;
+  if (pageId === 'rally-week') return 'home';
   const fallback = (BRANCH_OF[pageId] || pageBranch[pageId] || branchOfPage(pageId)) as BranchId;
   const altBranch = altCrumbBranch[pageId];
   if (altBranch) {
@@ -47,6 +49,8 @@ function AppShell() {
   let content: ReactNode;
   if (pageId === 'marking') {
     content = <MarkingPage />;
+  } else if (pageId === 'rally-week') {
+    content = <RallyChecklistPage />;
   } else if (pageId === 'calendar') {
     content = <CalendarPage initialView={searchParams.get('view') ?? undefined} />;
   } else if (hasPage(pageId)) {

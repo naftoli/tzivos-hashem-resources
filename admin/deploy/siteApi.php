@@ -63,6 +63,18 @@ if (isset($_GET['languages'])) {
 if (isset($_GET['language']) && ctype_digit((string) $_GET['language'])) {
     proxy_json($admin.'/api/content/languages/'.$_GET['language'], $headers);
 }
+// Rally checklist. A teacher or principal reads their own checks, and posts a check.
+if (isset($_GET['rallies'])) {
+    proxy_json($admin.'/api/content/rallies', $headers);
+}
+if (isset($_GET['rally']) && ctype_digit((string) $_GET['rally'])) {
+    if (! isset($_SERVER['REQUEST_METHOD']) || $_SERVER['REQUEST_METHOD'] !== 'POST') {
+        json_send(405, '{"message":"Send the check as a form."}');
+    }
+    $learnt = isset($_POST['learnt']) ? (string) $_POST['learnt'] : '';
+    $headers[] = 'Content-Type: application/x-www-form-urlencoded';
+    proxy_json($admin.'/api/content/rallies/'.$_GET['rally'].'/learnt', $headers, 'learnt='.rawurlencode($learnt));
+}
 // View PDF: the file itself, only for the site's own reader (it sends X-Resources-View: 1; a plain link or the
 // address bar can't), opened inline and never kept. The admin checks this person may see it.
 if (isset($_GET['pdf'])) {
@@ -80,6 +92,18 @@ if (isset($_GET['pdf'])) {
     header('Content-Length: '.filesize($file));
     readfile($file);
     exit;
+}
+// A sicha PDF stored on the admin. The site's reader only (X-Resources-View: 1). Opened inline, never kept.
+if (isset($_GET['rallyfile']) && preg_match('/^[A-Za-z0-9_-]+$/', (string) $_GET['rallyfile'])) {
+    need_reader();
+    [$code, $body, $type] = admin_call($admin.'/api/content/rallies/files/'.$_GET['rallyfile'], $headers, true);
+    if ($code === 200 && $body !== false && strpos((string) $type, 'application/json') !== 0) {
+        view_headers($type !== '' ? $type : 'application/pdf');
+        header('Content-Length: '.strlen($body));
+        echo $body;
+        exit;
+    }
+    json_or($code, $body, '{"message":"The file could not be opened."}');
 }
 if (isset($_GET['file']) && ctype_digit((string) $_GET['file'])) {
     if (isset($_GET['view']) && $_GET['view'] === '1') {
@@ -103,7 +127,7 @@ if (isset($_GET['file']) && ctype_digit((string) $_GET['file'])) {
     json_or($code, $body, '{"message":"The file could not be opened."}');
 }
 
-json_send(404, '{"message":"Ask for a page, a search, a file, or a language."}');
+json_send(404, '{"message":"Ask for a page, a search, a file, a language, or the rallies."}');
 
 function not_set_up()
 {
@@ -124,18 +148,22 @@ function json_or($code, $body, $fallback)
     json_send($code > 0 ? $code : 502, $body !== false && $body !== '' ? $body : $fallback);
 }
 
-function proxy_json($url, $headers)
+function proxy_json($url, $headers, $post = null)
 {
-    [$code, $body] = admin_call($url, $headers);
+    [$code, $body] = admin_call($url, $headers, false, $post);
     json_or($code, $body, '{"message":"The admin did not answer."}');
 }
 
-function admin_call($url, $headers, $file = false)
+function admin_call($url, $headers, $file = false, $post = null)
 {
     $ch = curl_init($url);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
     curl_setopt($ch, CURLOPT_TIMEOUT, $file ? 60 : 20);
+    if ($post !== null) {
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $post);
+    }
     $body = curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $type = (string) curl_getinfo($ch, CURLINFO_CONTENT_TYPE);

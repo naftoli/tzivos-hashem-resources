@@ -31,7 +31,8 @@ export default defineConfig(({ command }) => {
       // LEGACY_URL uses in dev. Without this, those requests fall through to
       // Vite's SPA fallback (index.html), which breaks AuthGate silently.
       proxy: {
-        '^/resources/[^/]+\\.php$': { target: 'http://localhost', changeOrigin: true },
+        // The query string is part of the url Vite matches, so `$` would miss siteApi.php?rallies=1.
+        '^/resources/[^/]+\\.php': { target: 'http://localhost', changeOrigin: true },
         '/new': { target: 'http://localhost', changeOrigin: true },
         '/mobile': { target: 'http://localhost', changeOrigin: true },
         // Images (and eventually pdfs/audio/video) live under /resources/assets/ —

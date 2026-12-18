@@ -19,6 +19,8 @@ class AdminOnlyPagesTest extends TestCase
         'admin.sites',
         'admin.login-settings',
         'admin.stats',
+        'admin.rallies',
+        'admin.rallies.progress',
     ];
 
     private const ADMIN_LABELS = [
@@ -29,6 +31,7 @@ class AdminOnlyPagesTest extends TestCase
         'Sign-in settings',
         'Manage sites',
         'Stats',
+        'Rallies',
     ];
 
     public static function nonAdminRoles(): array

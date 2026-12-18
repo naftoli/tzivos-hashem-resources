@@ -98,7 +98,8 @@ export async function openPdfViewer(url: string, title: string): Promise<void> {
     // built as a plain .js worker file, so the server sends it with the right type
     const PdfWorker = (await import('pdfjs-dist/build/pdf.worker.min.mjs?worker')).default;
     if (!pdfjs.GlobalWorkerOptions.workerPort) pdfjs.GlobalWorkerOptions.workerPort = new PdfWorker();
-    const task = pdfjs.getDocument({ data });
+    // Scanned sicha PDFs use JBIG2. pdf.js only decodes that with these wasm files.
+    const task = pdfjs.getDocument({ data, wasmUrl: `${import.meta.env.BASE_URL}pdfjs/` });
     const doc = await task.promise;
     if (open !== root) return;
     msg.remove();

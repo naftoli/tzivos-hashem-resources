@@ -1,5 +1,10 @@
 <?php
 
+use App\Http\Middleware\AssembleChunkedUploads;
+use App\Http\Middleware\EnsureUserCanAccessAdminSite;
+use App\Http\Middleware\EnsureUserHasRole;
+use App\Http\Middleware\EnsureUserIsHQ;
+use App\Http\Middleware\EnsureUserIsOwner;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -13,20 +18,24 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [
-            \App\Http\Middleware\EnsureUserCanAccessAdminSite::class,
+            EnsureUserCanAccessAdminSite::class,
         ]);
         $middleware->redirectUsersTo(function (Request $request) {
             return route('dashboard');
         });
         $middleware->alias([
-            'hq' => \App\Http\Middleware\EnsureUserIsHQ::class,
-            'owner' => \App\Http\Middleware\EnsureUserIsOwner::class,
-            'role' => \App\Http\Middleware\EnsureUserHasRole::class,
-            'chunked' => \App\Http\Middleware\AssembleChunkedUploads::class,
-            'admin.site' => \App\Http\Middleware\EnsureUserCanAccessAdminSite::class,
+            'hq' => EnsureUserIsHQ::class,
+            'owner' => EnsureUserIsOwner::class,
+            'role' => EnsureUserHasRole::class,
+            'chunked' => AssembleChunkedUploads::class,
+            'admin.site' => EnsureUserCanAccessAdminSite::class,
         ]);
         // Page HTML must be saved exactly as typed
         $middleware->trimStrings(except: ['html']);
+        // The public site's server saves a teacher's check. It has the API token, not a browser CSRF cookie.
+        $middleware->validateCsrfTokens(except: [
+            'api/content/rallies/*/learnt',
+        ]);
         // Mashpia's own login cookie (only used if MASHPIA_AUTH_METHOD=session) is not ours to decrypt
         $middleware->encryptCookies(except: ['PHPSESSID']);
     })

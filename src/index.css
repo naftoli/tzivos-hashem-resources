@@ -716,3 +716,28 @@ button.tp-r:hover{background:#F4F7FD;border-radius:8px}
 .pdfv-msg{color:#fff;font-family:system-ui,sans-serif;font-size:16px;margin-top:40px}
 html.pdfv-on{overflow:hidden}
 @media print{html.pdfv-on body{display:none !important}}
+
+/* Rally of the Week and the teachers' sicha list */
+.rally-home-wrap{padding:28px 0 0}
+.rally-home{display:block;width:100%;text-align:left;background:#fff;border:2px solid var(--gold);border-radius:12px;box-shadow:var(--shadow);padding:18px 20px;cursor:pointer;font:inherit;color:inherit}
+.rally-home .heb{font-family:"Frank Ruhl Libre","Times New Roman",serif;font-size:28px;font-weight:700;line-height:1.3;text-align:left}
+.rally-home .date{font-family:"Frank Ruhl Libre","Times New Roman",serif;font-size:18px;color:var(--muted);margin-top:4px;text-align:left}
+.rally-home .week{margin-top:8px;color:var(--navy);font-weight:600}
+.rally-plain{padding:28px 0 0}
+.rally-list{display:flex;flex-direction:column;gap:14px}
+.rally-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:var(--shadow)}
+.rally-card.current{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.rally-card.learnt{background:#f4faf6}
+.rally-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.rally-card h3{font-family:"Frank Ruhl Libre","Times New Roman",serif;font-size:26px;font-weight:700;margin:4px 0;text-align:left}
+.rally-card .meta{font-family:"Frank Ruhl Libre","Times New Roman",serif;color:var(--muted);text-align:left}
+.rally-check{display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer}
+.rally-check input{width:1.15em;height:1.15em;accent-color:var(--green)}
+.rally-sicha{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.rally-sicha h4{font-family:"Frank Ruhl Libre","Times New Roman",serif;font-size:20px;font-weight:700;text-align:left}
+.rally-sicha .pages{color:var(--muted);font-size:14.5px;margin:2px 0 8px}
+.rally-links{display:flex;flex-wrap:wrap;gap:8px}
+.rally-links button,.rally-links a,.rally-links span{display:inline-flex;align-items:center;padding:6px 10px;border-radius:6px;background:var(--navy);color:#fff;text-decoration:none;font-size:14px;font-weight:600;border:0;cursor:pointer;font-family:inherit}
+.rally-links button[aria-pressed="true"]{background:var(--gold);color:var(--navy-d)}
+.rally-links span{background:#e6e9f2;color:#8b95a8;cursor:default}
+.rally-frame{width:100%;height:420px;margin-top:10px;border:0;border-radius:8px;background:#111}

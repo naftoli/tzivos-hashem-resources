@@ -16,6 +16,7 @@
         'library' => '<rect x="3" y="4" width="8" height="6" rx="1"/><rect x="13" y="4" width="8" height="6" rx="1"/><rect x="3" y="14" width="8" height="6" rx="1"/><rect x="13" y="14" width="8" height="6" rx="1"/>',
         'languages' => '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.8 3.8 6 3.8 9s-1.3 6.2-3.8 9c-2.5-2.8-3.8-6-3.8-9s1.3-6.2 3.8-9z"/>',
         'stats' => '<path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 16v-5"/><path d="M12 16V8"/><path d="M16 16v-3"/>',
+        'rallies' => '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
         'logins' => '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/>',
         'logout' => '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
     ];
@@ -37,6 +38,7 @@
     }
     if ($u->isHQAdmin()) {
         $nav['Content'][] = ['Files', route('admin.files'), 'files', $is('admin.files*')];
+        $nav['Content'][] = ['Rallies', route('admin.rallies'), 'rallies', $is('admin.rallies*')];
         $nav['Settings'][] = ['Sites', route('admin.sites'), 'sites', $is('admin.sites*')];
         $nav['Settings'][] = ['User roles', route('admin.roles'), 'roles', $is('admin.roles')];
         $nav['Settings'][] = ['Resources logins', route('admin.login-logs'), 'logins', $is('admin.login-logs')];
