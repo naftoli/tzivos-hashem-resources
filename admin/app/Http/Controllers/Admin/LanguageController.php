@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Language;
-use App\Models\Translation;
 use App\Models\Upload;
 use App\Support\CurrentSite;
 use App\Support\FileLanguage;
+use App\Support\GoogleSheet;
 use App\Support\SiteStrings;
 use App\Support\TranslationSheet;
 use App\Support\UploadFiles;
@@ -22,10 +22,60 @@ class LanguageController extends Controller
 {
     public function index()
     {
-        $siteId = CurrentSite::id();
+        $site = CurrentSite::get();
 
         return view('admin.languages.index', [
-            'languages' => Language::query()->where('site_id', $siteId)->orderBy('name')->get(),
+            'languages' => Language::query()->where('site_id', $site->id)->orderBy('name')->get(),
+            'googleSheetUrl' => GoogleSheet::storedUrl($site->google_sheet_url),
+        ]);
+    }
+
+    public function saveSheetLink(Request $request)
+    {
+        $site = CurrentSite::get();
+        $url = trim((string) $request->input('google_sheet_url'));
+        if ($url === '') {
+            $site->google_sheet_url = null;
+            $site->save();
+
+            return redirect()->route('admin.languages')->with('status', 'Removed the Google Sheet link.');
+        }
+        if (GoogleSheet::spreadsheetId($url) === null) {
+            throw ValidationException::withMessages([
+                'google_sheet_url' => 'Paste a Google Sheets link, like the one from the address bar.',
+            ]);
+        }
+        $site->google_sheet_url = $url;
+        $site->save();
+
+        return redirect()->route('admin.languages')->with('status', 'Saved the Google Sheet link.');
+    }
+
+    public function syncAll(Request $request)
+    {
+        try {
+            $report = GoogleSheet::syncAll(CurrentSite::get(), (int) $request->user()->id);
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['google_sheet' => $e->getMessage()]);
+        }
+
+        return redirect()
+            ->route('admin.languages')
+            ->with('status', $report['summary'])
+            ->with('sheet_lines', $report['lines']);
+    }
+
+    public function masterSheet()
+    {
+        try {
+            $bytes = GoogleSheet::buildMaster(CurrentSite::id());
+        } catch (RuntimeException $e) {
+            return redirect()->route('admin.languages')->withErrors(['google_sheet' => $e->getMessage()]);
+        }
+
+        return response($bytes, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="languages.xlsx"',
         ]);
     }
 
@@ -62,7 +112,34 @@ class LanguageController extends Controller
             'files' => $files,
             'choices' => FileLanguage::choices($language->site_id),
             'missing' => $language->missingEnglishCount(),
+            'googleSheetUrl' => GoogleSheet::storedUrl(CurrentSite::get()->google_sheet_url),
+            'tabHint' => GoogleSheet::hint($language),
         ]);
+    }
+
+    public function syncOne(Request $request, Language $language)
+    {
+        $language = $this->language($language);
+        $tab = trim((string) $request->input('google_sheet_tab'));
+        if (mb_strlen($tab) > 100) {
+            throw ValidationException::withMessages(['google_sheet_tab' => 'Use a shorter tab name.']);
+        }
+        if ($tab !== '' && preg_match('/[:\\\\\\/?*\\[\\]]/u', $tab)) {
+            throw ValidationException::withMessages(['google_sheet_tab' => 'Tab names can\'t include these characters: : \\ / ? * [ ]']);
+        }
+        $language->google_sheet_tab = $tab === '' ? null : $tab;
+        $language->save();
+
+        try {
+            $count = GoogleSheet::syncOne($language, (int) $request->user()->id);
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['google_sheet' => $e->getMessage()]);
+        }
+        $word = $count === 1 ? 'translation' : 'translations';
+
+        return redirect()
+            ->route('admin.languages.show', $language)
+            ->with('status', "Synced {$language->name} from the Google Sheet. {$count} {$word} saved.");
     }
 
     public function sheet(Language $language)
@@ -144,16 +221,7 @@ class LanguageController extends Controller
         } catch (RuntimeException $e) {
             throw ValidationException::withMessages(['sheet' => $e->getMessage()]);
         }
-        $language->translations()->delete();
-        foreach ($rows as $row) {
-            Translation::create([
-                'language_id' => $language->id,
-                'source_key' => $row['key'],
-                'english' => $row['english'],
-                'translation' => $row['translation'],
-            ]);
-        }
-        $language->sheetUsers()->syncWithoutDetaching([$request->user()->id]);
+        $language->replaceTranslations($rows, (int) $request->user()->id);
     }
 
     private function keepFile(Request $request, Language $language, UploadedFile $file): void

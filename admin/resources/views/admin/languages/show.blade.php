@@ -12,18 +12,44 @@
         <div class="error">{{ $errors->first() }}</div>
     @endif
     @if ($missing > 0)
-        <div class="error">English words on the site changed for {{ $language->name }}. Download a new sheet so the new words can be translated.</div>
+        <div class="error">English words on the site changed for {{ $language->name }}. Sync the Google Sheet again, or download a new sheet, so the new words can be translated.</div>
     @endif
 
     <div class="card">
         <div class="card-head">
-            <h2>{{ $language->name }}</h2>
+            <h2>Google Sheet</h2>
+            @if ($googleSheetUrl)
+                <div class="right">
+                    <a class="btn light" href="{{ $googleSheetUrl }}" target="_blank" rel="noopener noreferrer">Open Google Sheet</a>
+                </div>
+            @endif
+        </div>
+        <div class="card-body">
+            @if ($googleSheetUrl)
+                <p style="margin:0 0 14px">Sync {{ $language->name }} from its tab on the shared Google Sheet. Leave the tab name blank to match a tab named {{ $tabHint }}.</p>
+                <form method="POST" action="{{ route('admin.languages.google.sync-one', $language) }}" style="max-width:720px">
+                    @csrf
+                    <div class="field">
+                        <label for="google_sheet_tab">Tab name</label>
+                        <input id="google_sheet_tab" type="text" name="google_sheet_tab" value="{{ old('google_sheet_tab', $language->google_sheet_tab) }}" placeholder="{{ $language->name }}" maxlength="100" autocomplete="off" style="width:min(100%, 360px)">
+                    </div>
+                    <button type="submit" class="btn">Sync from Google Sheet</button>
+                </form>
+            @else
+                <p style="margin:0">Add the Google Sheet link on the <a href="{{ route('admin.languages') }}">Languages page</a>, then you can sync {{ $language->name }} from its tab.</p>
+            @endif
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-head">
+            <h2>Or use an Excel file</h2>
             <div class="right">
                 <a class="btn light" href="{{ route('admin.languages.sheet', $language) }}">Download the sheet</a>
             </div>
         </div>
         <div class="card-body">
-            <p style="margin:0 0 14px">Download the sheet, fill in the translation column, then upload that Excel file here. Add the translated files on this same screen.</p>
+            <p style="margin:0 0 14px">Download the sheet, fill in the translation column, then upload that Excel file here. You can also add translated files on this screen.</p>
             <form method="POST" action="{{ route('admin.languages.upload', $language) }}" enctype="multipart/form-data" style="max-width:720px">
                 @csrf
                 <div class="field">

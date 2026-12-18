@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
 
 class Site extends Model
 {
-    protected $fillable = ['name', 'slug', 'addresses', 'site_url', 'repo', 'notes', 'status', 'imported_at', 'archived_at'];
+    protected $fillable = ['name', 'slug', 'addresses', 'site_url', 'repo', 'notes', 'status', 'imported_at', 'archived_at', 'google_sheet_url'];
 
     protected $casts = ['imported_at' => 'datetime', 'archived_at' => 'datetime'];
 

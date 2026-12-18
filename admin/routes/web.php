@@ -94,7 +94,11 @@ Route::middleware('auth')->group(function () {
             // Languages and the translation sheet
             Route::get('/admin/languages', [LanguageController::class, 'index'])->name('admin.languages');
             Route::post('/admin/languages', [LanguageController::class, 'store'])->name('admin.languages.store');
+            Route::put('/admin/languages/google-sheet', [LanguageController::class, 'saveSheetLink'])->name('admin.languages.google');
+            Route::post('/admin/languages/google-sheet/sync', [LanguageController::class, 'syncAll'])->name('admin.languages.google.sync');
+            Route::get('/admin/languages/google-sheet/download', [LanguageController::class, 'masterSheet'])->name('admin.languages.google.download');
             Route::get('/admin/languages/{language}', [LanguageController::class, 'show'])->name('admin.languages.show');
+            Route::post('/admin/languages/{language}/google-sheet', [LanguageController::class, 'syncOne'])->name('admin.languages.google.sync-one');
             Route::get('/admin/languages/{language}/sheet', [LanguageController::class, 'sheet'])->name('admin.languages.sheet');
             Route::post('/admin/languages/{language}', [LanguageController::class, 'upload'])->name('admin.languages.upload');
             Route::put('/admin/languages/{language}/files/{upload}', [LanguageController::class, 'updateFile'])->name('admin.languages.files.update');
