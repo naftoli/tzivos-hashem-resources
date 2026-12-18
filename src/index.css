@@ -254,6 +254,15 @@ bdi{unicode-bidi:isolate}
 .tile.tba{opacity:.72}
 .tile.tba .top{background:#9AA8C4}
 .tile.tba .sub{color:#8090B0}
+.boxnote{color:var(--ink);font-size:17.5px;margin:0 0 22px;max-width:760px}
+.boxfiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:16px;margin-top:16px}
+.boxfile{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:11px;overflow:hidden;text-align:left;text-decoration:none;color:inherit;box-shadow:var(--shadow);transition:transform .13s,box-shadow .13s}
+.boxfile:hover{transform:translateY(-3px);box-shadow:0 12px 28px -12px rgba(14,27,61,.34)}
+.boxfile .top{height:5px;background:var(--gold)}
+.boxfile .in{padding:17px 18px 19px}
+.boxfile .sub{font-family:"Saira Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);font-weight:600}
+.boxfile b{display:block;font-family:"Poppins","Segoe UI",system-ui,sans-serif;font-weight:400;font-size:20px;margin-top:3px}
+.boxfile .in > span{display:block;color:var(--muted);font-size:15px;margin-top:9px}
 
 /* ---- cards (listings) --------------------------------------------------- */
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:16px}

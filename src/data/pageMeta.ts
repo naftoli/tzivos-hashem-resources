@@ -47,8 +47,11 @@ export const STAFF_SICHA_PAGE = /^sicha_[a-z0-9]+$/;
 /** A site page added in the admin. Its HTML comes from the admin. */
 export const STAFF_SITE_PAGE = /^page_[a-z0-9]+$/;
 
+/** A box added from a card grid. Its HTML comes from the admin, including boxes nested inside it. */
+export const STAFF_BOX_PAGE = /^box_[a-z0-9]+$/;
+
 export function isStaffPage(id: string): boolean {
-  return STAFF_CAMPAIGN_PAGE.test(id) || STAFF_TOPIC_PAGE.test(id) || STAFF_CATEGORY_PAGE.test(id) || STAFF_SICHA_PAGE.test(id) || STAFF_SITE_PAGE.test(id);
+  return STAFF_CAMPAIGN_PAGE.test(id) || STAFF_TOPIC_PAGE.test(id) || STAFF_CATEGORY_PAGE.test(id) || STAFF_SICHA_PAGE.test(id) || STAFF_SITE_PAGE.test(id) || STAFF_BOX_PAGE.test(id);
 }
 
 /** Whether `id` is a known content page (i.e. renderable by ContentPage). */

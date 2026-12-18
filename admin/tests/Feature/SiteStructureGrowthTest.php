@@ -234,7 +234,7 @@ class SiteStructureGrowthTest extends TestCase
         $this->assertStringContainsString('<h2>Farbrengens</h2><p>For the week</p>', $public);
 
         $editor = $this->actingAs($admin)->get(route('admin.pages.block', [$page, $block]))->assertOk();
-        $editor->assertSee('Add section')->assertSee('Text')->assertSee('Files')->assertSee('Categories');
+        $editor->assertSee('Add box')->assertDontSee('name="kind"', false)->assertSee('Files');
 
         $this->actingAs($admin)->post(route('admin.pages.block.sections.add', [$page, $block]), [
             'base' => hash('sha256', $block->html), 'kind' => 'text', 'title' => 'This week', 'body' => 'Bring a story',

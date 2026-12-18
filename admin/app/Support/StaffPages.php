@@ -15,7 +15,7 @@ use Illuminate\Support\Collection;
 class StaffPages
 {
     /** @var list<string> */
-    private const KINDS = ['camp', 'topic', 'cat', 'sicha'];
+    private const KINDS = ['camp', 'topic', 'cat', 'sicha', 'box'];
 
     public static function isKind(string $kind, string $key): bool
     {

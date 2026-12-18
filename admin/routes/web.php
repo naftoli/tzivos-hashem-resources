@@ -118,6 +118,12 @@ Route::middleware('auth')->group(function () {
             Route::post('/admin/pages/{page}/blocks/{block}/undo', [PageController::class, 'undo'])->name('admin.pages.block.undo');
             Route::post('/admin/pages/{page}/blocks/{block}/rally-boxes', [PageController::class, 'addRallyBox'])->name('admin.pages.block.rally.add');
             Route::delete('/admin/pages/{page}/blocks/{block}/rally-boxes/{n}', [PageController::class, 'deleteRallyBox'])->whereNumber('n')->name('admin.pages.block.rally.delete');
+            Route::post('/admin/pages/{page}/blocks/{block}/boxes', [PageController::class, 'addBox'])->name('admin.pages.block.boxes.add');
+            Route::post('/admin/pages/{page}/blocks/{block}/boxes/{key}', [PageController::class, 'updateBox'])->where('key', 'box_[a-z0-9]+')->name('admin.pages.block.boxes.update');
+            Route::delete('/admin/pages/{page}/blocks/{block}/boxes/{key}', [PageController::class, 'deleteBox'])->where('key', 'box_[a-z0-9]+')->name('admin.pages.block.boxes.delete');
+            Route::post('/admin/pages/{page}/blocks/{block}/box-notes', [PageController::class, 'saveBoxNotes'])->name('admin.pages.block.boxes.notes');
+            Route::post('/admin/pages/{page}/blocks/{block}/box-files', [PageController::class, 'addBoxFile'])->name('admin.pages.block.boxes.files.add');
+            Route::delete('/admin/pages/{page}/blocks/{block}/box-files/{upload}', [PageController::class, 'removeBoxFile'])->whereNumber('upload')->name('admin.pages.block.boxes.files.remove');
             Route::post('/admin/pages/{page}/blocks/{block}/sections', [PageController::class, 'addSection'])->name('admin.pages.block.sections.add');
             Route::delete('/admin/pages/{page}/blocks/{block}/sections/{id}', [PageController::class, 'removeSection'])->where('id', 'sec_[a-z0-9]+')->name('admin.pages.block.sections.remove');
             Route::post('/admin/pages/{page}/blocks/{block}/categories', [PageController::class, 'addCategory'])->name('admin.pages.block.categories.add');
