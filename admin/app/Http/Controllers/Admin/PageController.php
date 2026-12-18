@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Page;
 use App\Models\PageBlock;
 use App\Models\PageBlockRevision;
+use App\Models\Upload;
 use App\Support\AutoWeekFields;
+use App\Support\Boxes;
 use App\Support\Categories;
 use App\Support\CurrentSite;
 use App\Support\HtmlGrid;
@@ -17,9 +19,12 @@ use App\Support\LibraryTopics;
 use App\Support\LibraryTree;
 use App\Support\PageSections;
 use App\Support\RallyBoxes;
+use App\Support\SiteApi;
 use App\Support\SitePages;
 use App\Support\StaffPages;
+use App\Support\UploadFiles;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class PageController extends Controller
@@ -116,6 +121,16 @@ class PageController extends Controller
             'sections' => PageSections::list($block->html),
             'categories' => $this->categoryLinks($block),
             'hasCategoryGrid' => PageSections::hasCategories($block->html),
+            'canAddBoxes' => Boxes::canAddOn($block),
+            'isBox' => Boxes::isKey($block->block_key),
+            'boxLinks' => Boxes::editorLinks($block),
+            'boxTrail' => Boxes::trail($block),
+            'boxFiles' => Boxes::isKey($block->block_key) ? Boxes::files($block->html) : [],
+            'boxNotes' => Boxes::isKey($block->block_key) ? Boxes::notes($block->html) : '',
+            'boxUploads' => Boxes::isKey($block->block_key) ? $this->boxUploads($block) : [],
+            'boxAddUrl' => route('admin.pages.block.boxes.add', [$page, $block]),
+            'boxUpdateUrl' => route('admin.pages.block.boxes.update', [$page, $block, 'box_keyplaceholder']),
+            'boxDeleteUrl' => route('admin.pages.block.boxes.delete', [$page, $block, 'box_keyplaceholder']),
         ]);
     }
 
@@ -333,6 +348,7 @@ class PageController extends Controller
         }
         $block->update(['html' => $revision->html, 'edited_at' => now(), 'edited_by' => request()->user()->id]);
         $revision->delete();
+        Boxes::sync($block->fresh(), request()->user()->id);
 
         return redirect()->route('admin.pages.block', [$page, $block])->with('status', 'Undone.');
     }
@@ -376,18 +392,194 @@ class PageController extends Controller
         return $this->store($request, $page, $block, $html, false, 'Box deleted.');
     }
 
+    /** A new card at the end of this grid, and the page that card opens. */
+    public function addBox(Request $request, Page $page, PageBlock $block)
+    {
+        abort_unless($block->page_id === $page->id, 404);
+        $data = $request->validate(['base' => ['required', 'string']]);
+        if ($stale = $this->stale($block, $data['base'], 'boxes')) {
+            return $stale;
+        }
+        if (! Boxes::canAddOn($block)) {
+            return back()->withErrors(['boxes' => 'This page has no card grid to add a box to.']);
+        }
+        if (Boxes::depth($block) >= Boxes::MAX_DEPTH) {
+            return back()->withErrors(['boxes' => 'This box is nested as far as it can go.']);
+        }
+        $key = $this->freshKey($block->site_id, 'box_');
+        $above = 'Box';
+        $name = 'New box';
+        $under = 'Add a line';
+        $parentName = $block->block_key === 'home' ? 'Resources' : Boxes::label($block);
+        try {
+            $html = Boxes::add($block->html, $key, $above, $name, $under);
+            $child = Boxes::pageHtml($key, $above, $name, $under, $block->block_key, $parentName, $block->html);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['boxes' => $e->getMessage()]);
+        }
+        $this->saveChild($request, $block, $html, $key, $child);
+
+        return redirect()->route('admin.pages.block', [$page, $block])->with('status', 'Box added.');
+    }
+
+    /** Accent color, or one step earlier or later in the grid. */
+    public function updateBox(Request $request, Page $page, PageBlock $block, string $key)
+    {
+        abort_unless($block->page_id === $page->id, 404);
+        $data = $request->validate([
+            'base' => ['required', 'string'],
+            'color' => ['nullable', 'string', 'in:'.implode(',', Boxes::COLORS)],
+            'move' => ['nullable', 'in:earlier,later'],
+        ]);
+        if ($stale = $this->stale($block, $data['base'], 'boxes')) {
+            return $stale;
+        }
+        try {
+            if (($data['color'] ?? '') !== '') {
+                $html = Boxes::recolor($block->html, $key, $data['color']);
+            } elseif (($data['move'] ?? '') !== '') {
+                $html = Boxes::move($block->html, $key, $data['move'] === 'earlier' ? -1 : 1);
+            } else {
+                return back()->withErrors(['boxes' => 'Nothing to change on that box.']);
+            }
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['boxes' => $e->getMessage()]);
+        }
+
+        return $this->store($request, $page, $block, $html, false, 'Box updated.');
+    }
+
+    public function deleteBox(Request $request, Page $page, PageBlock $block, string $key)
+    {
+        abort_unless($block->page_id === $page->id, 404);
+        $data = $request->validate(['base' => ['required', 'string']]);
+        if ($stale = $this->stale($block, $data['base'], 'boxes')) {
+            return $stale;
+        }
+        try {
+            $html = Boxes::remove($block->html, $key);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['boxes' => $e->getMessage()]);
+        }
+
+        return $this->store($request, $page, $block, $html, false, 'Box removed.');
+    }
+
+    /** Notes for this box. Blank clears them. */
+    public function saveBoxNotes(Request $request, Page $page, PageBlock $block)
+    {
+        abort_unless($block->page_id === $page->id && Boxes::isKey($block->block_key), 404);
+        $data = $request->validate([
+            'notes' => ['nullable', 'string', 'max:2000'],
+            'base' => ['required', 'string'],
+        ]);
+        if ($stale = $this->stale($block, $data['base'], 'boxes')) {
+            return $stale;
+        }
+        try {
+            $html = Boxes::setNotes($block->html, (string) ($data['notes'] ?? ''));
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['boxes' => $e->getMessage()]);
+        }
+
+        return $this->store($request, $page, $block, $html, false, 'Notes saved.');
+    }
+
+    /** Upload a file, or attach one already on the site, with a title and a line under it. */
+    public function addBoxFile(Request $request, Page $page, PageBlock $block)
+    {
+        abort_unless($block->page_id === $page->id && Boxes::isKey($block->block_key), 404);
+        $data = $request->validate([
+            'title' => ['nullable', 'string', 'max:120'],
+            'description' => ['nullable', 'string', 'max:200'],
+            'upload' => ['nullable', 'integer'],
+            'file' => ['nullable', 'file', 'max:'.UploadFiles::MAX_KB],
+            'base' => ['required', 'string'],
+        ]);
+        if ($stale = $this->stale($block, $data['base'], 'boxes')) {
+            return $stale;
+        }
+        $upload = $request->file('file');
+        $existing = null;
+        if (! $upload) {
+            if (! $request->filled('upload')) {
+                return back()->withErrors(['file' => 'Choose a file, or pick one already on the site.'])->withInput();
+            }
+            $existing = Upload::query()
+                ->where('site_id', $block->site_id)
+                ->whereKey((int) $data['upload'])
+                ->where('approval_status', Upload::APPROVAL_APPROVED)
+                ->first();
+            if ($existing === null) {
+                return back()->withErrors(['upload' => 'That file is not on the site.'])->withInput();
+            }
+        }
+        $stored = $existing;
+        try {
+            $html = DB::transaction(function () use ($request, $block, $upload, $stored, $data) {
+                if ($upload) {
+                    $stored = UploadFiles::keepOnBlock($upload, $block, $request->user(), UploadFiles::everyone(), 'feature');
+                }
+                $name = pathinfo($stored->original_name, PATHINFO_FILENAME) ?: $stored->original_name;
+                $title = HtmlGrid::clean((string) ($data['title'] ?? ''), 120);
+                $description = HtmlGrid::clean((string) ($data['description'] ?? ''), 200);
+
+                return Boxes::addFile($block->html, $stored->id, $title !== '' ? $title : $name, $description, SiteApi::file($stored->id));
+            });
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['boxes' => $e->getMessage()])->withInput();
+        }
+
+        return $this->store($request, $page, $block, $html, false, 'File added.');
+    }
+
+    public function removeBoxFile(Request $request, Page $page, PageBlock $block, int $upload)
+    {
+        abort_unless($block->page_id === $page->id && Boxes::isKey($block->block_key), 404);
+        $data = $request->validate(['base' => ['required', 'string']]);
+        if ($stale = $this->stale($block, $data['base'], 'boxes')) {
+            return $stale;
+        }
+        try {
+            $html = Boxes::removeFile($block->html, $upload);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['boxes' => $e->getMessage()]);
+        }
+        $file = Upload::query()->where('site_id', $block->site_id)->whereKey($upload)->first();
+        if ($file && (int) $file->page_block_id === (int) $block->id) {
+            $file->update(['page_block_id' => null, 'page_key' => null]);
+        }
+
+        return $this->store($request, $page, $block, $html, false, 'File removed.');
+    }
+
     private function store(Request $request, Page $page, PageBlock $block, string $html, bool $code, string $saved = 'Saved.')
     {
         $html = AutoWeekFields::preserve($block->html, $html);
         if ($html !== $block->html) {
             PageBlockRevision::record($block, $block->html, $request->user()->id);
             $block->update(['html' => $html, 'edited_at' => now(), 'edited_by' => $request->user()->id]);
+            Boxes::sync($block->fresh(), $request->user()->id);
             $msg = $saved;
         } else {
             $msg = 'No changes to save.';
         }
 
         return redirect()->route('admin.pages.block', [$page, $block] + ($code ? ['code' => 1] : []))->with('status', $msg);
+    }
+
+    /** @return Collection<int, Upload> */
+    private function boxUploads(PageBlock $block)
+    {
+        $taken = array_column(Boxes::files($block->html), 'id');
+
+        return Upload::query()
+            ->where('site_id', $block->site_id)
+            ->where('approval_status', Upload::APPROVAL_APPROVED)
+            ->when($taken !== [], fn ($q) => $q->whereNotIn('id', $taken))
+            ->orderByDesc('id')
+            ->limit(100)
+            ->get(['id', 'original_name']);
     }
 
     /** @return array<int, array<string, mixed>> */

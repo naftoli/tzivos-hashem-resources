@@ -38,7 +38,7 @@
         .rally .add .chk { display: flex; align-items: center; gap: 6px; height: 38px; margin: 0; color: #3f4254; font-size: 13px; }
         textarea { width: 100%; min-height: 60vh; padding: 12px; border: 1px solid #e4e6ef; border-radius: 8px; background: #f9fafc; font: 13px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
     </style>
-    <div class="crumbs"><a href="{{ route('admin.pages') }}">Site pages</a> › <a href="{{ route('admin.pages.show', $page) }}">{{ \App\Support\SitePages::label($page) }}</a> › {{ $block->block_key }}</div>
+    <div class="crumbs"><a href="{{ route('admin.pages') }}">Site pages</a> › <a href="{{ route('admin.pages.show', $page) }}">{{ \App\Support\SitePages::label($page) }}</a>@foreach ($boxTrail as $step) › <a href="{{ $step['url'] }}">{{ $step['name'] }}</a>@endforeach › {{ $isBox ? ($block->heading() ?: 'Box') : $block->block_key }}</div>
 
     @if (session('status'))
         <div class="ok">{{ session('status') }}</div>
@@ -50,7 +50,7 @@
     <div class="card">
         <div class="card-head">
             <div>
-                <h2>{{ \App\Support\SitePages::label($page) }} / {{ $block->block_key }}</h2>
+                <h2>{{ \App\Support\SitePages::label($page) }} / {{ $isBox ? ($block->heading() ?: 'Box') : $block->block_key }}</h2>
                 <div class="meta">
                     {{ $block->heading() }}
                     @if ($block->edited_at)
@@ -85,7 +85,7 @@
         <form id="undoForm" method="POST" action="{{ route('admin.pages.block.undo', [$page, $block]) }}" hidden>@csrf</form>
 
         <div class="card-body">
-            <div class="help" id="helpWords">Click on any words below and type to change them. Only the words change; the layout stays the same. Links and buttons don't open here. When you're done, press <b>Save</b>.</div>
+            <div class="help" id="helpWords">Click on any words below and type to change them. Only the words change; the layout stays the same. @if ($canAddBoxes) The <b>+ Add box</b> card at the end of a grid adds a card. Click a card you added (not its words) to open it. @endif When you're done, press <b>Save</b>.</div>
             <div class="help" id="helpMove" hidden><span data-only="free"><b>Move freely:</b> hold the mouse down on any line of text or box and drag it a little, or as far as you like, in any direction. Or click it and use the arrow keys (1 pixel per press, hold <b>Shift</b> for 10). To move the bigger box it sits in, press <b>Pick the box around it</b>. <b>Reset position</b> puts it back exactly where it was.</span><span data-only="swap" hidden><b>Swap places:</b> click a box, button or piece of text (red outline marks what can swap). Then use <b>Earlier</b> / <b>Later</b>, or drag it onto a neighbor to swap them.</span> Nothing is added or removed. <b>Undo</b> / <b>Redo</b> go one step at a time. When you're done, press <b>Save</b>.</div>
 
             @if ($rally !== null)
@@ -118,9 +118,10 @@
                 </div>
             @endif
 
+            @if ($sections !== [] || $hasCategoryGrid)
             <div class="rally" id="pageSections">
-                <h3>Sections</h3>
-                <p class="meta">Add a text section, a files section, or a categories grid. Remove takes off only a section added here. Files you upload on the Files tab show in a files section, and on the page if it has no files section yet.</p>
+                <h3>Sections already on this page</h3>
+                <p class="meta">These were added earlier and stay editable. Change their words in the preview. Remove takes off only a section added here. New cards are added with the + Add box card in the grid.</p>
                 @if ($sections !== [])
                     <div class="rows">
                         @foreach ($sections as $section)
@@ -166,22 +167,55 @@
                         <button type="submit" class="btn">Add category</button>
                     </form>
                 @endif
-                <form class="add" method="POST" action="{{ route('admin.pages.block.sections.add', [$page, $block]) }}">
+            </div>
+            @endif
+
+            @if ($isBox)
+            <div class="rally" id="boxFiles">
+                <h3>Inside this box</h3>
+                <p class="meta">Notes show on the page under the heading. Files get their own card: a small top line, a title, and a line under it. Change those words on the card in the preview, then press Save. Nested boxes use the + Add box card in the grid.</p>
+                <form class="add" method="POST" action="{{ route('admin.pages.block.boxes.notes', [$page, $block]) }}">
                     @csrf
                     <input type="hidden" name="base" value="{{ $base }}">
-                    <div>
-                        <label for="sectionKind">Kind</label>
-                        <select id="sectionKind" name="kind" required style="height:38px;padding:0 10px;border:1px solid #e4e6ef;border-radius:6px;font:inherit;background:#fff">
-                            <option value="text">Text</option>
-                            <option value="files">Files</option>
-                            @if (! $hasCategoryGrid)<option value="cards">Categories</option>@endif
-                        </select>
+                    <div style="flex:1;min-width:240px"><label for="boxNotes">Notes</label><input type="text" id="boxNotes" name="notes" maxlength="2000" value="{{ old('notes', $boxNotes) }}" placeholder="Optional" size="48"></div>
+                    <button type="submit" class="btn light">Save notes</button>
+                </form>
+                @if ($boxFiles !== [])
+                    <div class="rows">
+                        @foreach ($boxFiles as $file)
+                            <div class="row">
+                                <b>{{ $file['title'] }}</b>
+                                <span>{{ $file['description'] }}</span>
+                                <form method="POST" action="{{ route('admin.pages.block.boxes.files.remove', [$page, $block, $file['id']]) }}" onsubmit="return confirm('Remove “{{ $file['title'] }}” from this box?')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <input type="hidden" name="base" value="{{ $base }}">
+                                    <button type="submit" class="btn light">Remove</button>
+                                </form>
+                            </div>
+                        @endforeach
                     </div>
-                    <div><label for="sectionTitle">Heading</label><input type="text" id="sectionTitle" name="title" maxlength="120" required value="{{ old('title') }}"></div>
-                    <div><label for="sectionBody">Line under the heading</label><input type="text" id="sectionBody" name="body" maxlength="400" value="{{ old('body') }}" placeholder="Optional" size="36"></div>
-                    <button type="submit" class="btn">Add section</button>
+                @endif
+                <form class="add" method="POST" action="{{ route('admin.pages.block.boxes.files.add', [$page, $block]) }}" enctype="multipart/form-data">
+                    @csrf
+                    <input type="hidden" name="base" value="{{ $base }}">
+                    <div><label for="fileTitle">Title</label><input type="text" id="fileTitle" name="title" maxlength="120" value="{{ old('title') }}" placeholder="Shown on the card"></div>
+                    <div><label for="fileLine">Line under the title</label><input type="text" id="fileLine" name="description" maxlength="200" value="{{ old('description') }}" placeholder="Optional" size="28"></div>
+                    <div><label for="fileUpload">Upload a file</label><input type="file" id="fileUpload" name="file"></div>
+                    @if ($boxUploads->isNotEmpty())
+                        <div><label for="fileExisting">Or attach one already on the site</label>
+                            <select id="fileExisting" name="upload" style="height:38px;padding:0 10px;border:1px solid #e4e6ef;border-radius:6px;font:inherit;background:#fff;max-width:280px">
+                                <option value="">Choose a file</option>
+                                @foreach ($boxUploads as $upload)
+                                    <option value="{{ $upload->id }}">{{ $upload->original_name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
+                    <button type="submit" class="btn">Add file</button>
                 </form>
             </div>
+            @endif
 
             <div id="previewWrap"><iframe id="preview" sandbox="allow-same-origin" title="Preview of {{ $block->block_key }}"></iframe></div>
 
@@ -213,6 +247,12 @@
         const GROUP_SIZES = @json($groupSizes);
         const ELS = @json($elInfo); // per element that can be nudged: [tag, style without our nudge (null = none), x, y, kind]
         const ASSETS = @json(asset('site-preview'));
+        const CAN_ADD = @json((bool) $canAddBoxes);
+        const BOX_LINKS = @json($boxLinks);
+        const BOX_ADD = @json($boxAddUrl);
+        const BOX_UPDATE = @json($boxUpdateUrl);
+        const BOX_DELETE = @json($boxDeleteUrl);
+        const BOX_COLORS = [['navy','#14265C'],['blue','#1B4FD8'],['red','#E11B2E'],['gold','#F5B715'],['cyan','#00A6CE'],['teal','#0E9B8E'],['purple','#5B3FA8'],['green','#2F7D4F']];
         const IMG_HOST = 'https://tzivoshashem.com';
         const HTML_CLASS = 'on-hachayol on-rally on-chidon on-khk on-meetings on-promo on-shipment on-events on-mevorchim on-mivtza';
         const FONTS = 'https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700&family=Poppins:wght@600;700;800&family=Saira+Condensed:wght@600;700&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap';
@@ -233,6 +273,18 @@
             + '.tzh-move .tzh-sel{outline:3px solid #E11B2E!important;outline-offset:2px}'
             + '.tzh-move .tzh-over{box-shadow:0 0 0 3px #1B4FD8!important}'
             + '.tzh-moved{box-shadow:inset 0 0 0 9999px rgba(255,214,0,.18)}'
+            + '.tzh-addbox{border:1.5px dashed #b7c0d4!important;background:#f8fafc!important;box-shadow:none!important}'
+            + '.tzh-addbox .top{background:transparent!important}'
+            + '.tzh-addbox .in{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:118px;color:#5c6b8a;text-align:center}'
+            + '.tzh-addbox h3{font-size:16px;color:#14265C}'
+            + '.tzh-addbox .addplus{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#e8eef8;color:#1B4FD8}'
+            + '.tzh-addbox .addplus svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}'
+            + '.tzh-addbox,.tzh-addbox *,.tzh-boxtools,.tzh-boxtools *{cursor:pointer!important}'
+            + '.tzh-boxtools{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:12px}'
+            + '.tzh-boxtools button{all:unset;font:600 11px/1 system-ui,sans-serif;padding:4px 7px;border-radius:4px;background:#eef2f8;color:#1b283f;display:inline-flex;align-items:center}'
+            + '.tzh-boxtools button.tzh-swatch{width:16px;height:16px;padding:0;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}'
+            + '.tzh-swatch.on{box-shadow:0 0 0 2px #fff,0 0 0 3.5px #14265C}'
+            + '.tzh-move .tzh-addbox,.tzh-move .tzh-boxtools{display:none!important}'
             + '#tzh-tools{position:absolute;z-index:2147483647;display:none;gap:4px;background:#1b283f;padding:4px;border-radius:6px;font:600 13px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.3)}'
             + '#tzh-tools button{all:unset;background:#fff;color:#1b283f;padding:4px 9px;border-radius:4px;cursor:pointer;white-space:nowrap}'
             + '#tzh-tools button:disabled{opacity:.4;cursor:default}';
@@ -597,6 +649,7 @@
             }, true);
             d.addEventListener('focusout', endTyping, true);
             d.addEventListener('click', e => {
+                if (boxClick(e)) return;
                 if (tools && tools.contains(e.target)) return;
                 if (e.target.closest && e.target.closest('a,button,label,summary,form')) e.preventDefault();
                 if (mode === 'move') e.preventDefault(); // picking happens on mouse down (below)
@@ -711,10 +764,103 @@
             d.addEventListener('input', () => { refresh(); fit(); }, true);
             d.addEventListener('load', fit, true);
             if (window.ResizeObserver) new ResizeObserver(fit).observe(d.documentElement);
+            mountBoxes(d);
             fit();
             refresh();
             window.tzhReady = { pieces: TEXTS.length, inPreview: Object.keys(editors).length - offscreen.length, offscreen: offscreen.length };
         });
+
+        function boxUrl(template, key) {
+            return template.replace('box_keyplaceholder', key);
+        }
+        function boxToken() {
+            const input = form.querySelector('input[name=_token]');
+            return input ? input.value : '';
+        }
+        function boxBase() {
+            const input = form.querySelector('input[name=base]');
+            return input ? input.value : '';
+        }
+        function dirty() {
+            return Object.keys(changes()).length || Object.keys(orders()).length || Object.keys(nudges()).length;
+        }
+        function postBox(url, fields, method) {
+            if (dirty() && !confirm('You have changes that are not saved. Continue anyway?')) return;
+            const f = document.createElement('form');
+            f.method = 'POST';
+            f.action = url;
+            const add = (n, v) => { const i = document.createElement('input'); i.type = 'hidden'; i.name = n; i.value = v; f.appendChild(i); };
+            add('_token', boxToken());
+            add('base', boxBase());
+            if (method) add('_method', method);
+            Object.keys(fields || {}).forEach(n => add(n, fields[n]));
+            submitting = true;
+            document.body.appendChild(f);
+            f.submit();
+        }
+        function openBox(tile) {
+            const url = BOX_LINKS[tile.getAttribute('data-box') || ''];
+            if (!url) return;
+            if (dirty() && !confirm('You have changes that are not saved. Open this box anyway?')) return;
+            submitting = true;
+            location.href = url;
+        }
+        function boxClick(e) {
+            const t = e.target;
+            if (!t || !t.closest) return false;
+            const add = t.closest('[data-add-box]');
+            const act = t.closest('[data-boxact]');
+            const tile = t.closest('.tile[data-box]');
+            if (!add && !act && !(tile && !t.closest('.tzh-edit') && !t.closest('.tzh-boxtools'))) return false;
+            e.preventDefault();
+            e.stopPropagation();
+            if (mode === 'move') return true;
+            if (add) { postBox(BOX_ADD, {}); return true; }
+            const host = (act || tile).closest('.tile[data-box]');
+            if (!host) return true;
+            const key = host.getAttribute('data-box');
+            const what = act ? act.getAttribute('data-boxact') : 'open';
+            if (what === 'open') openBox(host);
+            else if (what === 'delete') {
+                if (confirm('Remove this box from the grid?')) postBox(boxUrl(BOX_DELETE, key), {}, 'DELETE');
+            } else if (what === 'earlier' || what === 'later') postBox(boxUrl(BOX_UPDATE, key), { move: what });
+            else if (what === 'color') postBox(boxUrl(BOX_UPDATE, key), { color: act.getAttribute('data-color') });
+            return true;
+        }
+        function mountBoxes(d) {
+            if (!CAN_ADD) return;
+            let grids = d.querySelectorAll('.tiles');
+            if (!grids.length) {
+                const wrap = d.querySelector('.sec .wrap') || d.querySelector('.sec') || d.body;
+                const grid = d.createElement('div');
+                grid.className = 'tiles';
+                wrap.appendChild(grid);
+                grids = d.querySelectorAll('.tiles');
+            }
+            const plus = '<div class="addplus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>';
+            grids.forEach(grid => {
+                if (grid.querySelector('[data-add-box]')) return;
+                const card = d.createElement('button');
+                card.type = 'button';
+                card.className = 'tile tzh-addbox';
+                card.setAttribute('data-add-box', '1');
+                card.innerHTML = '<div class="top"></div><div class="in">' + plus + '<h3>Add box</h3></div>';
+                grid.appendChild(card);
+            });
+            d.querySelectorAll('.tile[data-box]').forEach(tile => {
+                if (tile.querySelector('.tzh-boxtools')) return;
+                const spot = tile.querySelector('.in') || tile;
+                const bar = d.createElement('div');
+                bar.className = 'tzh-boxtools';
+                const current = ((tile.getAttribute('style') || '').match(/--c:var\(--([a-z]+)\)/) || [])[1] || '';
+                bar.innerHTML = BOX_COLORS.map(([name, hex]) => '<button type="button" class="tzh-swatch' + (name === current ? ' on' : '') + '" data-boxact="color" data-color="' + name + '" title="' + name + '" style="background:' + hex + '"></button>').join('')
+                    + '<button type="button" data-boxact="earlier" title="Earlier">↑</button>'
+                    + '<button type="button" data-boxact="later" title="Later">↓</button>'
+                    + '<button type="button" data-boxact="open">Open</button>'
+                    + '<button type="button" data-boxact="delete">Delete</button>';
+                spot.appendChild(bar);
+            });
+        }
 
         form.addEventListener('submit', function (e) {
             const [ch, or, nu] = refresh();

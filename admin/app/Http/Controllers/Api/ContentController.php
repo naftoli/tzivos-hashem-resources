@@ -12,6 +12,7 @@ use App\Services\FileGrant;
 use App\Services\PageFileLinker;
 use App\Services\SiteViewerResolver;
 use App\Support\ApprovedUploads;
+use App\Support\Boxes;
 use App\Support\FeatureCounts;
 use App\Support\FileOpen;
 use App\Support\FileScopes;
@@ -196,7 +197,7 @@ class ContentController extends Controller
             $html = $this->links->appendForPage($html, $uploads, $role, $block);
         }
 
-        return $html;
+        return Boxes::presentFiles($html, $uploads, $role);
     }
 
     /** The site's PDF reader: the file itself, opened inline and never kept. */
