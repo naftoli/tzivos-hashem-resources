@@ -14,6 +14,7 @@
                 </form>
             @endif
         </div>
+        @if (! empty($n['pdfs']))<a class="edit" href="{{ $n['pdfs'] }}">Files</a>@endif
         @if ($n['edit'])<a class="edit" href="{{ $n['edit'] }}">Edit</a>@endif
         <form method="POST" action="{{ route('admin.library.campaigns.remove') }}" data-ask="{{ $n['staff'] ? 'Remove “'.$n['name'].'” and the sub-campaigns added under it?' : 'Remove “'.$n['name'].'” from this list? The page it opens stays.' }}" onsubmit="return confirm(this.dataset.ask)">
             @csrf

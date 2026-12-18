@@ -9,6 +9,7 @@ use App\Models\PageFileRule;
 use App\Models\Upload;
 use App\Services\PageFileLinker;
 use App\Support\AccessForm;
+use App\Support\BiurTefillah;
 use App\Support\PageFileRules;
 use App\Support\PageFiles;
 use App\Support\UploadFiles;
@@ -39,6 +40,7 @@ class PageFileController extends Controller
             'files' => $files,
             'uploads' => $uploads,
             'levels' => AccessForm::levels(),
+            'grades' => BiurTefillah::managesBlock($block) ? BiurTefillah::rows() : null,
         ]);
     }
 

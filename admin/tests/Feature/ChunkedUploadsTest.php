@@ -317,9 +317,13 @@ class ChunkedUploadsTest extends TestCase
         $this->assertStringContainsString('id="addFiles"', $pdfs);
         $this->assertStringContainsString('window.chunkedSend(form', $pdfs);
 
-        $biur = $this->actingAs($this->admin)->get(route('admin.biur-tefillah'))->assertOk()->getContent();
+        $campaign = Page::create(['site_id' => $this->page->site_id, 'slug' => 'campaign', 'position' => 2, 'source_json' => '{}', 'source_sha256' => hash('sha256', '{}')]);
+        $biurBlock = PageBlock::create(['page_id' => $campaign->id, 'site_id' => $this->page->site_id, 'block_key' => 'cBiurTefillah', 'position' => 0,
+            'html' => '<section class="page" data-page="cBiurTefillah"><h2>Biur Tefillah</h2><button data-tefpdf="g1">Open PDF</button></section>']);
+        $biur = $this->actingAs($this->admin)->get(route('admin.pages.block.files', [$campaign, $biurBlock]))->assertOk()->getContent();
         $this->assertSame(1, substr_count($biur, 'window.chunkedUpload = async function'), 'one copy of the helper');
         $this->assertStringContainsString('window.chunkedSend(f', $biur);
+        $this->assertStringContainsString('id="gradeReplace"', $biur);
     }
 
     public function test_files_added_on_a_part_in_pieces_are_saved_on_that_part(): void

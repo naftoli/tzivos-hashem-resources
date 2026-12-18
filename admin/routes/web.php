@@ -145,7 +145,8 @@ Route::middleware('auth')->group(function () {
             Route::get('/admin/hachayols/{batch}/{id}/{page}.jpg', [HachayolImportController::class, 'thumb'])->whereNumber('page')->name('admin.hachayols.thumb');
             Route::post('/admin/hachayols/{batch}/publish', [HachayolImportController::class, 'publish'])->name('admin.hachayols.publish');
             Route::delete('/admin/hachayols/{batch}', [HachayolImportController::class, 'discard'])->name('admin.hachayols.discard');
-            // Biur Tefillah: one PDF per grade (Pre-1A through 7th), at the address the site already opens.
+            // Biur Tefillah grade PDFs. The list lives on Site pages › Campaign › cBiurTefillah › Files.
+            // This address sends you there. The file, replace, and restore actions stay here.
             Route::get('/admin/biur-tefillah', [BiurTefillahController::class, 'index'])->name('admin.biur-tefillah');
             Route::get('/admin/biur-tefillah/{grade}/file', [BiurTefillahController::class, 'file'])->where('grade', '[A-Za-z0-9]+')->name('admin.biur-tefillah.file');
             Route::post('/admin/biur-tefillah/{grade}', [BiurTefillahController::class, 'update'])->middleware('chunked:pdf')->where('grade', '[A-Za-z0-9]+')->name('admin.biur-tefillah.update');
