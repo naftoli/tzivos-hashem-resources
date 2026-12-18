@@ -275,12 +275,24 @@ class UploadController extends Controller
     private function permissionRows(Request $request): array
     {
         $in = (array) $request->input('perm', []);
-        $rows = [['role' => 'hq_admin', 'mode' => 'always']]; // HQ admin can always see every file
+        $rows = [];
+        $sawAdmin = false;
         foreach (array_keys(User::ROLES) as $role) {
-            if ($role === 'hq_admin' || empty($in[$role]['on'])) {
+            $rowIn = (array) ($in[$role] ?? []);
+            if ($role === 'hq_admin') {
+                $sawAdmin = true;
+                if ($rowIn === [] || (empty($rowIn['on']) && ! $this->whenFilled((array) ($rowIn['start'] ?? [])) && ! $this->whenFilled((array) ($rowIn['end'] ?? [])))) {
+                    $rows[] = ['role' => 'hq_admin', 'mode' => 'always'];
+
+                    continue;
+                }
+            } elseif (empty($rowIn['on'])) {
                 continue;
             }
-            $rows[] = $this->permissionRow($role, (array) ($in[$role] ?? []));
+            $rows[] = $this->permissionRow($role, $rowIn);
+        }
+        if (! $sawAdmin) {
+            array_unshift($rows, ['role' => 'hq_admin', 'mode' => 'always']);
         }
 
         return $rows;
@@ -288,6 +300,36 @@ class UploadController extends Controller
 
     /** @param  array<string, mixed>  $input */
     private function permissionRow(string $role, array $input): array
+    {
+        if (array_key_exists('mode', $input) && $input['mode'] !== '' && $input['mode'] !== null) {
+            return $this->permissionRowFromMode($role, $input);
+        }
+
+        $label = User::roleLabel($role);
+        $start = $this->optionalWhen($label, 'start', 'starts_at', (array) ($input['start'] ?? []));
+        $end = $this->optionalWhen($label, 'end', 'ends_at', (array) ($input['end'] ?? []));
+        if ($start && $end && $end['ends_at']->lte($start['starts_at'])) {
+            throw ValidationException::withMessages(['perm' => "{$label}: Until must be after From."]);
+        }
+        $mode = match (true) {
+            $start && $end => 'limited',
+            (bool) $start => 'start',
+            (bool) $end => 'end',
+            default => 'always',
+        };
+        $row = ['role' => $role, 'mode' => $mode];
+        if ($start) {
+            $row += $start;
+        }
+        if ($end) {
+            $row += $end;
+        }
+
+        return $row;
+    }
+
+    /** @param  array<string, mixed>  $input */
+    private function permissionRowFromMode(string $role, array $input): array
     {
         $label = User::roleLabel($role);
         $mode = $input['mode'] ?? 'always';
@@ -306,6 +348,29 @@ class UploadController extends Controller
         }
 
         return $row;
+    }
+
+    /**
+     * @param  array<string, mixed>  $fields
+     * @return array<string, mixed>|null
+     */
+    private function optionalWhen(string $label, string $which, string $col, array $fields): ?array
+    {
+        if (! $this->whenFilled($fields)) {
+            return null;
+        }
+
+        return $this->permissionWhen($label, $which, $col, $fields);
+    }
+
+    /** @param  array<string, mixed>  $fields */
+    private function whenFilled(array $fields): bool
+    {
+        if (($fields['kind'] ?? 'secular') === 'hebrew') {
+            return (int) ($fields['hd'] ?? 0) !== 0 || (int) ($fields['hm'] ?? 0) !== 0 || (int) ($fields['hy'] ?? 0) !== 0;
+        }
+
+        return trim((string) ($fields['date'] ?? '')) !== '';
     }
 
     /**
@@ -360,7 +425,6 @@ class UploadController extends Controller
                 $fields = DateWindow::fields(
                     $at instanceof Carbon ? $at : null,
                     $p?->{$which.'_entered_as'} ?? 'secular',
-                    $which === 'start' ? '00:00' : '23:59',
                 );
                 $v[$which] = [
                     'kind' => $fields['kind'],

@@ -77,6 +77,28 @@ class UploadFilesTest extends TestCase
         $this->assertSame('end', UploadFiles::sameViewers(null, $endOnly)[1]['mode']);
     }
 
+    public function test_a_replacement_keeps_each_roles_own_window(): void
+    {
+        $rule = new PageFileRule([
+            'roles' => ['teacher', 'hq_staff'],
+            'starts_at' => '2026-01-01 05:00:00',
+            'role_windows' => [
+                'teacher' => ['starts_at' => '2026-03-01 05:00:00', 'ends_at' => '2026-04-01 05:00:00', 'starts_entered_as' => 'secular', 'ends_entered_as' => 'secular'],
+                'hq_admin' => ['starts_at' => '2026-05-01 05:00:00', 'ends_at' => null, 'starts_entered_as' => 'secular', 'ends_entered_as' => null],
+                'hq_staff' => ['starts_at' => null, 'ends_at' => null],
+            ],
+        ]);
+        $rows = UploadFiles::sameViewers(null, $rule);
+        $byRole = [];
+        foreach ($rows as $row) {
+            $byRole[$row['role']] = $row['mode'];
+        }
+        $this->assertSame('start', $byRole['hq_admin']);
+        $this->assertSame('limited', $byRole['teacher']);
+        $this->assertSame('always', $byRole['hq_staff']);
+        $this->assertArrayNotHasKey('base', $byRole);
+    }
+
     public function test_the_uploaded_sentence_names_the_page_and_asks_for_approval(): void
     {
         $admin = new User(['role' => 'hq_admin']);
