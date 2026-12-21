@@ -100,6 +100,35 @@ class RallyChecklistTest extends TestCase
         $this->assertSame(50, Rally::query()->count());
     }
 
+    public function test_headquarters_can_open_the_rally_checklist_and_other_roles_still_cannot(): void
+    {
+        $id = '1srVsvLcaHTi3TUbif4IMIMnCpl092vK6';
+
+        $list = $this->asPerson('shimmy@example.org', 'Headquarters', 'Rabbi Shimmy Weinbaum')
+            ->getJson('/api/content/rallies')
+            ->assertOk();
+        $this->assertNotEmpty($list->json('rallies'));
+        $this->asPerson('shimmy@example.org', 'Headquarters')->get('/api/content/rallies/files/'.$id)->assertOk();
+        $this->asPerson('shimmy@example.org', 'Headquarters')
+            ->getJson('/api/content/rallies/articles/sie-2518358')
+            ->assertOk();
+
+        User::factory()->create(['email' => 'admin.hq@example.org', 'role' => 'hq_admin', 'mashpia_role' => 'Headquarters']);
+        User::factory()->create(['email' => 'staff.hq@example.org', 'role' => 'hq_staff', 'mashpia_role' => 'Headquarters']);
+        $this->asPerson('admin.hq@example.org', 'Headquarters')->getJson('/api/content/rallies')->assertOk();
+        $this->asPerson('staff.hq@example.org', 'Headquarters')->getJson('/api/content/rallies')->assertOk();
+        $this->asPerson('label.admin@example.org', 'HQ admin')->getJson('/api/content/rallies')->assertOk();
+        $this->asPerson('label.staff@example.org', 'HQ staff')->getJson('/api/content/rallies')->assertOk();
+        $this->asPerson('label.hq@example.org', 'HQ')->getJson('/api/content/rallies')->assertOk();
+
+        $this->asPerson('boaz@example.org', 'Base Commander')->getJson('/api/content/rallies')->assertForbidden();
+        $this->asPerson('bases@example.org', 'Base commanders')->getJson('/api/content/rallies')->assertForbidden();
+        $this->asPerson('dana@example.org', 'Director')->getJson('/api/content/rallies')->assertForbidden();
+        $this->asPerson('multi@example.org', 'Multiple Positions')->getJson('/api/content/rallies')->assertForbidden();
+        $this->asPerson('news@example.org', 'News Site')->getJson('/api/content/rallies')->assertForbidden();
+        $this->asPerson('news2@example.org', 'News site')->get('/api/content/rallies/files/'.$id)->assertForbidden();
+    }
+
     public function test_a_sicha_pdf_opens_in_the_viewer_for_a_teacher_and_not_for_anyone_else(): void
     {
         $id = '1srVsvLcaHTi3TUbif4IMIMnCpl092vK6';

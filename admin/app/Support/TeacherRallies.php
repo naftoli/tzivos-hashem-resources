@@ -6,9 +6,10 @@ use App\Models\Rally;
 use App\Models\RallyCheck;
 use App\Models\RallyLearner;
 use App\Models\RallySicha;
+use App\Models\User;
 use App\Services\MashpiaRoleMapper;
 
-/** A teacher or principal's own rally checklist, stored by email. */
+/** A teacher, principal, or Headquarters person's own rally checklist, stored by email. */
 class TeacherRallies
 {
     /**
@@ -30,11 +31,21 @@ class TeacherRallies
 
     public static function allows(SiteViewer $viewer): bool
     {
-        if ($viewer->role === 'teacher') {
+        // Stored admin level. Headquarters is HQ admin or HQ staff.
+        if ($viewer->role === 'teacher' || in_array($viewer->role, User::ADMIN_SITE_ROLES, true)) {
             return true;
         }
 
-        return MashpiaRoleMapper::normalize($viewer->mashpiaRole) === 'principal';
+        // Mashpia words the public site shows, such as "Principal" or "Headquarters".
+        return in_array(self::roleKey($viewer->mashpiaRole), ['principal', 'headquarters', 'hq', 'hq admin', 'hq staff'], true);
+    }
+
+    /** Same folding the public site uses: case, spaces, underscores, and hyphens. */
+    private static function roleKey(?string $role): string
+    {
+        $key = str_replace(['_', '-'], ' ', MashpiaRoleMapper::normalize($role));
+
+        return trim(preg_replace('/\s+/u', ' ', $key) ?? '');
     }
 
     /** @return array{current_id: ?int, rallies: list<array<string, mixed>>} */

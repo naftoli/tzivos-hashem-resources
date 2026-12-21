@@ -192,7 +192,7 @@ and a CSV download. Other levels cannot open that screen.
 
 ## 7. Rally checklist and the sichos
 
-Teachers and principals read the rallies on the public site. The PDFs are on the admin, not on Google Drive.
+Teachers, principals, and Headquarters read the rallies on the public site. The PDFs are on the admin, not on Google Drive.
 Do these after the steps in section 6:
 
 1. Copy `admin/deploy/siteApi.php` over the live copy again. It now also reads the rally list, saves a check,
@@ -206,4 +206,4 @@ Do these after the steps in section 6:
    `rally-files/` and opens in the viewer. The PDFs are not in `public/`.
    The site's viewer asks for them. A plain link cannot download them.
 4. Copy the new public site build into `site/dist/`.
-5. An HQ admin opens **Rallies** and sets which one is the Rally of the Week. Teachers then see it on the homepage.
+5. An HQ admin opens **Rallies** and sets which one is the Rally of the Week. Teachers, principals, and Headquarters then see it on the homepage.
