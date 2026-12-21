@@ -63,7 +63,7 @@ if (isset($_GET['languages'])) {
 if (isset($_GET['language']) && ctype_digit((string) $_GET['language'])) {
     proxy_json($admin.'/api/content/languages/'.$_GET['language'], $headers);
 }
-// Rally checklist. A teacher or principal reads their own checks, and posts a check.
+// Rally checklist. A teacher, principal, or Headquarters person reads their own checks, and posts a check.
 if (isset($_GET['rallies'])) {
     proxy_json($admin.'/api/content/rallies', $headers);
 }
