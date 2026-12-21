@@ -6,6 +6,7 @@ use App\Models\Rally;
 use App\Models\RallyCheck;
 use App\Models\RallyLearner;
 use App\Models\RallySicha;
+use App\Models\User;
 use App\Services\MashpiaRoleMapper;
 
 /** A teacher, principal, or Headquarters person's own rally checklist, stored by email. */
@@ -30,17 +31,21 @@ class TeacherRallies
 
     public static function allows(SiteViewer $viewer): bool
     {
-        // teacher is the public Teachers level. hq_admin and hq_staff are Headquarters.
-        if ($viewer->role === 'teacher' || $viewer->role === 'hq_admin' || $viewer->role === 'hq_staff') {
+        // Stored admin level. Headquarters is HQ admin or HQ staff.
+        if ($viewer->role === 'teacher' || in_array($viewer->role, User::ADMIN_SITE_ROLES, true)) {
             return true;
         }
 
-        $mashpia = str_replace(['_', '-'], ' ', MashpiaRoleMapper::normalize($viewer->mashpiaRole));
-        $mashpia = trim(preg_replace('/\s+/u', ' ', $mashpia) ?? '');
+        // Mashpia words the public site shows, such as "Principal" or "Headquarters".
+        return in_array(self::roleKey($viewer->mashpiaRole), ['principal', 'headquarters', 'hq', 'hq admin', 'hq staff'], true);
+    }
 
-        // Principal stays a Base commander in the admin map, so it is matched on the Mashpia label.
-        // Headquarters, HQ admin, and HQ staff are the labels the public site can show for Headquarters.
-        return in_array($mashpia, ['principal', 'headquarters', 'hq admin', 'hq staff'], true);
+    /** Same folding the public site uses: case, spaces, underscores, and hyphens. */
+    private static function roleKey(?string $role): string
+    {
+        $key = str_replace(['_', '-'], ' ', MashpiaRoleMapper::normalize($role));
+
+        return trim(preg_replace('/\s+/u', ' ', $key) ?? '');
     }
 
     /** @return array{current_id: ?int, rallies: list<array<string, mixed>>} */

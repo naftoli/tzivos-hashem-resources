@@ -175,7 +175,7 @@ class ContentController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    /** The signed-in teacher's, principal's, or Headquarters person's own checklist. Other people's checks are not included. */
+    /** This person's own checklist: a teacher, a principal, or Headquarters. Other people's checks are not included. */
     public function rallies(Request $request)
     {
         $viewer = $this->mechanch($request);
