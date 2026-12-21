@@ -14,7 +14,7 @@
     <div class="card">
         <div class="card-head"><h2>Add site</h2><span class="sub">The site shows up in the switcher at the top right away. Its pages are imported once afterwards.</span></div>
         <div class="card-body">
-            <form method="POST" action="{{ route('admin.sites.store') }}" style="display:grid;grid-template-columns:1fr 1.4fr auto;gap:16px;align-items:end;margin:0">
+            <form class="stack-sm" method="POST" action="{{ route('admin.sites.store') }}" style="display:grid;grid-template-columns:1fr 1.4fr auto;gap:16px;align-items:end;margin:0">
                 @csrf
                 <div class="field" style="margin:0"><label for="s-name">Name</label><input type="text" id="s-name" name="name" value="{{ old('name') }}" required style="width:100%"></div>
                 <div class="field" style="margin:0"><label for="s-addr">Web address(es), one per line</label><textarea id="s-addr" name="addresses" rows="1" required placeholder="example.com" style="width:100%;min-height:40px;border:1px solid #e4e6ef;border-radius:6px;padding:9px 12px;font:inherit">{{ old('addresses') }}</textarea></div>

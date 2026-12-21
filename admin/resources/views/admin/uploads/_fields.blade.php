@@ -27,8 +27,8 @@
 
 <div class="field">
     <label for="page_url">Page on the site (paste its web address)</label>
-    <div style="display:flex;gap:8px">
-        <input id="page_url" type="text" name="page_url" value="{{ old('page_url', $upload->page_url ?? '') }}" placeholder="https://tzivoshashem.com/resources/site/#/campaign" required style="flex:1" autocomplete="off" spellcheck="false">
+    <div style="display:flex;gap:8px;min-width:0">
+        <input id="page_url" type="text" name="page_url" value="{{ old('page_url', $upload->page_url ?? '') }}" placeholder="https://tzivoshashem.com/resources/site/#/campaign" required style="flex:1;min-width:0;width:100%" autocomplete="off" spellcheck="false">
         <button type="button" class="btn light" id="openSite">Open site</button>
     </div>
     <input type="hidden" name="page_block_id" id="page_block_id" value="{{ old('page_block_id', $upload->page_block_id ?? '') }}">

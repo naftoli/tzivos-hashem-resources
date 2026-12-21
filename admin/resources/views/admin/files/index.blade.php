@@ -108,7 +108,14 @@
         .fx-acts { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
         .fsub { color: #7e8299; font-size: 12px; margin-top: 3px; }
         @media (max-width: 1100px) { .fx-grid2 { grid-template-columns: 1fr; } }
-        @media (max-width: 700px) { .fx-meta { margin-left: 0; } .fx-hero { padding: 20px; } }
+        @media (max-width: 700px) {
+            .fx-meta { margin-left: 0; }
+            .fx-hero { padding: 16px; }
+            .fx-tabs { display: flex; flex-direction: column; align-items: stretch; width: 100%; }
+            .fx-tab { flex: 0 0 auto; width: 100%; justify-content: flex-start; }
+            .fx-search { width: 100%; max-width: 100%; flex-wrap: wrap; }
+            .fx-search .fx-input { flex: 1 1 180px; min-width: 0; }
+        }
     </style>
 @endpush
 

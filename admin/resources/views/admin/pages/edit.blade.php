@@ -9,7 +9,7 @@
         .crumbs a { color: #7e8299; }
         .meta { color: #b5b5c3; font-size: 12px; font-weight: 500; }
         .help { background: #f3f6f9; border-radius: 8px; padding: 12px 16px; margin-bottom: 14px; color: #5e6278; }
-        .bar { position: sticky; top: 64px; z-index: 30; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: #fff; padding: 12px 26px; border-bottom: 1px solid var(--line); }
+        .bar { position: sticky; top: var(--topbar, 64px); z-index: 30; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: #fff; padding: 12px 26px; border-bottom: 1px solid var(--line); }
         .movebar { display: inline-flex; gap: 6px; padding-left: 10px; border-left: 1px solid var(--line); }
         .movebar[hidden] { display: none; }
         .bar .count { color: #7e8299; font-weight: 500; }

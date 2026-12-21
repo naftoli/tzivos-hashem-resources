@@ -61,7 +61,7 @@
 
         /* detail view and Choose weeks */
         .sw-detail { background: #fff; border-radius: 14px; border: 1px solid #eceef5; box-shadow: var(--fx-shadow); }
-        .sw-bar-head { position: sticky; top: 70px; z-index: 5; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 14px 20px; background: rgba(255,255,255,.96); backdrop-filter: blur(6px); border-bottom: 1px solid #eceef5; border-radius: 14px 14px 0 0; }
+        .sw-bar-head { position: sticky; top: calc(var(--topbar, 64px) + 6px); z-index: 5; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 14px 20px; background: rgba(255,255,255,.96); backdrop-filter: blur(6px); border-bottom: 1px solid #eceef5; border-radius: 14px 14px 0 0; }
         .sw-bar-head h3 { margin: 0; font-size: 17px; font-weight: 600; color: var(--fx-ink); }
         .sw-bar-head .btn { height: 34px; padding: 0 14px; font-size: 12.5px; }
         .sw-head-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
@@ -93,7 +93,7 @@
 
 /* Choose weeks of a feature: who can see and when, for each week or for the selected weeks */
 .wk-feature { padding: 8px 20px 20px; }
-.wk-bulk { display: none; position: sticky; top: 76px; z-index: 8; margin: 0 0 16px; padding: 14px 16px 16px; border-radius: 14px; background: rgba(255,255,255,.96); border: 1px solid #e6e8ef; box-shadow: 0 10px 30px rgba(21,24,40,.08); backdrop-filter: blur(8px); }
+.wk-bulk { display: none; position: sticky; top: calc(var(--topbar, 64px) + 12px); z-index: 8; margin: 0 0 16px; padding: 14px 16px 16px; border-radius: 14px; background: rgba(255,255,255,.96); border: 1px solid #e6e8ef; box-shadow: 0 10px 30px rgba(21,24,40,.08); backdrop-filter: blur(8px); }
 .wk-bulk.is-on { display: block; }
 .wk-bulk-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
 .wk-count { color: #1c1e2a; font-size: 13px; font-weight: 600; }
