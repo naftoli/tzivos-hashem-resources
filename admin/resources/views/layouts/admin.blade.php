@@ -61,18 +61,18 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         * { box-sizing: border-box; }
-        :root { --navy: #1e1e2d; --navy-2: #1b1b28; --side: 72px; --side-open: 250px; --bg: #f2f3f8; --ink: #3f4254; --muted: #b5b5c3; --blue: #3699ff; --line: #ebedf3; }
+        :root { --navy: #1e1e2d; --navy-2: #1b1b28; --side: 72px; --side-open: 250px; --bg: #f2f3f8; --ink: #3f4254; --muted: #b5b5c3; --blue: #3699ff; --line: #ebedf3; --topbar: 64px; }
         html, body { margin: 0; }
         body { font-family: Poppins, "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--ink); font-size: 13px; }
         a { color: var(--blue); text-decoration: none; }
 
         /* sidebar: icons only, opens over the page on hover */
-        .side { position: fixed; z-index: 50; top: 0; left: 0; bottom: 0; width: var(--side); background: var(--navy); display: flex; flex-direction: column; overflow: hidden; transition: width .2s ease, box-shadow .2s ease; }
+        .side { position: fixed; z-index: 50; top: 0; left: 0; bottom: 0; height: 100vh; height: 100dvh; width: var(--side); background: var(--navy); display: flex; flex-direction: column; overflow: hidden; transition: width .2s ease, box-shadow .2s ease; }
         .side:hover, .side:focus-within { width: var(--side-open); box-shadow: 6px 0 24px rgba(0,0,0,.25); }
         .brand { height: 64px; flex: 0 0 64px; display: flex; align-items: center; gap: 12px; padding: 0 15px; background: var(--navy-2); white-space: nowrap; }
         .brand .logo { width: 42px; height: 42px; flex: 0 0 42px; border-radius: 10px; background: url('{{ asset('site-preview/assets/f90a774f9a601cdd.svg') }}') center / 34px no-repeat; }
         .brand span { color: #fff; font-weight: 600; font-size: 14px; opacity: 0; transition: opacity .15s; }
-        .side nav { flex: 1; padding: 6px 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; -ms-overflow-style: none; }
+        .side nav { flex: 1 1 auto; min-height: 0; padding: 6px 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; -ms-overflow-style: none; }
         .side nav::-webkit-scrollbar { display: none; width: 0; height: 0; }
         .side h6 { margin: 10px 0 2px; padding: 0 26px; height: 14px; font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #4c4e6f; white-space: nowrap; }
         .side h6::before { content: ''; display: block; width: 20px; height: 1px; background: #33334a; margin-top: 7px; }
@@ -177,12 +177,75 @@
         code { background: #f3f6f9; padding: 2px 6px; border-radius: 4px; }
         pre { background: #f3f6f9; padding: 14px; border-radius: 8px; overflow-x: auto; font-size: 12px; }
         .empty { color: #b5b5c3; text-align: center; padding: 28px !important; }
+
+        /* phone menu: hidden on the desktop rail */
+        .nav-toggle, .side-close, .side-backdrop { display: none; }
+        .nav-toggle, .side-close { align-items: center; justify-content: center; border: 0; background: transparent; color: inherit; cursor: pointer; font-family: inherit; padding: 0; }
+        .nav-toggle svg, .side-close svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+        @media (max-width: 900px) {
+            :root { --topbar: 108px; }
+            html, body { max-width: 100%; overflow-x: hidden; }
+            body.nav-open { overflow: hidden; }
+
+            .side { width: min(280px, calc(100vw - 48px)); height: 100vh; height: 100dvh; max-height: 100dvh; transform: translateX(-105%); transition: transform .2s ease, box-shadow .2s ease; }
+            .side:hover, .side:focus-within { width: min(280px, calc(100vw - 48px)); box-shadow: none; }
+            body.nav-open .side { transform: translateX(0); box-shadow: 6px 0 24px rgba(0,0,0,.28); }
+            .side .brand span, .side .item span { opacity: 1; }
+            .side h6 { height: auto; min-height: 18px; padding: 10px 18px 2px; line-height: 1.3; }
+            .side h6::before { display: none; }
+            .side h6 b { display: inline; }
+            .side .item { height: 44px; padding: 0 16px; }
+            .side nav { scrollbar-width: thin; scrollbar-color: #4c4e6f transparent; }
+            .side nav::-webkit-scrollbar { display: block; width: 6px; height: 6px; }
+            .side nav::-webkit-scrollbar-thumb { background: #4c4e6f; border-radius: 6px; }
+            .side-close { display: inline-flex; width: 40px; height: 40px; margin-left: auto; border-radius: 8px; color: #a2a3b7; flex: 0 0 40px; }
+            .side-close:hover { color: #fff; background: #2b2b40; }
+            .side-backdrop { display: block; position: fixed; z-index: 45; inset: 0; background: rgba(24, 28, 50, .45); }
+            .side-backdrop[hidden] { display: none; }
+
+            .main { margin-left: 0; min-width: 0; max-width: 100%; }
+            .nav-toggle { display: inline-flex; width: 40px; height: 40px; flex: 0 0 40px; border-radius: 8px; background: #f3f6f9; color: #3f4254; }
+            .nav-toggle:hover { background: #e9edf3; }
+            .top { height: auto; min-height: 56px; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 8px 12px; }
+            .top h1 { min-width: 0; flex: 1 1 auto; font-size: 16px; overflow: hidden; text-overflow: ellipsis; }
+            .top .me-wrap { margin-left: auto; }
+            .top .me b { display: inline-block; max-width: 140px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+            .top .search { flex: 1 1 200px; min-width: 0; order: 5; }
+            .top .search form { max-width: none; }
+            .top .spacer { display: none; }
+            .site-sw { flex: 1 1 200px; min-width: 0; order: 4; max-width: 100%; }
+            .site-sw .site-btn { max-width: 100%; }
+            .site-pop { left: 0; width: min(340px, calc(100vw - 24px)); max-width: calc(100vw - 24px); }
+
+            .body { padding: 14px 12px 32px; min-width: 0; }
+            .card, .lib, .fx-hero, .sw-full, .sw-card { max-width: 100%; min-width: 0; }
+            .card-head { min-width: 0; padding: 12px 14px; gap: 8px 12px; align-items: flex-start; }
+            .card-head .tabs { flex: 1 1 100%; min-width: 0; max-width: 100%; }
+            .card-head .right { margin-left: 0; flex-wrap: wrap; }
+            .card-body { padding: 14px 12px; overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+            .body form { max-width: 100%; min-width: 0; }
+            .body input, .body select, .body textarea, .body .input { max-width: 100%; min-width: 0; }
+            .field, .field > div { min-width: 0; max-width: 100%; }
+            .bar { top: var(--topbar); padding-left: 12px; padding-right: 12px; }
+            form.stack-sm { grid-template-columns: 1fr !important; }
+        }
+        @media (max-width: 640px) {
+            .top .me-name { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+            .top .me { gap: 0; padding: 4px; }
+            .site-sw, .top .search { flex-basis: 100%; }
+            .site-sw .site-btn { width: 100%; }
+        }
     </style>
     @stack('head')
 </head>
 <body>
-<aside class="side" aria-label="Main menu">
-    <div class="brand"><div class="logo" role="img" aria-label="Tzivos Hashem"></div><span>Resources Admin</span></div>
+<aside class="side" id="main-menu" aria-label="Main menu">
+    <div class="brand">
+        <div class="logo" role="img" aria-label="Tzivos Hashem"></div>
+        <span>Resources Admin</span>
+        <button type="button" class="side-close" aria-label="Close menu"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
     <nav>
         @foreach ($nav as $heading => $items)
             <h6><b>{{ $heading }}</b></h6>
@@ -196,8 +259,10 @@
         <button type="submit" class="item" title="Sign out"><svg viewBox="0 0 24 24">{!! $icons['logout'] !!}</svg><span>Sign out</span></button>
     </form>
 </aside>
+<div class="side-backdrop" hidden></div>
 <div class="main">
     <header class="top">
+        <button type="button" class="nav-toggle" aria-label="Open menu" aria-controls="main-menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
         <h1>@yield('page-title', 'Resources Admin')</h1>
         @if ($showSwitcher)
             <div class="site-sw" id="siteSw">
@@ -221,7 +286,7 @@
             <div class="spacer"></div>
         @endif
         <div class="me-wrap">
-            <a class="me @if (request()->routeIs('account') || request()->routeIs('account.password')) on @endif" href="{{ route('account') }}" title="My dashboard">Hi, <b>{{ $u->name }}</b><span class="avatar">{{ mb_substr($u->name ?: $u->email, 0, 1) }}</span></a>
+            <a class="me @if (request()->routeIs('account') || request()->routeIs('account.password')) on @endif" href="{{ route('account') }}" title="My dashboard"><span class="me-name">Hi, <b>{{ $u->name }}</b></span><span class="avatar">{{ mb_substr($u->name ?: $u->email, 0, 1) }}</span></a>
             <div class="me-menu">
                 <div class="me-menu-inner">
                     <a href="{{ route('account') }}">My dashboard</a>
@@ -294,6 +359,39 @@ document.querySelectorAll('table.tbl').forEach(function (t) {
 })();
 </script>
 @endif
+<script>
+(function () {
+    var toggle = document.querySelector('.nav-toggle');
+    var closeBtn = document.querySelector('.side-close');
+    var backdrop = document.querySelector('.side-backdrop');
+    var side = document.getElementById('main-menu');
+    var top = document.querySelector('.top');
+    function syncTop() {
+        if (top) document.documentElement.style.setProperty('--topbar', top.offsetHeight + 'px');
+    }
+    function setOpen(on) {
+        document.body.classList.toggle('nav-open', on);
+        if (toggle) {
+            toggle.setAttribute('aria-expanded', on ? 'true' : 'false');
+            toggle.setAttribute('aria-label', on ? 'Close menu' : 'Open menu');
+        }
+        if (backdrop) backdrop.hidden = !on;
+    }
+    if (toggle && side) {
+        toggle.addEventListener('click', function () { setOpen(!document.body.classList.contains('nav-open')); });
+        if (closeBtn) closeBtn.addEventListener('click', function () { setOpen(false); toggle.focus(); });
+        if (backdrop) backdrop.addEventListener('click', function () { setOpen(false); });
+        side.querySelectorAll('a.item').forEach(function (a) {
+            a.addEventListener('click', function () { setOpen(false); });
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && document.body.classList.contains('nav-open')) { setOpen(false); toggle.focus(); }
+        });
+    }
+    syncTop();
+    window.addEventListener('resize', syncTop);
+})();
+</script>
 @stack('scripts')
 </body>
 </html>
