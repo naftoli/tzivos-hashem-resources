@@ -8,7 +8,7 @@ use App\Models\RallyLearner;
 use App\Models\RallySicha;
 use App\Services\MashpiaRoleMapper;
 
-/** A teacher or principal's own rally checklist, stored by email. */
+/** A teacher, principal, or Headquarters person's own rally checklist, stored by email. */
 class TeacherRallies
 {
     /**
@@ -30,11 +30,17 @@ class TeacherRallies
 
     public static function allows(SiteViewer $viewer): bool
     {
-        if ($viewer->role === 'teacher') {
+        // teacher is the public Teachers level. hq_admin and hq_staff are Headquarters.
+        if ($viewer->role === 'teacher' || $viewer->role === 'hq_admin' || $viewer->role === 'hq_staff') {
             return true;
         }
 
-        return MashpiaRoleMapper::normalize($viewer->mashpiaRole) === 'principal';
+        $mashpia = str_replace(['_', '-'], ' ', MashpiaRoleMapper::normalize($viewer->mashpiaRole));
+        $mashpia = trim(preg_replace('/\s+/u', ' ', $mashpia) ?? '');
+
+        // Principal stays a Base commander in the admin map, so it is matched on the Mashpia label.
+        // Headquarters, HQ admin, and HQ staff are the labels the public site can show for Headquarters.
+        return in_array($mashpia, ['principal', 'headquarters', 'hq admin', 'hq staff'], true);
     }
 
     /** @return array{current_id: ?int, rallies: list<array<string, mixed>>} */

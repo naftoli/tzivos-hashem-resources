@@ -191,6 +191,58 @@ class RallyChecklistTest extends TestCase
         $this->assertSame([], $leaving);
     }
 
+    public function test_headquarters_can_open_the_rally_checklist_and_other_roles_still_cannot(): void
+    {
+        $week = Rally::query()->where('week_label', 'Week 1')->firstOrFail();
+        $file = '1srVsvLcaHTi3TUbif4IMIMnCpl092vK6';
+
+        $list = $this->asPerson('shimmy@example.org', 'Headquarters', 'Rabbi Shimmy Weinbaum')
+            ->getJson('/api/content/rallies')
+            ->assertOk()
+            ->json();
+        $this->assertSame('Week 1', $list['rallies'][0]['week']);
+
+        $this->asPerson('shimmy@example.org', 'Headquarters')
+            ->postJson('/api/content/rallies/'.$week->id.'/learnt', ['learnt' => true])
+            ->assertOk()
+            ->assertJson(['learnt' => true]);
+        $this->asPerson('shimmy@example.org', 'Headquarters')
+            ->getJson('/api/content/rallies/articles/sie-2518358')
+            ->assertOk();
+        $this->asPerson('shimmy@example.org', 'Headquarters')
+            ->get('/api/content/rallies/files/'.$file)
+            ->assertOk();
+
+        foreach (['HQ admin', 'HQ staff', 'hq_admin', 'hq_staff'] as $role) {
+            $this->asPerson('labels@example.org', $role)->getJson('/api/content/rallies')->assertOk();
+        }
+
+        $admin = User::factory()->create([
+            'email' => 'owner@example.org',
+            'role' => 'hq_admin',
+            'mashpia_role' => 'Headquarters',
+        ]);
+        $staff = User::factory()->create([
+            'email' => 'desk@example.org',
+            'role' => 'hq_staff',
+            'mashpia_role' => 'Headquarters',
+        ]);
+        $this->asPerson($admin->email, 'Headquarters')->getJson('/api/content/rallies')->assertOk();
+        $this->asPerson($staff->email, 'Headquarters')->getJson('/api/content/rallies')->assertOk();
+
+        $this->asPerson('boaz@example.org', 'Base Commander')->getJson('/api/content/rallies')->assertForbidden();
+        $this->asPerson('dana@example.org', 'Director')->getJson('/api/content/rallies')->assertForbidden();
+        $this->asPerson('news@example.org', 'News Site')->getJson('/api/content/rallies')->assertForbidden();
+        $this->asPerson('multi@example.org', 'Multiple Positions')->getJson('/api/content/rallies')->assertForbidden();
+
+        $base = User::factory()->create([
+            'email' => 'base@example.org',
+            'role' => 'base',
+            'mashpia_role' => 'Base Commander',
+        ]);
+        $this->asPerson($base->email, 'Base Commander')->getJson('/api/content/rallies')->assertForbidden();
+    }
+
     public function test_only_an_hq_admin_sets_the_current_rally_and_the_progress_count_is_that_persons_checks(): void
     {
         $week1 = Rally::query()->where('week_label', 'Week 1')->firstOrFail();
