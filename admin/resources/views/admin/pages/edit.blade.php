@@ -284,7 +284,11 @@
             + '.tzh-addbox .addplus{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#e8eef8;color:#1B4FD8}'
             + '.tzh-addbox .addplus svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}'
             + '.tzh-addbox,.tzh-addbox *,.tzh-boxtools,.tzh-boxtools *,.tzh-open{cursor:pointer!important}'
-            + '.tzh-open{all:unset;display:flex;width:max-content;align-items:center;margin-top:8px;font:600 11px/1 system-ui,sans-serif;padding:4px 7px;border-radius:4px;background:#eef2f8;color:#1b283f}'
+            + '.tzh-openhost{position:relative}'
+            + '.tzh-open{all:unset;position:absolute;top:10px;right:10px;z-index:2;display:inline-flex;align-items:center;font:600 11px/1 system-ui,sans-serif;padding:4px 7px;border-radius:4px;background:#eef2f8;color:#1b283f;box-shadow:0 0 0 1px rgba(20,38,92,.08)}'
+            + '.tzh-open.rtl{right:auto;left:10px}'
+            + '.tile > .tzh-open{top:14px;right:12px}'
+            + '.tile > .tzh-open.rtl{right:auto;left:12px}'
             + '.tzh-move .tzh-open{display:none!important}'
             + '[data-go]{cursor:pointer}'
             + '.tzh-boxtools{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:12px}'
@@ -562,6 +566,8 @@
                     set('[data-img]', 'data-img', IMG);
                     set('[data-hw]', 'data-hw', HW);
                     set('[data-np]', 'data-np', NP);
+                    pruneOpen(d);
+                    fit();
                 });
 
             // Find each marked piece of text and make just that text editable
@@ -780,6 +786,7 @@
             mountBoxes(d);
             mountPageLinks(d);
             fit();
+            pruneOpen(d);
             refresh();
             window.tzhReady = { pieces: TEXTS.length, inPreview: Object.keys(editors).length - offscreen.length, offscreen: offscreen.length };
         });
@@ -915,17 +922,62 @@
                 spot.appendChild(bar);
             });
         }
+        function isLargeCard(el) {
+            return el.matches('.tile, .sc, .campcard, .card, .rc, .cat, .sicha');
+        }
+        function rectsOverlap(a, b) {
+            return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        }
+        function openFits(host, btn) {
+            const box = btn.getBoundingClientRect();
+            if (box.width < 2 || box.height < 2) return false;
+            const walker = host.ownerDocument.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+            while (walker.nextNode()) {
+                const node = walker.currentNode;
+                if (!node.data.trim() || btn.contains(node)) continue;
+                const range = host.ownerDocument.createRange();
+                range.selectNodeContents(node);
+                for (const r of range.getClientRects()) {
+                    if (r.width && r.height && rectsOverlap(box, r)) return false;
+                }
+            }
+            for (const other of host.querySelectorAll('img, .now-badge, .tzh-boxtools')) {
+                if (other === btn || btn.contains(other)) continue;
+                const r = other.getBoundingClientRect();
+                if (r.width && r.height && rectsOverlap(box, r)) return false;
+            }
+            return true;
+        }
+        function placeOpen(d, host, key) {
+            const rtl = host.classList.contains('rtl') || !!host.closest('.rtl')
+                || host.ownerDocument.defaultView.getComputedStyle(host).direction === 'rtl';
+            host.classList.add('tzh-openhost');
+            const btn = d.createElement('button');
+            btn.type = 'button';
+            btn.className = 'tzh-open' + (rtl ? ' rtl' : '');
+            btn.setAttribute('data-open-go', key);
+            btn.textContent = 'Open';
+            host.appendChild(btn);
+            if (!openFits(host, btn)) {
+                btn.remove();
+                if (!host.querySelector('.tzh-open')) host.classList.remove('tzh-openhost');
+            }
+        }
         function mountPageLinks(d) {
             d.querySelectorAll('[data-go]').forEach(el => {
                 if (el.closest('.crumb') || el.hasAttribute('data-box') || el.querySelector('[data-open-go]')) return;
+                if (!isLargeCard(el)) return;
                 const key = pageKey(el.getAttribute('data-go'));
                 if (!key || key === HERE_KEY || !NAV_LINKS[key]) return;
-                const btn = d.createElement('button');
-                btn.type = 'button';
-                btn.className = 'tzh-open';
-                btn.setAttribute('data-open-go', key);
-                btn.textContent = 'Open';
-                (el.querySelector('.in') || el.querySelector('.cc-body') || el).appendChild(btn);
+                placeOpen(d, el, key);
+            });
+        }
+        function pruneOpen(d) {
+            d.querySelectorAll('.tzh-open').forEach(btn => {
+                const host = btn.parentElement;
+                if (!host || openFits(host, btn)) return;
+                btn.remove();
+                if (!host.querySelector('.tzh-open')) host.classList.remove('tzh-openhost');
             });
         }
 
