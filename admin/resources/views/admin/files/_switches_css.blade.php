@@ -85,6 +85,11 @@
             .sw-full { flex-wrap: wrap; }
             .sw-full-side { flex-direction: row; align-items: center; width: 100%; justify-content: space-between; }
         }
+        @media (max-width: 640px) {
+            #swWeekList { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 12px; }
+            #swWeekList .wk-tile { min-width: 0; padding: 10px; gap: 8px; }
+            #swWeekList .wk-name { overflow-wrap: anywhere; line-height: 1.3; }
+        }
         .sw-panel > .btn { background: var(--fx-navy); border-radius: 8px; height: 36px; }
         .sw-panel > .btn:hover { background: #262b52; }
 
