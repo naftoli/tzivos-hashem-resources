@@ -364,6 +364,7 @@ bdi{unicode-bidi:isolate}
 .empty p{color:var(--muted);max-width:520px;margin:0 auto}
 
 .subgrid, .catgrid, .sichgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.subgrid[data-boxes], .catgrid[data-boxes], .sichgrid[data-boxes], .campgrid[data-boxes], .rgrid[data-boxes], .cards[data-boxes]{margin-top:14px}
 .catgrid, .sichgrid{margin-top:14px}
 .sc, .cat, .sicha{background:#fff;border:1px solid var(--line);border-radius:10px;padding:15px 17px;cursor:pointer;text-align:left;
   font:inherit;color:inherit;transition:transform .12s,box-shadow .12s;box-shadow:var(--shadow)}

@@ -244,7 +244,8 @@ class ContentController extends Controller
     private function pageHtml(PageBlock $block, string $role, FileScopes $scopes): string
     {
         $uploads = ApprovedUploads::forSite($block->site_id);
-        $html = PageFiles::apply($block->html, $block->fileRules()->get(), $role, $scopes, $block->block_key);
+        $html = Boxes::align($block->html);
+        $html = PageFiles::apply($html, $block->fileRules()->get(), $role, $scopes, $block->block_key);
         $html = $this->links->rewrite($html, $uploads, $role);
         $html = PageFiles::viewLinks($html, SiteApi::base());
         $html = FeatureCounts::apply($html, $block->site_id, $role, $scopes);
