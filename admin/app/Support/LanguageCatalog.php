@@ -9,6 +9,23 @@ use App\Models\Upload;
 class LanguageCatalog
 {
     /**
+     * Languages the public site may offer. A language with no filled-in
+     * translation stays in admin until someone imports or syncs a sheet.
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, Language>
+     */
+    public static function forPublicSite(int $siteId)
+    {
+        return Language::query()
+            ->where('site_id', $siteId)
+            ->whereHas('translations', function ($query) {
+                $query->whereNotNull('translation')->whereRaw("trim(translation) <> ''");
+            })
+            ->orderBy('name')
+            ->get(['id', 'name', 'rtl']);
+    }
+
+    /**
      * Filled-in translations. An empty cell is left out, so that word stays English.
      * The stored wording is returned as it was saved, including any spaces around it.
      *
