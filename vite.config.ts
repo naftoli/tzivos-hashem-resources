@@ -1,7 +1,22 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import { cpSync, mkdirSync } from 'fs';
 import path from 'path';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+
+/** Rally sicha PDFs are JBIG2 scans. pdf.js loads the decoder from this folder. */
+function copyPdfjsWasm(): Plugin {
+  const from = path.resolve(__dirname, 'public/pdfjs');
+  const copyIntoBuild = () => {
+    const to = path.resolve(__dirname, 'dist/assets/build/pdfjs');
+    mkdirSync(to, { recursive: true });
+    cpSync(from, to, { recursive: true });
+  };
+  return {
+    name: 'copy-pdfjs-wasm',
+    closeBundle: copyIntoBuild,
+  };
+}
 
 // Deliberately NOT using vite-plugin-singlefile here (unlike the calendar app):
 // this rewrite exists specifically to stop re-downloading ~200MB of images and
@@ -12,7 +27,7 @@ export default defineConfig(({ command }) => {
     // Production is served from mashpia.com/public/resources/site/dist/.
     // Dev keeps `/` so `vite` still opens at localhost:3001/.
     base: command === 'build' ? '/resources/site/dist/' : '/',
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), copyPdfjsWasm()],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, 'src'),

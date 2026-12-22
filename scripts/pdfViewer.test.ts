@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { pdfDownloadName, pdfViewerTopHtml } from '../src/lib/pdfViewer.ts';
+import { isPdfjsWasm, pdfDownloadName, pdfjsWasmCandidates, pdfViewerTopHtml } from '../src/lib/pdfViewer.ts';
 
 const plain = pdfViewerTopHtml(false);
 assert.equal(plain.includes('pdfv-x'), true);
@@ -21,5 +21,13 @@ assert.equal(pdfDownloadName('Week 17'), 'Week 17.pdf');
 assert.equal(pdfDownloadName('Week 17.pdf'), 'Week 17.pdf');
 assert.equal(pdfDownloadName('A/B:C', 'English'), 'A B C — English.pdf');
 assert.equal(pdfDownloadName('שיחה לצבאות ה׳', 'אידיש'), 'שיחה לצבאות ה׳ — אידיש.pdf');
+
+assert.deepEqual(pdfjsWasmCandidates('/resources/site/dist/'), [
+  '/resources/site/dist/assets/build/pdfjs/',
+  '/resources/site/dist/pdfjs/',
+]);
+assert.deepEqual(pdfjsWasmCandidates('/'), ['/assets/build/pdfjs/', '/pdfjs/']);
+assert.equal(isPdfjsWasm(new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01])), true);
+assert.equal(isPdfjsWasm(new TextEncoder().encode('<!doctype html>')), false);
 
 console.log('pdf viewer ok');

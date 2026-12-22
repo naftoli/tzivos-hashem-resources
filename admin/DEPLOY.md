@@ -205,5 +205,10 @@ Do these after the steps in section 6:
    Copy both folders again when articles are added. One English sicha is a PDF in
    `rally-files/` and opens in the viewer. The PDFs are not in `public/`.
    The site's viewer asks for them. A plain link cannot download them.
-4. Copy the new public site build into `site/dist/`.
+4. Copy the new public site build into `site/dist/`. Copy the whole `dist/` folder, including
+   `assets/build/` and the PDF decoder files in `assets/build/pdfjs/` and `pdfjs/`.
+   Rally sicha PDFs are scanned JBIG2 images. The viewer draws a blank white page if
+   `jbig2.wasm` is missing. After the copy, open
+   `https://tzivoshashem.com/resources/site/dist/assets/build/pdfjs/jbig2.wasm`
+   (or `.../dist/pdfjs/jbig2.wasm`) and confirm it downloads instead of giving 404.
 5. An HQ admin opens **Rallies** and sets which one is the Rally of the Week. Teachers, principals, and Headquarters then see it on the homepage.
