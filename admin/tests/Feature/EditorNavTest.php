@@ -169,6 +169,9 @@ class EditorNavTest extends TestCase
         $this->assertNavLink($homeHtml, 'calendar', route('admin.pages.block', [$calendarPage, $calendar]));
         $this->assertStringContainsString('function pageNav', $homeHtml);
         $this->assertStringContainsString('function mountPageLinks', $homeHtml);
+        $this->assertStringContainsString('function isLargeCard', $homeHtml);
+        $this->assertStringContainsString(".tile, .sc, .campcard, .card, .rc, .cat, .sicha", $homeHtml);
+        $this->assertStringContainsString('position:absolute;top:10px;right:10px', $homeHtml);
         $this->assertStringContainsString('Leave this page anyway?', $homeHtml);
 
         $dateHtml = $this->actingAs($admin)->get(route('admin.pages.block', [$datePage, $date]))->assertOk()->getContent();
