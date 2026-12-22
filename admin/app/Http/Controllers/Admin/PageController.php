@@ -17,6 +17,7 @@ use App\Support\HtmlMove;
 use App\Support\HtmlText;
 use App\Support\LibraryTopics;
 use App\Support\LibraryTree;
+use App\Support\PageCrumb;
 use App\Support\PageSections;
 use App\Support\RallyBoxes;
 use App\Support\SiteApi;
@@ -114,7 +115,11 @@ class PageController extends Controller
             'elInfo' => HtmlMove::info($els),
             'groupSizes' => array_map(fn ($g) => count($g['items']), $groups),
             'texts' => array_column($segments, 'text'),
-            'locked' => AutoWeekFields::segmentIndexes($block->html, $segments),
+            'locked' => array_values(array_unique(array_merge(
+                AutoWeekFields::segmentIndexes($block->html, $segments),
+                PageCrumb::navSegmentIndexes($block->html, $segments),
+            ))),
+            'navLinks' => PageCrumb::editorLinks($block),
             'savedUndo' => $block->revisions()->stillUndoable()->count(),
             'base' => hash('sha256', $block->html),
             'rally' => RallyBoxes::boxes($block->html),
@@ -328,6 +333,7 @@ class PageController extends Controller
             return back()->withErrors(['changes' => 'Nothing was saved (the changes could not be read).']);
         }
         $changes = AutoWeekFields::withoutLockedChanges($block->html, $changes);
+        $changes = PageCrumb::withoutNavChanges($block->html, $changes);
         try {
             $html = HtmlText::apply($block->html, $changes, $orders, $nudges);
         } catch (\InvalidArgumentException $e) {
