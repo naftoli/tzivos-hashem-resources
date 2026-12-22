@@ -14,7 +14,24 @@ export function pageHtmlFrom(data: unknown): string | null {
 export function languagesFrom(data: unknown): SiteLanguage[] | null {
   if (!data || typeof data !== 'object') return null;
   const languages = (data as { languages?: unknown }).languages;
-  return Array.isArray(languages) ? (languages as SiteLanguage[]) : null;
+  if (!Array.isArray(languages)) return null;
+  const listed: SiteLanguage[] = [];
+  for (const item of languages) {
+    if (!item || typeof item !== 'object') continue;
+    const language = item as { id?: unknown; name?: unknown; rtl?: unknown; strings?: unknown };
+    if (typeof language.id !== 'number' || typeof language.name !== 'string' || language.name.trim() === '') {
+      continue;
+    }
+    if (language.strings && typeof language.strings === 'object' && !filledMap(language.strings as Record<string, unknown>)) {
+      continue;
+    }
+    listed.push({ id: language.id, name: language.name, rtl: Boolean(language.rtl) });
+  }
+  return listed;
+}
+
+function filledMap(map: Record<string, unknown>): boolean {
+  return Object.values(map).some((value) => typeof value === 'string' && value.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim() !== '');
 }
 
 export function languagePackFrom(data: unknown, id: number): LanguagePack | null {

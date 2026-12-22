@@ -9,6 +9,15 @@ assert.equal(pageHtmlFrom(null), null);
 assert.deepEqual(languagesFrom({ languages: [{ id: 2, name: 'Yiddish', rtl: true }] }), [
   { id: 2, name: 'Yiddish', rtl: true },
 ]);
+assert.deepEqual(languagesFrom({
+  languages: [
+    { id: 2, name: 'Yiddish', rtl: true, strings: { Campaign: 'קאמפיין' } },
+    { id: 4, name: 'Hebrew', rtl: true, strings: {} },
+    { id: 5, name: 'Spanish', rtl: false, strings: { Campaign: '  ' } },
+  ],
+}), [
+  { id: 2, name: 'Yiddish', rtl: true },
+]);
 assert.equal(languagesFrom({ languages: 'Yiddish' }), null);
 assert.equal(languagesFrom(null), null);
 

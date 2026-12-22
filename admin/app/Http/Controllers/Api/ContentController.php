@@ -63,7 +63,7 @@ class ContentController extends Controller
         return response()->json(['id' => $pageId, 'html' => $html]);
     }
 
-    /** Languages staff added. English is the default and is not one of these. */
+    /** Languages that already have translations. English is the default and is not one of these. */
     public function languages(Request $request)
     {
         $viewer = $this->viewer($request);
@@ -71,7 +71,7 @@ class ContentController extends Controller
             return $viewer;
         }
         $site = $this->resources();
-        $languages = Language::query()->where('site_id', $site->id)->orderBy('name')->get(['id', 'name', 'rtl']);
+        $languages = LanguageCatalog::forPublicSite($site->id);
 
         return response()->json([
             'languages' => $languages->map(fn (Language $language) => [
