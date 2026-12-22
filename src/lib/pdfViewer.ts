@@ -58,6 +58,37 @@ function englishOrTranslated(options: PdfViewerOptions | undefined, english: str
   return options?.t ? options.t(english) : english;
 }
 
+/**
+ * Folders that can hold pdf.js JBIG2/JPEG2000 decoder files.
+ * Production copies them next to the hashed build (`assets/build/pdfjs`) and
+ * also under `pdfjs/` from `public/`. Dev serves `public/pdfjs` at `/pdfjs/`.
+ */
+export function pdfjsWasmCandidates(baseUrl = import.meta.env.BASE_URL): string[] {
+  const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+  return [`${base}assets/build/pdfjs/`, `${base}pdfjs/`];
+}
+
+/** True when the bytes are a WebAssembly module (`\\0asm`), not an HTML fallback page. */
+export function isPdfjsWasm(bytes: Uint8Array): boolean {
+  return bytes.length >= 4 && bytes[0] === 0x00 && bytes[1] === 0x61 && bytes[2] === 0x73 && bytes[3] === 0x6d;
+}
+
+/** The first decoder folder the site actually serves. */
+export async function pdfjsWasmUrl(baseUrl = import.meta.env.BASE_URL): Promise<string> {
+  const candidates = pdfjsWasmCandidates(baseUrl);
+  for (const root of candidates) {
+    try {
+      const res = await fetch(`${root}jbig2.wasm`, { cache: 'force-cache' });
+      if (!res.ok) continue;
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (isPdfjsWasm(bytes)) return root;
+    } catch {
+      // try the next folder
+    }
+  }
+  return candidates[candidates.length - 1];
+}
+
 /** The original PDF, not the watermarked page picture. */
 function savePdf(bytes: Uint8Array, name: string): void {
   const blob = new Blob([bytes.slice()], { type: 'application/pdf' });
@@ -211,7 +242,7 @@ export async function openPdfViewer(url: string, title: string, options?: PdfVie
     const PdfWorker = (await import('pdfjs-dist/build/pdf.worker.min.mjs?worker')).default;
     if (!pdfjs.GlobalWorkerOptions.workerPort) pdfjs.GlobalWorkerOptions.workerPort = new PdfWorker();
     // Scanned sicha PDFs use JBIG2. pdf.js only decodes that with these wasm files.
-    const task = pdfjs.getDocument({ data, wasmUrl: `${import.meta.env.BASE_URL}pdfjs/` });
+    const task = pdfjs.getDocument({ data, wasmUrl: await pdfjsWasmUrl() });
     const doc = await task.promise;
     if (open !== root) return;
     msg.remove();
