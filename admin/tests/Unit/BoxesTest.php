@@ -59,6 +59,18 @@ class BoxesTest extends TestCase
         $this->assertStringNotContainsString('data-upload="12"', Boxes::removeFile($with, 12));
     }
 
+    public function test_a_box_can_be_added_to_a_section_that_has_no_tile_grid(): void
+    {
+        $date = '<section class="page" data-page="date"><div class="sec"><div class="wrap"><div class="sec-h"><h2>Date</h2></div>'
+            .'<div class="subgrid"><button class="sc" data-go="dParsha"><b>Parsha</b><span>All 54</span></button></div>'
+            .'</div></div></section>';
+        $added = Boxes::add($date, 'box_abc12345', 'Box', 'New box', 'Add a line');
+        $this->assertStringContainsString('<b>Parsha</b>', $added);
+        $this->assertStringContainsString('<div class="tiles" data-boxes>', $added);
+        $this->assertStringContainsString('data-box="box_abc12345"', $added);
+        $this->assertSame($date, Boxes::remove($added, 'box_abc12345'));
+    }
+
     public function test_a_blank_name_or_a_missing_box_is_refused(): void
     {
         $html = $this->grid();

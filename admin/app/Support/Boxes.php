@@ -8,7 +8,7 @@ use App\Models\Upload;
 use Illuminate\Support\Collection;
 
 /**
- * Custom boxes on a card grid. A box is a library card (accent, eyebrow, name,
+ * Custom boxes on a section or subsection. A box is a library card (accent, eyebrow, name,
  * description) that opens its own page. That page can hold nested boxes, notes,
  * and files with their own title and description. Built-in cards are left as they are.
  */
@@ -25,13 +25,11 @@ class Boxes
         return StaffPages::isKind('box', $key);
     }
 
-    /** Home, a box, a staff site page, or any part that already has a card grid. */
+    /** Any section or subsection that has a card grid, or a place to add one. */
     public static function canAddOn(PageBlock $block): bool
     {
-        return $block->block_key === 'home'
-            || self::isKey($block->block_key)
-            || SitePages::is($block->block_key)
-            || HtmlGrid::grid($block->html, 'tiles', 'tile') !== null;
+        return HtmlGrid::grid($block->html, 'tiles', 'tile') !== null
+            || HtmlGrid::wrapClose($block->html) !== null;
     }
 
     /**
@@ -87,7 +85,7 @@ class Boxes
         $grid = HtmlGrid::gridOrFail($html, 'tiles', 'tile', 'This page has no boxes.');
         foreach ($grid['items'] as $i => [$start, $end]) {
             if (self::keyOf(substr($html, $start, $end - $start)) === $key) {
-                return HtmlGrid::remove($html, $grid, $i);
+                return self::dropEmptyAddedGrid(HtmlGrid::remove($html, $grid, $i));
             }
         }
 
@@ -420,6 +418,31 @@ class Boxes
             .'<h3>'.HtmlGrid::esc($name).'</h3>'
             .'<p>'.HtmlGrid::esc($under).'</p>'
             .'</div></button>';
+    }
+
+    /**
+     * A built-in page that gained a boxes grid keeps that grid only while a box
+     * is still on it. A box page keeps its empty grid so another box can be added.
+     */
+    private static function dropEmptyAddedGrid(string $html): string
+    {
+        if (preg_match('/\bdata-page="box_[a-z0-9]+"/', $html)) {
+            return $html;
+        }
+        $grid = HtmlGrid::grid($html, 'tiles', 'tile');
+        if ($grid === null || $grid['items'] !== []) {
+            return $html;
+        }
+        $open = substr($html, $grid['start'], $grid['open'] - $grid['start']);
+        if (! str_contains($open, 'data-boxes')) {
+            return $html;
+        }
+        $inner = substr($html, $grid['open'], $grid['close'] - $grid['open']);
+        if (trim($inner) !== '') {
+            return $html;
+        }
+
+        return substr($html, 0, $grid['start']).substr($html, $grid['end']);
     }
 
     private static function keyOf(string $src): string
