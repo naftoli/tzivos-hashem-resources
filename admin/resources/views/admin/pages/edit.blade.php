@@ -85,7 +85,7 @@
         <form id="undoForm" method="POST" action="{{ route('admin.pages.block.undo', [$page, $block]) }}" hidden>@csrf</form>
 
         <div class="card-body">
-            <div class="help" id="helpWords">Click on any words below and type to change them. Only the words change; the layout stays the same. @if ($canAddBoxes) The <b>+ Add box</b> card at the end of a grid adds a card. Click a card you added (not its words) to open it. @endif When you're done, press <b>Save</b>.</div>
+            <div class="help" id="helpWords">Click on any words below and type to change them. Only the words change; the layout stays the same. The <b>Back</b> button and the names in the trail go to those pages. @if ($canAddBoxes) The <b>+ Add box</b> card at the end of a grid adds a card. Click a card you added (not its words) to open it. @endif When you're done, press <b>Save</b>.</div>
             <div class="help" id="helpMove" hidden><span data-only="free"><b>Move freely:</b> hold the mouse down on any line of text or box and drag it a little, or as far as you like, in any direction. Or click it and use the arrow keys (1 pixel per press, hold <b>Shift</b> for 10). To move the bigger box it sits in, press <b>Pick the box around it</b>. <b>Reset position</b> puts it back exactly where it was.</span><span data-only="swap" hidden><b>Swap places:</b> click a box, button or piece of text (red outline marks what can swap). Then use <b>Earlier</b> / <b>Later</b>, or drag it onto a neighbor to swap them.</span> Nothing is added or removed. <b>Undo</b> / <b>Redo</b> go one step at a time. When you're done, press <b>Save</b>.</div>
 
             @if ($rally !== null)
@@ -249,6 +249,7 @@
         const ASSETS = @json(asset('site-preview'));
         const CAN_ADD = @json((bool) $canAddBoxes);
         const BOX_LINKS = @json($boxLinks);
+        const NAV_LINKS = @json($navLinks ?? []);
         const BOX_ADD = @json($boxAddUrl);
         const BOX_UPDATE = @json($boxUpdateUrl);
         const BOX_DELETE = @json($boxDeleteUrl);
@@ -261,6 +262,8 @@
             + '.tzh-edit:focus{outline:2px solid #1B4FD8;outline-offset:1px}'
             + '.tzh-edit.tzh-changed{background:rgba(255,214,0,.45)}'
             + 'a,button{cursor:text}'
+            + '.crumb button{cursor:pointer}'
+            + '.crumb button:hover{text-decoration:underline}'
             + '.tzh-swap [data-tzh-g]{outline:1px dashed rgba(225,27,46,.55);outline-offset:-1px;cursor:pointer}'
             + '.tzh-free [data-tze]{cursor:move;touch-action:none}'
             + '.tzh-free .tzh-hov{outline:1px dashed rgba(225,27,46,.85);outline-offset:1px}'
@@ -603,6 +606,10 @@
                 c.remove();
                 if (LOCKED.has(i)) { found.add(i); continue; }
                 if (t && t.nodeType === 3 && t.data === TEXTS[i]) {
+                    if (t.parentNode && t.parentNode.closest && t.parentNode.closest('.crumb button')) {
+                        found.add(i);
+                        continue;
+                    }
                     const s = d.createElement('span');
                     s.className = 'tzh-edit';
                     s.setAttribute('contenteditable', 'plaintext-only');
@@ -649,6 +656,7 @@
             }, true);
             d.addEventListener('focusout', endTyping, true);
             d.addEventListener('click', e => {
+                if (crumbNav(e)) return;
                 if (boxClick(e)) return;
                 if (tools && tools.contains(e.target)) return;
                 if (e.target.closest && e.target.closest('a,button,label,summary,form')) e.preventDefault();
@@ -804,6 +812,21 @@
             if (dirty() && !confirm('You have changes that are not saved. Open this box anyway?')) return;
             submitting = true;
             location.href = url;
+        }
+        function crumbNav(e) {
+            const t = e.target;
+            if (!t || !t.closest) return false;
+            const btn = t.closest('.crumb button[data-back], .crumb button[data-go]');
+            if (!btn) return false;
+            e.preventDefault();
+            e.stopPropagation();
+            const key = btn.getAttribute('data-back') || btn.getAttribute('data-go') || '';
+            const url = NAV_LINKS[key];
+            if (!url) return true;
+            if (dirty() && !confirm('You have changes that are not saved. Leave this page anyway?')) return true;
+            submitting = true;
+            location.href = url;
+            return true;
         }
         function boxClick(e) {
             const t = e.target;
