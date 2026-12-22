@@ -104,6 +104,11 @@ class PageController extends Controller
     {
         abort_unless($block->page_id === $page->id, 404);
         PageBlockRevision::purgeExpired();
+        $aligned = Boxes::align($block->html);
+        if ($aligned !== $block->html) {
+            $block->update(['html' => $aligned]);
+            $block->refresh();
+        }
         $segments = HtmlText::segments($block->html);
         $groups = HtmlLayout::groups($block->html);
         $els = HtmlMove::elements($block->html);
@@ -127,6 +132,7 @@ class PageController extends Controller
             'categories' => $this->categoryLinks($block),
             'hasCategoryGrid' => PageSections::hasCategories($block->html),
             'canAddBoxes' => Boxes::canAddOn($block),
+            'boxLook' => Boxes::look($block->html),
             'isBox' => Boxes::isKey($block->block_key),
             'boxLinks' => Boxes::editorLinks($block),
             'boxTrail' => Boxes::trail($block),

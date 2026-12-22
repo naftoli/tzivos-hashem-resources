@@ -39,26 +39,75 @@ class Boxes
      */
     public static function boxes(string $html): array
     {
-        $pieces = HtmlGrid::pieces($html, 'tiles', 'tile');
-        if ($pieces === null) {
-            return [];
-        }
         $out = [];
-        foreach ($pieces as $src) {
+        foreach (self::boxCards($html) as $src) {
             $key = self::keyOf($src);
             if ($key === '') {
                 continue;
             }
-            $out[] = [
-                'key' => $key,
-                'above' => HtmlGrid::capture($src, '/<div class="sub">(.*?)<\/div>/s'),
-                'name' => HtmlGrid::capture($src, '/<h3>(.*?)<\/h3>/s'),
-                'under' => HtmlGrid::capture($src, '/<p>(.*?)<\/p>/s'),
-                'color' => self::colorOf($src),
-            ];
+            $out[] = self::cardFields($src) + ['key' => $key, 'color' => self::colorOf($src)];
         }
 
         return $out;
+    }
+
+    /**
+     * The card look this page already uses, so an added box sits in the same grid.
+     *
+     * @return array{grid:string, item:string, kind:string, rtl:bool, color:bool}
+     */
+    public static function look(string $html): array
+    {
+        if (preg_match('/\bdata-page="box_[a-z0-9]+"/', $html)) {
+            return self::lookOf('tiles', 'tile', 'tile', $html);
+        }
+        if (self::hasNativeTiles($html)) {
+            return self::lookOf('tiles', 'tile', 'tile', $html);
+        }
+        foreach ([
+            ['subgrid', 'sc', 'sc'],
+            ['campgrid', 'campcard', 'campcard'],
+            ['rgrid', 'rc', 'rc'],
+            ['cards', 'card', 'card'],
+            ['catgrid', 'cat', 'cat'],
+            ['sichgrid', 'sicha', 'sicha'],
+        ] as [$grid, $item, $kind]) {
+            if (HtmlGrid::grids($html, $grid, $item) !== []) {
+                return self::lookOf($grid, $item, $kind, $html);
+            }
+        }
+
+        return self::lookOf('tiles', 'tile', 'tile', $html);
+    }
+
+    /** Rewrite added boxes so they use this page's own card style and grid. */
+    public static function align(string $html): string
+    {
+        $boxes = self::boxes($html);
+        if ($boxes === []) {
+            return self::dropEmptyAddedGrid($html);
+        }
+        $look = self::look($html);
+        $ok = true;
+        foreach (self::boxCards($html) as $src) {
+            if (! self::cardMatches($src, $look)) {
+                $ok = false;
+                break;
+            }
+        }
+        if ($ok && ! self::hasStrayBoxGrid($html, $look)) {
+            return $html;
+        }
+        $next = $html;
+        foreach ($boxes as $box) {
+            $next = self::removeCard($next, $box['key']);
+        }
+        $next = self::dropEmptyAddedGrid($next);
+        foreach ($boxes as $box) {
+            $next = self::insertNew($next, $box['key'], $box['above'], $box['name'], $box['under'], $box['color']);
+        }
+
+        return $next;
     }
 
     /** A new card at the end of the grid. An empty grid is added when the page is allowed to have one. */
@@ -68,28 +117,21 @@ class Boxes
         if (! self::isKey($key)) {
             throw new \InvalidArgumentException('A box needs a name.');
         }
+        $html = self::align($html);
         foreach (self::boxes($html) as $box) {
             if ($box['key'] === $key) {
                 throw new \InvalidArgumentException('That box is already on the page.');
             }
         }
-        $html = HtmlGrid::ensure($html, 'tiles', 'tile', '<div class="tiles" data-boxes></div>', 'This page has no place to add a box.');
-        $grid = HtmlGrid::gridOrFail($html, 'tiles', 'tile', 'This page has no place to add a box.');
-        $color = self::COLORS[count($grid['items']) % count(self::COLORS)];
 
-        return HtmlGrid::insert($html, $grid, self::tile($key, $above, $name, $under, $color));
+        return self::insertNew($html, $key, $above, $name, $under, null);
     }
 
     public static function remove(string $html, string $key): string
     {
-        $grid = HtmlGrid::gridOrFail($html, 'tiles', 'tile', 'This page has no boxes.');
-        foreach ($grid['items'] as $i => [$start, $end]) {
-            if (self::keyOf(substr($html, $start, $end - $start)) === $key) {
-                return self::dropEmptyAddedGrid(HtmlGrid::remove($html, $grid, $i));
-            }
-        }
+        $html = self::align($html);
 
-        throw new \InvalidArgumentException('That box was not found.');
+        return self::dropEmptyAddedGrid(self::removeCard($html, $key));
     }
 
     public static function recolor(string $html, string $key, string $color): string
@@ -98,10 +140,15 @@ class Boxes
             throw new \InvalidArgumentException('Choose one of the card colors.');
         }
 
-        return self::mapTile($html, $key, function (string $src) use ($color) {
+        $html = self::align($html);
+        if (! self::look($html)['color']) {
+            return $html;
+        }
+
+        return self::mapCard($html, $key, function (string $src) use ($color) {
             $next = 'style="--c:var(--'.$color.')"';
-            if (preg_match('/style="--c:var\(--[a-z]+\)"/', $src)) {
-                return preg_replace('/style="--c:var\(--[a-z]+\)"/', $next, $src, 1) ?? $src;
+            if (preg_match('/style="--c(?:c)?:var\(--[a-z]+\)"/', $src)) {
+                return preg_replace('/style="--c(?:c)?:var\(--[a-z]+\)"/', $next, $src, 1) ?? $src;
             }
 
             return preg_replace('/^<button\b/', '<button '.$next, $src, 1) ?? $src;
@@ -111,7 +158,9 @@ class Boxes
     /** Swap a custom box with the card beside it. -1 is earlier, +1 is later. */
     public static function move(string $html, string $key, int $direction): string
     {
-        $grid = HtmlGrid::gridOrFail($html, 'tiles', 'tile', 'This page has no boxes.');
+        $html = self::align($html);
+        $look = self::look($html);
+        $grid = self::gridHolding($html, $look, $key);
         $pieces = [];
         $index = null;
         foreach ($grid['items'] as $i => [$start, $end]) {
@@ -410,14 +459,54 @@ class Boxes
         return [$above, $name, $under];
     }
 
-    private static function tile(string $key, string $above, string $name, string $under, string $color): string
+    private static function insertNew(string $html, string $key, string $above, string $name, string $under, ?string $color): string
     {
-        return '<button class="tile" data-go="'.HtmlGrid::attr($key).'" data-box="'.HtmlGrid::attr($key).'" style="--c:var(--'.$color.')">'
-            .'<div class="top"></div><div class="in">'
-            .'<div class="sub">'.HtmlGrid::esc($above).'</div>'
-            .'<h3>'.HtmlGrid::esc($name).'</h3>'
-            .'<p>'.HtmlGrid::esc($under).'</p>'
-            .'</div></button>';
+        $html = self::ensureGrid($html);
+        $look = self::look($html);
+        $grid = self::targetGrid($html, $look);
+        $color = $color && in_array($color, self::COLORS, true)
+            ? $color
+            : self::COLORS[count($grid['items']) % count(self::COLORS)];
+
+        return HtmlGrid::insert($html, $grid, self::card($look, $key, $above, $name, $under, $color));
+    }
+
+    /** @param array{grid:string, item:string, kind:string, rtl:bool, color:bool} $look */
+    private static function card(array $look, string $key, string $above, string $name, string $under, string $color): string
+    {
+        $go = HtmlGrid::attr($key);
+        $rtl = $look['rtl'] ? ' rtl' : '';
+        $paint = $look['color'] ? ' style="--c:var(--'.$color.')"' : '';
+        if ($look['kind'] === 'tile') {
+            return '<button class="tile" data-go="'.$go.'" data-box="'.$go.'"'.$paint.'>'
+                .'<div class="top"></div><div class="in">'
+                .'<div class="sub">'.HtmlGrid::esc($above).'</div>'
+                .'<h3>'.HtmlGrid::esc($name).'</h3>'
+                .'<p>'.HtmlGrid::esc($under).'</p>'
+                .'</div></button>';
+        }
+        if ($look['kind'] === 'campcard') {
+            return '<button class="campcard" data-go="'.$go.'" data-box="'.$go.'"'.$paint.'>'
+                .'<span class="cc-emb"></span><span class="cc-body">'
+                .'<span class="cc-name">'.HtmlGrid::esc($name).'</span>'
+                .'<span class="cc-desc">'.HtmlGrid::esc($under).'</span>'
+                .'</span></button>';
+        }
+        if ($look['kind'] === 'card') {
+            $paint = $look['color'] ? ' style="--cc:var(--'.$color.')"' : '';
+
+            return '<button class="card" data-go="'.$go.'" data-box="'.$go.'"'.$paint.'>'
+                .'<div class="ctop"></div><div class="in">'
+                .'<div class="kick">'.HtmlGrid::esc($above).'</div>'
+                .'<b>'.HtmlGrid::esc($name).'</b>'
+                .'<span>'.HtmlGrid::esc($under).'</span>'
+                .'</div></button>';
+        }
+
+        return '<button class="'.$look['item'].$rtl.'" data-go="'.$go.'" data-box="'.$go.'">'
+            .'<b>'.HtmlGrid::esc($name).'</b>'
+            .'<span>'.HtmlGrid::esc($under).'</span>'
+            .'</button>';
     }
 
     /**
@@ -429,20 +518,200 @@ class Boxes
         if (preg_match('/\bdata-page="box_[a-z0-9]+"/', $html)) {
             return $html;
         }
-        $grid = HtmlGrid::grid($html, 'tiles', 'tile');
-        if ($grid === null || $grid['items'] !== []) {
-            return $html;
-        }
-        $open = substr($html, $grid['start'], $grid['open'] - $grid['start']);
-        if (! str_contains($open, 'data-boxes')) {
-            return $html;
-        }
-        $inner = substr($html, $grid['open'], $grid['close'] - $grid['open']);
-        if (trim($inner) !== '') {
-            return $html;
+        foreach ([['tiles', 'tile'], ['subgrid', 'sc'], ['campgrid', 'campcard'], ['rgrid', 'rc'], ['cards', 'card'], ['catgrid', 'cat'], ['sichgrid', 'sicha']] as [$gridClass, $itemClass]) {
+            foreach (HtmlGrid::grids($html, $gridClass, $itemClass) as $grid) {
+                if ($grid['items'] !== [] || ! str_contains($grid['attrs'], 'data-boxes')) {
+                    continue;
+                }
+                $inner = substr($html, $grid['open'], $grid['close'] - $grid['open']);
+                if (trim($inner) !== '') {
+                    continue;
+                }
+
+                return self::dropEmptyAddedGrid(substr($html, 0, $grid['start']).substr($html, $grid['end']));
+            }
         }
 
-        return substr($html, 0, $grid['start']).substr($html, $grid['end']);
+        return $html;
+    }
+
+    /** @return list<string> */
+    private static function boxCards(string $html): array
+    {
+        preg_match_all('/<button\b[^>]*\bdata-box="box_[a-z0-9]+"[^>]*>.*?<\/button>/s', $html, $found);
+
+        return $found[0] ?? [];
+    }
+
+    /** @return array{above:string, name:string, under:string} */
+    private static function cardFields(string $src): array
+    {
+        if (str_contains($src, '<h3>')) {
+            return [
+                'above' => HtmlGrid::capture($src, '/<div class="sub">(.*?)<\/div>/s'),
+                'name' => HtmlGrid::capture($src, '/<h3>(.*?)<\/h3>/s'),
+                'under' => HtmlGrid::capture($src, '/<p>(.*?)<\/p>/s'),
+            ];
+        }
+        if (str_contains($src, 'cc-name')) {
+            return [
+                'above' => 'Box',
+                'name' => HtmlGrid::capture($src, '/<span class="cc-name">(.*?)<\/span>/s'),
+                'under' => HtmlGrid::capture($src, '/<span class="cc-desc">(.*?)<\/span>/s'),
+            ];
+        }
+        if (str_contains($src, 'class="kick"')) {
+            return [
+                'above' => HtmlGrid::capture($src, '/<div class="kick">(.*?)<\/div>/s'),
+                'name' => HtmlGrid::capture($src, '/<b>(.*?)<\/b>/s'),
+                'under' => HtmlGrid::capture($src, '/<span>(.*?)<\/span>/s'),
+            ];
+        }
+
+        return [
+            'above' => 'Box',
+            'name' => HtmlGrid::capture($src, '/<b>(.*?)<\/b>/s'),
+            'under' => HtmlGrid::capture($src, '/<span>(.*?)<\/span>/s'),
+        ];
+    }
+
+    /** @return array{grid:string, item:string, kind:string, rtl:bool, color:bool} */
+    private static function lookOf(string $grid, string $item, string $kind, string $html): array
+    {
+        $rtl = false;
+        foreach (HtmlGrid::grids($html, $grid, $item) as $one) {
+            if (preg_match('/(?:^|\s)rtl(?:\s|$)/', $one['attrs']) || str_contains($html, 'class="'.$item.' rtl"')) {
+                $rtl = true;
+                break;
+            }
+        }
+
+        return [
+            'grid' => $grid,
+            'item' => $item,
+            'kind' => $kind,
+            'rtl' => $rtl,
+            'color' => in_array($kind, ['tile', 'campcard', 'card'], true),
+        ];
+    }
+
+    private static function hasNativeTiles(string $html): bool
+    {
+        foreach (HtmlGrid::grids($html, 'tiles', 'tile') as $grid) {
+            if (str_contains($grid['attrs'], 'data-boxes')) {
+                continue;
+            }
+            foreach ($grid['items'] as [$start, $end]) {
+                if (self::keyOf(substr($html, $start, $end - $start)) === '') {
+                    return true;
+                }
+            }
+            if ($grid['items'] === []) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @param array{grid:string, item:string, kind:string, rtl:bool, color:bool} $look */
+    private static function cardMatches(string $src, array $look): bool
+    {
+        return (bool) preg_match('/\bclass="[^"]*\b'.preg_quote($look['item'], '/').'\b/', $src);
+    }
+
+    /** @param array{grid:string, item:string, kind:string, rtl:bool, color:bool} $look */
+    private static function hasStrayBoxGrid(string $html, array $look): bool
+    {
+        if ($look['grid'] === 'tiles') {
+            return false;
+        }
+        foreach (HtmlGrid::grids($html, 'tiles', 'tile') as $grid) {
+            foreach ($grid['items'] as [$start, $end]) {
+                if (self::keyOf(substr($html, $start, $end - $start)) !== '') {
+                    return true;
+                }
+            }
+        }
+
+        return str_contains($html, 'data-boxes') && $look['grid'] !== 'tiles' && HtmlGrid::grid($html, 'tiles', 'tile') !== null;
+    }
+
+    private static function ensureGrid(string $html): string
+    {
+        $look = self::look($html);
+        $grids = HtmlGrid::grids($html, $look['grid'], $look['item']);
+        if (count($grids) === 1) {
+            return $html;
+        }
+        if (count($grids) > 1) {
+            foreach ($grids as $grid) {
+                if (str_contains($grid['attrs'], 'data-boxes')) {
+                    return $html;
+                }
+            }
+        }
+        $rtl = $look['rtl'] ? ' rtl' : '';
+        $empty = '<div class="'.$look['grid'].$rtl.'" data-boxes></div>';
+        if ($grids === []) {
+            return HtmlGrid::ensure($html, $look['grid'], $look['item'], $empty, 'This page has no place to add a box.');
+        }
+        $last = $grids[count($grids) - 1];
+
+        return substr($html, 0, $last['end']).$empty.substr($html, $last['end']);
+    }
+
+    /**
+     * @param  array{grid:string, item:string, kind:string, rtl:bool, color:bool}  $look
+     * @return array{start:int,end:int,open:int,close:int,items:array<int,array{0:int,1:int}>,attrs:string}
+     */
+    private static function targetGrid(string $html, array $look): array
+    {
+        $grids = HtmlGrid::grids($html, $look['grid'], $look['item']);
+        if ($grids === []) {
+            throw new \InvalidArgumentException('This page has no place to add a box.');
+        }
+        foreach ($grids as $grid) {
+            if (str_contains($grid['attrs'], 'data-boxes')) {
+                return $grid;
+            }
+        }
+
+        return count($grids) === 1 ? $grids[0] : $grids[count($grids) - 1];
+    }
+
+    /**
+     * @param  array{grid:string, item:string, kind:string, rtl:bool, color:bool}  $look
+     * @return array{start:int,end:int,open:int,close:int,items:array<int,array{0:int,1:int}>,attrs:string}
+     */
+    private static function gridHolding(string $html, array $look, string $key): array
+    {
+        foreach (HtmlGrid::grids($html, $look['grid'], $look['item']) as $grid) {
+            foreach ($grid['items'] as [$start, $end]) {
+                if (self::keyOf(substr($html, $start, $end - $start)) === $key) {
+                    return $grid;
+                }
+            }
+        }
+
+        throw new \InvalidArgumentException('That box was not found.');
+    }
+
+    private static function removeCard(string $html, string $key): string
+    {
+        foreach (self::boxCards($html) as $src) {
+            if (self::keyOf($src) !== $key) {
+                continue;
+            }
+            $at = strpos($html, $src);
+            if ($at === false) {
+                break;
+            }
+
+            return substr($html, 0, $at).substr($html, $at + strlen($src));
+        }
+
+        throw new \InvalidArgumentException('That box was not found.');
     }
 
     private static function keyOf(string $src): string
@@ -452,7 +721,7 @@ class Boxes
 
     private static function colorOf(string $src): string
     {
-        if (preg_match('/--c:var\(--([a-z]+)\)/', $src, $m) && in_array($m[1], self::COLORS, true)) {
+        if (preg_match('/--c(?:c)?:var\(--([a-z]+)\)/', $src, $m) && in_array($m[1], self::COLORS, true)) {
             return $m[1];
         }
 
@@ -460,14 +729,9 @@ class Boxes
     }
 
     /** @param callable(string): string $fn */
-    private static function mapTile(string $html, string $key, callable $fn): string
+    private static function mapCard(string $html, string $key, callable $fn): string
     {
-        $grid = HtmlGrid::grid($html, 'tiles', 'tile');
-        if ($grid === null) {
-            throw new \InvalidArgumentException('That box was not found.');
-        }
-        foreach ($grid['items'] as [$start, $end]) {
-            $src = substr($html, $start, $end - $start);
+        foreach (self::boxCards($html) as $src) {
             if (self::keyOf($src) !== $key) {
                 continue;
             }
@@ -475,11 +739,21 @@ class Boxes
             if ($next === '') {
                 throw new \InvalidArgumentException('That box could not be changed.');
             }
+            $at = strpos($html, $src);
+            if ($at === false) {
+                break;
+            }
 
-            return substr($html, 0, $start).$next.substr($html, $end);
+            return substr($html, 0, $at).$next.substr($html, $at + strlen($src));
         }
 
         throw new \InvalidArgumentException('That box was not found.');
+    }
+
+    /** @deprecated Use mapCard */
+    private static function mapTile(string $html, string $key, callable $fn): string
+    {
+        return self::mapCard($html, $key, $fn);
     }
 
     private static function insertIn(string $html, string $class, string $piece): string
@@ -547,11 +821,24 @@ class Boxes
 
     private static function setCardText(string $html, string $key, string $above, string $name, string $under): string
     {
-        return self::mapTile($html, $key, function (string $src) use ($above, $name, $under) {
-            $src = self::replaceFirst($src, '/<div class="sub">(.*?)<\/div>/s', '<div class="sub">'.HtmlGrid::esc($above).'</div>');
-            $src = self::replaceFirst($src, '/<h3>(.*?)<\/h3>/s', '<h3>'.HtmlGrid::esc($name).'</h3>');
+        return self::mapCard($html, $key, function (string $src) use ($above, $name, $under) {
+            if (str_contains($src, '<h3>')) {
+                $src = self::replaceFirst($src, '/<div class="sub">(.*?)<\/div>/s', '<div class="sub">'.HtmlGrid::esc($above).'</div>');
+                $src = self::replaceFirst($src, '/<h3>(.*?)<\/h3>/s', '<h3>'.HtmlGrid::esc($name).'</h3>');
 
-            return self::replaceFirst($src, '/<p>(.*?)<\/p>/s', '<p>'.HtmlGrid::esc($under).'</p>');
+                return self::replaceFirst($src, '/<p>(.*?)<\/p>/s', '<p>'.HtmlGrid::esc($under).'</p>');
+            }
+            if (str_contains($src, 'cc-name')) {
+                $src = self::replaceFirst($src, '/<span class="cc-name">(.*?)<\/span>/s', '<span class="cc-name">'.HtmlGrid::esc($name).'</span>');
+
+                return self::replaceFirst($src, '/<span class="cc-desc">(.*?)<\/span>/s', '<span class="cc-desc">'.HtmlGrid::esc($under).'</span>');
+            }
+            if (str_contains($src, 'class="kick"')) {
+                $src = self::replaceFirst($src, '/<div class="kick">(.*?)<\/div>/s', '<div class="kick">'.HtmlGrid::esc($above).'</div>');
+            }
+            $src = self::replaceFirst($src, '/<b>(.*?)<\/b>/s', '<b>'.HtmlGrid::esc($name).'</b>');
+
+            return self::replaceFirst($src, '/<span>(.*?)<\/span>/s', '<span>'.HtmlGrid::esc($under).'</span>');
         });
     }
 

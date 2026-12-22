@@ -248,6 +248,7 @@
         const ELS = @json($elInfo); // per element that can be nudged: [tag, style without our nudge (null = none), x, y, kind]
         const ASSETS = @json(asset('site-preview'));
         const CAN_ADD = @json((bool) $canAddBoxes);
+        const BOX_LOOK = @json($boxLook);
         const BOX_LINKS = @json($boxLinks);
         const NAV_LINKS = @json($navLinks ?? []);
         const HERE_KEY = @json($block->block_key);
@@ -280,7 +281,10 @@
             + '.tzh-addbox{border:1.5px dashed #b7c0d4!important;background:#f8fafc!important;box-shadow:none!important}'
             + '.tzh-addbox .top{background:transparent!important}'
             + '.tzh-addbox .in{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:118px;color:#5c6b8a;text-align:center}'
-            + '.tzh-addbox h3{font-size:16px;color:#14265C}'
+            + '.tzh-addbox h3,.sc.tzh-addbox b,.rc.tzh-addbox b,.campcard.tzh-addbox .cc-name,.card.tzh-addbox b{font-size:16px;color:#14265C}'
+            + '.sc.tzh-addbox,.rc.tzh-addbox,.cat.tzh-addbox,.sicha.tzh-addbox{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:82px;text-align:center}'
+            + '.campcard.tzh-addbox,.card.tzh-addbox{align-items:center;justify-content:center;min-height:82px;text-align:center}'
+            + '.subgrid[data-boxes],.campgrid[data-boxes],.rgrid[data-boxes],.cards[data-boxes]{margin-top:14px}'
             + '.tzh-addbox .addplus{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#e8eef8;color:#1B4FD8}'
             + '.tzh-addbox .addplus svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}'
             + '.tzh-addbox,.tzh-addbox *,.tzh-boxtools,.tzh-boxtools *,.tzh-open{cursor:pointer!important}'
@@ -852,7 +856,7 @@
         function pageNav(e) {
             const t = e.target;
             if (!t || !t.closest) return false;
-            if (t.closest('.crumb') || t.closest('[data-add-box]') || t.closest('.tzh-boxtools') || t.closest('.tile[data-box]')) return false;
+            if (t.closest('.crumb') || t.closest('[data-add-box]') || t.closest('.tzh-boxtools') || t.closest('[data-box]')) return false;
             const open = t.closest('[data-open-go]');
             const host = open || t.closest('[data-go]');
             if (!host) return false;
@@ -870,13 +874,13 @@
             if (!t || !t.closest) return false;
             const add = t.closest('[data-add-box]');
             const act = t.closest('[data-boxact]');
-            const tile = t.closest('.tile[data-box]');
+            const tile = t.closest('[data-box]');
             if (!add && !act && !(tile && !t.closest('.tzh-edit') && !t.closest('.tzh-boxtools'))) return false;
             e.preventDefault();
             e.stopPropagation();
             if (mode === 'move') return true;
             if (add) { postBox(BOX_ADD, {}); return true; }
-            const host = (act || tile).closest('.tile[data-box]');
+            const host = (act || tile).closest('[data-box]');
             if (!host) return true;
             const key = host.getAttribute('data-box');
             const what = act ? act.getAttribute('data-boxact') : 'open';
@@ -887,34 +891,50 @@
             else if (what === 'color') postBox(boxUrl(BOX_UPDATE, key), { color: act.getAttribute('data-color') });
             return true;
         }
+        function addBoxMarkup() {
+            const plus = '<div class="addplus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>';
+            if (BOX_LOOK.kind === 'tile') return '<div class="top"></div><div class="in">' + plus + '<h3>Add box</h3></div>';
+            if (BOX_LOOK.kind === 'campcard') return '<span class="cc-body">' + plus + '<span class="cc-name">Add box</span></span>';
+            if (BOX_LOOK.kind === 'card') return '<div class="in">' + plus + '<b>Add box</b></div>';
+            return plus + '<b>Add box</b>';
+        }
+        function boxHostGrid(d) {
+            const grids = Array.from(d.querySelectorAll('.' + BOX_LOOK.grid));
+            const marked = grids.find(g => g.hasAttribute('data-boxes'));
+            if (marked) return marked;
+            if (grids.length === 1) return grids[0];
+            if (grids.length > 1) {
+                const grid = d.createElement('div');
+                grid.className = BOX_LOOK.grid + (BOX_LOOK.rtl ? ' rtl' : '');
+                grid.setAttribute('data-boxes', '');
+                grids[grids.length - 1].after(grid);
+                return grid;
+            }
+            const wrap = d.querySelector('.sec .wrap') || d.querySelector('.sec') || d.body;
+            const grid = d.createElement('div');
+            grid.className = BOX_LOOK.grid + (BOX_LOOK.rtl ? ' rtl' : '');
+            grid.setAttribute('data-boxes', '');
+            wrap.appendChild(grid);
+            return grid;
+        }
         function mountBoxes(d) {
             if (!CAN_ADD) return;
-            let grids = d.querySelectorAll('.tiles');
-            if (!grids.length) {
-                const wrap = d.querySelector('.sec .wrap') || d.querySelector('.sec') || d.body;
-                const grid = d.createElement('div');
-                grid.className = 'tiles';
-                grid.setAttribute('data-boxes', '');
-                wrap.appendChild(grid);
-                grids = d.querySelectorAll('.tiles');
-            }
-            const plus = '<div class="addplus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>';
-            grids.forEach(grid => {
-                if (grid.querySelector('[data-add-box]')) return;
+            const grid = boxHostGrid(d);
+            if (grid && !grid.querySelector('[data-add-box]')) {
                 const card = d.createElement('button');
                 card.type = 'button';
-                card.className = 'tile tzh-addbox';
+                card.className = BOX_LOOK.item + (BOX_LOOK.rtl ? ' rtl' : '') + ' tzh-addbox';
                 card.setAttribute('data-add-box', '1');
-                card.innerHTML = '<div class="top"></div><div class="in">' + plus + '<h3>Add box</h3></div>';
+                card.innerHTML = addBoxMarkup();
                 grid.appendChild(card);
-            });
-            d.querySelectorAll('.tile[data-box]').forEach(tile => {
+            }
+            d.querySelectorAll('[data-box]').forEach(tile => {
                 if (tile.querySelector('.tzh-boxtools')) return;
-                const spot = tile.querySelector('.in') || tile;
+                const spot = tile.querySelector('.in') || tile.querySelector('.cc-body') || tile;
                 const bar = d.createElement('div');
                 bar.className = 'tzh-boxtools';
-                const current = ((tile.getAttribute('style') || '').match(/--c:var\(--([a-z]+)\)/) || [])[1] || '';
-                bar.innerHTML = BOX_COLORS.map(([name, hex]) => '<button type="button" class="tzh-swatch' + (name === current ? ' on' : '') + '" data-boxact="color" data-color="' + name + '" title="' + name + '" style="background:' + hex + '"></button>').join('')
+                const current = ((tile.getAttribute('style') || '').match(/--c(?:c)?:var\(--([a-z]+)\)/) || [])[1] || '';
+                bar.innerHTML = (BOX_LOOK.color ? BOX_COLORS.map(([name, hex]) => '<button type="button" class="tzh-swatch' + (name === current ? ' on' : '') + '" data-boxact="color" data-color="' + name + '" title="' + name + '" style="background:' + hex + '"></button>').join('') : '')
                     + '<button type="button" data-boxact="earlier" title="Earlier">↑</button>'
                     + '<button type="button" data-boxact="later" title="Later">↓</button>'
                     + '<button type="button" data-boxact="open">Open</button>'

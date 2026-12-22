@@ -13,10 +13,40 @@ class HtmlGrid
      */
     public static function grid(string $html, string $gridClass, string $itemClass): ?array
     {
+        $all = self::grids($html, $gridClass, $itemClass);
+
+        return $all[0] ?? null;
+    }
+
+    /**
+     * Every grid of this class, in page order.
+     *
+     * @return list<array{start:int,end:int,open:int,close:int,items:array<int,array{0:int,1:int}>,attrs:string}>
+     */
+    public static function grids(string $html, string $gridClass, string $itemClass): array
+    {
         [$root] = HtmlLayout::tree($html);
-        $node = self::find($root, function (array $k) use ($gridClass) {
+        $nodes = [];
+        self::collect($root, function (array $k) use ($gridClass) {
             return ($k['name'] ?? '') === 'div' && self::hasClass($k, $gridClass);
-        });
+        }, $nodes);
+        $out = [];
+        foreach ($nodes as $node) {
+            $parsed = self::gridFromNode($html, $node, $itemClass);
+            if ($parsed !== null) {
+                $out[] = $parsed;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  array<string, mixed>  $node
+     * @return array{start:int,end:int,open:int,close:int,items:array<int,array{0:int,1:int}>,attrs:string}|null
+     */
+    private static function gridFromNode(string $html, array $node, string $itemClass): ?array
+    {
         if ($node === null) {
             return null;
         }
@@ -38,6 +68,7 @@ class HtmlGrid
             'open' => strpos($html, '>', $node['start']) + 1,
             'close' => $node['start'] + $close,
             'items' => $items,
+            'attrs' => (string) ($node['attrs'] ?? ''),
         ];
     }
 
@@ -290,5 +321,25 @@ class HtmlGrid
         }
 
         return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $node
+     * @param  callable(array<string, mixed>): bool  $pred
+     * @param  list<array<string, mixed>>  $out
+     */
+    private static function collect(array $node, callable $pred, array &$out): void
+    {
+        foreach ($node['kids'] ?? [] as $k) {
+            if (! is_array($k)) {
+                continue;
+            }
+            if (isset($k['attrs']) && ! ($k['bad'] ?? false) && $pred($k)) {
+                $out[] = $k;
+            }
+            if (isset($k['kids'])) {
+                self::collect($k, $pred, $out);
+            }
+        }
     }
 }

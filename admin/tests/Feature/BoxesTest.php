@@ -307,12 +307,13 @@ class BoxesTest extends TestCase
         $date->refresh();
         $this->assertStringContainsString('<b>Full Year</b>', $date->html);
         $this->assertStringContainsString('<b>Parsha</b>', $date->html);
-        $this->assertStringContainsString('<h3>New box</h3>', $date->html);
-        $this->assertStringContainsString('<div class="tiles" data-boxes>', $date->html);
         $box = PageBlock::query()->where('block_key', 'like', 'box_%')->firstOrFail();
+        $this->assertStringContainsString('<button class="sc" data-go="'.$box->block_key.'" data-box="'.$box->block_key.'"><b>New box</b><span>Add a line</span></button>', $date->html);
+        $this->assertStringNotContainsString('<div class="tiles"', $date->html);
         $served = $this->person()->getJson('/api/content/pages/date')->assertOk()->json('html');
-        $this->assertStringContainsString('<h3>New box</h3>', $served);
+        $this->assertStringContainsString('<b>New box</b><span>Add a line</span>', $served);
         $this->assertStringContainsString('<b>Yom Tov</b>', $served);
+        $this->assertStringNotContainsString('<h3>New box</h3>', $served);
         $this->person()->getJson('/api/content/pages/'.$box->block_key)->assertOk();
 
         $this->actingAs($admin)->post(route('admin.pages.block.boxes.add', [$page, $parsha]), [
@@ -320,8 +321,11 @@ class BoxesTest extends TestCase
         ])->assertSessionHas('status', 'Box added.');
         $parsha->refresh();
         $this->assertStringContainsString('data-go="dpBereishis"', $parsha->html);
-        $this->assertStringContainsString('<h3>New box</h3>', $parsha->html);
-        $this->assertStringContainsString('<h3>New box</h3>', $this->person()->getJson('/api/content/pages/dParsha')->json('html'));
+        $this->assertStringContainsString('<div class="subgrid rtl" data-boxes>', $parsha->html);
+        $this->assertStringContainsString('<button class="sc rtl" data-go="', $parsha->html);
+        $this->assertStringContainsString('<b>New box</b><span>Add a line</span>', $parsha->html);
+        $this->assertStringNotContainsString('<h3>New box</h3>', $parsha->html);
+        $this->assertStringContainsString('<b>New box</b>', $this->person()->getJson('/api/content/pages/dParsha')->json('html'));
 
         $this->actingAs($admin)->delete(route('admin.pages.block.boxes.delete', [$page, $date, $box->block_key]), [
             'base' => hash('sha256', $date->html),
