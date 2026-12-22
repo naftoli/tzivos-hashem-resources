@@ -28,6 +28,10 @@ class RallyChecklistTest extends TestCase
 
         $week = Rally::query()->where('week_label', 'Week 1')->with('sichos')->firstOrFail();
         $this->assertSame('פ\' וילך', $week->parsha);
+        $this->assertSame('ח\' תשרי ה\'תשפ"ז', $week->hebrew_date);
+        $this->assertSame('ט"ז טבת ה\'תשפ"ז', Rally::query()->where('week_label', 'Week 15')->value('hebrew_date'));
+        $this->assertSame('כ"ז אדר א\' – ד\' אדר ב\' ה\'תשפ"ז', Rally::query()->where('week_label', 'Week 25')->value('hebrew_date'));
+        $this->assertSame(0, Rally::query()->where('hebrew_date', 'like', '%תשפ"ו%')->count());
         $this->assertSame('ד\' תשרי, אחרי מנחה, שיחה לצבאות ה\' תשמ"ג', $week->sichos[0]->title);
         $this->assertSame(9, $week->sichos[0]->pages);
         $this->assertSame(

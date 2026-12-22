@@ -3,7 +3,7 @@
     "position": 1,
     "week_label": "Week 1",
     "parsha": "פ' וילך",
-    "hebrew_date": "ה' תשרי ה'תשפ\"ו",
+    "hebrew_date": "ח' תשרי ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -65,7 +65,7 @@
     "position": 2,
     "week_label": "Week 2",
     "parsha": "פ' האזינו",
-    "hebrew_date": "י\"ב תשרי ה'תשפ\"ו",
+    "hebrew_date": "ח' תשרי ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -127,7 +127,7 @@
     "position": 3,
     "week_label": "Week 3",
     "parsha": "חג הסוכות",
-    "hebrew_date": "י\"ט תשרי ה'תשפ\"ו",
+    "hebrew_date": "ט\"ו תשרי ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -216,7 +216,7 @@
     "position": 4,
     "week_label": "Week 4",
     "parsha": "פ' בראשית",
-    "hebrew_date": "כ\"ו תשרי ה'תשפ\"ו",
+    "hebrew_date": "כ\"ט תשרי ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -305,7 +305,7 @@
     "position": 5,
     "week_label": "Week 5",
     "parsha": "פ' נח",
-    "hebrew_date": "ג' חשון ה'תשפ\"ו",
+    "hebrew_date": "ו' חשון ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -340,7 +340,7 @@
     "position": 6,
     "week_label": "Week 6",
     "parsha": "פ' לך לך",
-    "hebrew_date": "י' חשון ה'תשפ\"ו",
+    "hebrew_date": "י\"ג חשון ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -402,7 +402,7 @@
     "position": 7,
     "week_label": "Week 7",
     "parsha": "פ' וירא",
-    "hebrew_date": "י\"ז חשון ה'תשפ\"ו",
+    "hebrew_date": "כ' חשון ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -464,7 +464,7 @@
     "position": 8,
     "week_label": "Week 8",
     "parsha": "פ' חיי שרה",
-    "hebrew_date": "כ\"ד חשון ה'תשפ\"ו",
+    "hebrew_date": "כ\"ז חשון ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -526,7 +526,7 @@
     "position": 9,
     "week_label": "Week 9",
     "parsha": "פ' תולדות",
-    "hebrew_date": "ב' כסלו ה'תשפ\"ו",
+    "hebrew_date": "ד' כסלו ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -588,7 +588,7 @@
     "position": 10,
     "week_label": "Week 10",
     "parsha": "פ' ויצא",
-    "hebrew_date": "ט' כסלו ה'תשפ\"ו",
+    "hebrew_date": "י\"א כסלו ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -650,7 +650,7 @@
     "position": 11,
     "week_label": "Week 11",
     "parsha": "פ' וישלח",
-    "hebrew_date": "ט\"ז כסלו ה'תשפ\"ו",
+    "hebrew_date": "י\"ח כסלו ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -712,7 +712,7 @@
     "position": 12,
     "week_label": "Week 12",
     "parsha": "פ' וישב",
-    "hebrew_date": "כ\"ג כסלו ה'תשפ\"ו",
+    "hebrew_date": "כ\"ה כסלו ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -747,7 +747,7 @@
     "position": 13,
     "week_label": "Week 13",
     "parsha": "פ' מקץ",
-    "hebrew_date": "ל' כסלו ה'תשפ\"ו",
+    "hebrew_date": "ב' טבת ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -809,7 +809,7 @@
     "position": 14,
     "week_label": "Week 14",
     "parsha": "פ' ויגש",
-    "hebrew_date": "ז' טבת ה'תשפ\"ו",
+    "hebrew_date": "ט' טבת ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -898,7 +898,7 @@
     "position": 15,
     "week_label": "Week 15",
     "parsha": "פ' ויחי",
-    "hebrew_date": "י\"ד טבת ה'תשפ\"ו",
+    "hebrew_date": "ט\"ז טבת ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -987,7 +987,7 @@
     "position": 16,
     "week_label": "Week 16",
     "parsha": "פ' שמות",
-    "hebrew_date": "כ\"א טבת ה'תשפ\"ו",
+    "hebrew_date": "כ\"ג טבת ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -1049,7 +1049,7 @@
     "position": 17,
     "week_label": "Week 17",
     "parsha": "פ' וארא",
-    "hebrew_date": "כ\"ח טבת ה'תשפ\"ו",
+    "hebrew_date": "א' שבט ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -1354,7 +1354,7 @@
     "position": 18,
     "week_label": "Week 18",
     "parsha": "פ' בא",
-    "hebrew_date": "ו' שבט ה'תשפ\"ו",
+    "hebrew_date": "ח' שבט ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -1443,7 +1443,7 @@
     "position": 19,
     "week_label": "Week 19",
     "parsha": "פ' בשלח",
-    "hebrew_date": "י\"ג שבט ה'תשפ\"ו",
+    "hebrew_date": "ט\"ו שבט ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -1505,7 +1505,7 @@
     "position": 20,
     "week_label": "Week 20",
     "parsha": "פ' יתרו",
-    "hebrew_date": "כ' שבט ה'תשפ\"ו",
+    "hebrew_date": "כ\"ב שבט ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -1567,7 +1567,7 @@
     "position": 21,
     "week_label": "Week 21",
     "parsha": "פ' משפטים",
-    "hebrew_date": "כ\"ז שבט ה'תשפ\"ו",
+    "hebrew_date": "כ\"ט שבט ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -1629,7 +1629,7 @@
     "position": 22,
     "week_label": "Week 22",
     "parsha": "פ' תרומה",
-    "hebrew_date": "ד' אדר ה'תשפ\"ו",
+    "hebrew_date": "ו' אדר א' ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -1691,7 +1691,7 @@
     "position": 23,
     "week_label": "Week 23",
     "parsha": "פ' תצוה",
-    "hebrew_date": "י\"א אדר ה'תשפ\"ו",
+    "hebrew_date": "י\"ג אדר א' ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -1726,7 +1726,7 @@
     "position": 24,
     "week_label": "Week 24",
     "parsha": "פ' כי תשא",
-    "hebrew_date": "י\"ח אדר ה'תשפ\"ו",
+    "hebrew_date": "כ' אדר א' ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -1788,7 +1788,7 @@
     "position": 25,
     "week_label": "Week 25",
     "parsha": "פ' ויקהל-פקודי",
-    "hebrew_date": "כ\"ה אדר ה'תשפ\"ו",
+    "hebrew_date": "כ\"ז אדר א' – ד' אדר ב' ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -1850,7 +1850,7 @@
     "position": 26,
     "week_label": "Week 26",
     "parsha": "פ' ויקרא",
-    "hebrew_date": "ג' ניסן ה'תשפ\"ו",
+    "hebrew_date": "י\"א אדר ב' ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -1966,7 +1966,7 @@
     "position": 27,
     "week_label": "Week 27",
     "parsha": "פ' צו",
-    "hebrew_date": "י' ניסן ה'תשפ\"ו",
+    "hebrew_date": "י\"ח אדר ב' ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -2109,7 +2109,7 @@
     "position": 28,
     "week_label": "Week 28",
     "parsha": "חג הפסח",
-    "hebrew_date": "י\"ז ניסן ה'תשפ\"ו",
+    "hebrew_date": "י\"ז ניסן ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -2144,7 +2144,7 @@
     "position": 29,
     "week_label": "Week 29",
     "parsha": "פ' שמיני",
-    "hebrew_date": "כ\"ד ניסן ה'תשפ\"ו",
+    "hebrew_date": "כ\"ה אדר ב' ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -2179,7 +2179,7 @@
     "position": 30,
     "week_label": "Week 30",
     "parsha": "פ' תזריע-מצורע",
-    "hebrew_date": "א' אייר ה'תשפ\"ו",
+    "hebrew_date": "ג' ניסן – י' ניסן ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -2214,7 +2214,7 @@
     "position": 31,
     "week_label": "Week 31",
     "parsha": "פ' אחרי-קדושים",
-    "hebrew_date": "ח' אייר ה'תשפ\"ו",
+    "hebrew_date": "כ\"ד ניסן – א' אייר ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -2249,7 +2249,7 @@
     "position": 32,
     "week_label": "Week 32",
     "parsha": "פ' אמור",
-    "hebrew_date": "ט\"ו אייר ה'תשפ\"ו",
+    "hebrew_date": "ח' אייר ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -2311,7 +2311,7 @@
     "position": 33,
     "week_label": "Week 33",
     "parsha": "פ' בהר-בחוקותי",
-    "hebrew_date": "כ\"ב אייר ה'תשפ\"ו",
+    "hebrew_date": "ט\"ו אייר – כ\"ב אייר ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -2373,7 +2373,7 @@
     "position": 34,
     "week_label": "Week 34",
     "parsha": "פ' במדבר",
-    "hebrew_date": "כ\"ט אייר ה'תשפ\"ו",
+    "hebrew_date": "כ\"ט אייר ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -2435,7 +2435,7 @@
     "position": 35,
     "week_label": "Week 35",
     "parsha": "חג השבועות",
-    "hebrew_date": "ז' סיון ה'תשפ\"ו",
+    "hebrew_date": "ז' סיון ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -2497,7 +2497,7 @@
     "position": 36,
     "week_label": "Week 36",
     "parsha": "פ' נשא",
-    "hebrew_date": "י\"ד סיון ה'תשפ\"ו",
+    "hebrew_date": "י\"ד סיון ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -2640,7 +2640,7 @@
     "position": 37,
     "week_label": "Week 37",
     "parsha": "פ' בהעלותך",
-    "hebrew_date": "כ\"א סיון ה'תשפ\"ו",
+    "hebrew_date": "כ\"א סיון ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -2810,7 +2810,7 @@
     "position": 38,
     "week_label": "Week 38",
     "parsha": "פ' שלח",
-    "hebrew_date": "כ\"ח סיון ה'תשפ\"ו",
+    "hebrew_date": "כ\"ח סיון ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -2899,7 +2899,7 @@
     "position": 39,
     "week_label": "Week 39",
     "parsha": "פ' קורח",
-    "hebrew_date": "ה' תמוז ה'תשפ\"ו",
+    "hebrew_date": "ה' תמוז ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -2988,7 +2988,7 @@
     "position": 40,
     "week_label": "Week 40",
     "parsha": "פ' חוקת-בלק",
-    "hebrew_date": "י\"ב תמוז ה'תשפ\"ו",
+    "hebrew_date": "י\"ב תמוז ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -3077,7 +3077,7 @@
     "position": 41,
     "week_label": "Week 41",
     "parsha": "פ' פינחס",
-    "hebrew_date": "י\"ט תמוז ה'תשפ\"ו",
+    "hebrew_date": "י\"ט תמוז ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -3247,7 +3247,7 @@
     "position": 42,
     "week_label": "Week 42",
     "parsha": "פ' מטות-מסעי",
-    "hebrew_date": "כ\"ו תמוז ה'תשפ\"ו",
+    "hebrew_date": "כ\"ו תמוז ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -3309,7 +3309,7 @@
     "position": 43,
     "week_label": "Week 43",
     "parsha": "פ' דברים",
-    "hebrew_date": "ד' אב ה'תשפ\"ו",
+    "hebrew_date": "ד' אב ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -3371,7 +3371,7 @@
     "position": 44,
     "week_label": "Week 44",
     "parsha": "פ' ואתחנן",
-    "hebrew_date": "י\"א אב ה'תשפ\"ו",
+    "hebrew_date": "י\"א אב ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -3406,7 +3406,7 @@
     "position": 45,
     "week_label": "Week 45",
     "parsha": "פ' עקב",
-    "hebrew_date": "י\"ח אב ה'תשפ\"ו",
+    "hebrew_date": "י\"ח אב ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -3495,7 +3495,7 @@
     "position": 46,
     "week_label": "Week 46",
     "parsha": "פ' ראה",
-    "hebrew_date": "כ\"ה אב ה'תשפ\"ו",
+    "hebrew_date": "כ\"ה אב ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -3557,7 +3557,7 @@
     "position": 47,
     "week_label": "Week 47",
     "parsha": "פ' שופטים",
-    "hebrew_date": "ב' אלול ה'תשפ\"ו",
+    "hebrew_date": "ב' אלול ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -3619,7 +3619,7 @@
     "position": 48,
     "week_label": "Week 48",
     "parsha": "פ' כי תצא",
-    "hebrew_date": "ט' אלול ה'תשפ\"ו",
+    "hebrew_date": "ט' אלול ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -3681,7 +3681,7 @@
     "position": 49,
     "week_label": "Week 49",
     "parsha": "פ' כי תבוא",
-    "hebrew_date": "ט\"ז אלול ה'תשפ\"ו",
+    "hebrew_date": "ט\"ז אלול ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
@@ -3743,7 +3743,7 @@
     "position": 50,
     "week_label": "Week 50",
     "parsha": "פ' ניצבים-וילך",
-    "hebrew_date": "כ\"ג אלול ה'תשפ\"ו",
+    "hebrew_date": "כ\"ג אלול ה'תשפ\"ז",
     "sichos": [
       {
         "position": 1,
