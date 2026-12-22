@@ -210,7 +210,7 @@ bdi{unicode-bidi:isolate}
 .hero-rally .hebbig{margin-top:8px}
 .hero-rally .date{font-size:18px;color:#9DB2DE;margin-top:2px;text-align:left}
 .hero-rally .week{margin-top:6px;font-size:19px;font-weight:600;color:#fff}
-.hero-rally:hover .hebbig,.hero-rally:focus-visible .hebbig{color:#fff}
+.hero-rally:hover .hebbig,.hero-rally:focus-visible .hebbig{color:#fff;text-decoration:underline}
 @media(max-width:720px){
   .hero .wrap:has(.hero-rally){flex-direction:column;align-items:stretch;gap:0}
   .hero .wrap:has(.hero-rally) > .hero-rally-slot{max-width:none;width:100%;margin-inline-start:0}
