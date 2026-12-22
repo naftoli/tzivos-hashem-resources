@@ -407,7 +407,7 @@ class PageController extends Controller
             return $stale;
         }
         if (! Boxes::canAddOn($block)) {
-            return back()->withErrors(['boxes' => 'This page has no card grid to add a box to.']);
+            return back()->withErrors(['boxes' => 'This page has no place to add a box.']);
         }
         if (Boxes::depth($block) >= Boxes::MAX_DEPTH) {
             return back()->withErrors(['boxes' => 'This box is nested as far as it can go.']);

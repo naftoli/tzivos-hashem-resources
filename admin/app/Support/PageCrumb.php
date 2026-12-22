@@ -48,27 +48,38 @@ class PageCrumb
         if ($inner === null) {
             return [];
         }
-        $keys = [];
-        if (preg_match_all('/\sdata-(?:back|go)="([^"]*)"/', $inner[0], $found)) {
-            foreach ($found[1] as $raw) {
-                $key = html_entity_decode($raw, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                if ($key !== '' && ! in_array($key, $keys, true)) {
-                    $keys[] = $key;
-                }
-            }
-        }
 
-        return $keys;
+        return self::keysIn($inner[0]);
     }
 
     /**
-     * Editor addresses for the Back button and breadcrumb links on this part.
+     * Page keys named by any Back button, breadcrumb, card, or other link on this part.
+     *
+     * @return list<string>
+     */
+    public static function pageKeys(string $html): array
+    {
+        return self::keysIn($html);
+    }
+
+    /** The page id inside a data-go or data-back value, without a query or hash. */
+    public static function pageKey(string $raw): string
+    {
+        $key = html_entity_decode($raw, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $key = explode('#', $key, 2)[0];
+        $key = explode('?', $key, 2)[0];
+
+        return trim($key);
+    }
+
+    /**
+     * Editor addresses for the Back button, breadcrumbs, cards, and other links on this part.
      *
      * @return array<string, string> page key => editor address
      */
     public static function editorLinks(PageBlock $block): array
     {
-        $keys = self::navKeys($block->html);
+        $keys = self::pageKeys($block->html);
         if ($keys === []) {
             return [];
         }
@@ -128,6 +139,24 @@ class PageCrumb
         }
 
         return $changes;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function keysIn(string $html): array
+    {
+        $keys = [];
+        if (preg_match_all('/\sdata-(?:back|go)="([^"]*)"/', $html, $found)) {
+            foreach ($found[1] as $raw) {
+                $key = self::pageKey($raw);
+                if ($key !== '' && ! in_array($key, $keys, true)) {
+                    $keys[] = $key;
+                }
+            }
+        }
+
+        return $keys;
     }
 
     /** @return array{0:string,1:int}|null inner HTML of the crumb wrap, and its start offset */

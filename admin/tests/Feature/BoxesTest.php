@@ -277,6 +277,59 @@ class BoxesTest extends TestCase
         $this->assertSame(0, PageBlock::query()->where('block_key', 'like', 'box_%')->count());
     }
 
+    public function test_date_and_a_subsection_offer_add_box_and_keep_their_cards(): void
+    {
+        $admin = User::factory()->create(['role' => 'hq_admin']);
+        $site = Site::where('slug', 'resources')->firstOrFail();
+        $bundle = json_decode(file_get_contents(base_path('../src/data/pages/date.json')), true, 512, JSON_THROW_ON_ERROR);
+        $page = Page::create([
+            'site_id' => $site->id, 'slug' => 'date', 'position' => 1,
+            'source_json' => '{}', 'source_sha256' => hash('sha256', '{}'),
+        ]);
+        $date = PageBlock::create([
+            'site_id' => $site->id, 'page_id' => $page->id, 'block_key' => 'date',
+            'position' => 0, 'html' => $bundle['date'],
+        ]);
+        $parsha = PageBlock::create([
+            'site_id' => $site->id, 'page_id' => $page->id, 'block_key' => 'dParsha',
+            'position' => 1, 'html' => $bundle['dParsha'],
+        ]);
+
+        $dateScreen = $this->actingAs($admin)->get(route('admin.pages.block', [$page, $date]))->assertOk();
+        $dateScreen->assertSee('Add box')->assertSee('data-add-box', false)->assertSee('Full Year')->assertSee('Parsha');
+        $parshaScreen = $this->actingAs($admin)->get(route('admin.pages.block', [$page, $parsha]))->assertOk();
+        $parshaScreen->assertSee('Add box')->assertSee('data-add-box', false);
+
+        $originalDate = $date->html;
+        $this->actingAs($admin)->post(route('admin.pages.block.boxes.add', [$page, $date]), [
+            'base' => hash('sha256', $date->html),
+        ])->assertRedirect()->assertSessionHas('status', 'Box added.');
+        $date->refresh();
+        $this->assertStringContainsString('<b>Full Year</b>', $date->html);
+        $this->assertStringContainsString('<b>Parsha</b>', $date->html);
+        $this->assertStringContainsString('<h3>New box</h3>', $date->html);
+        $this->assertStringContainsString('<div class="tiles" data-boxes>', $date->html);
+        $box = PageBlock::query()->where('block_key', 'like', 'box_%')->firstOrFail();
+        $served = $this->person()->getJson('/api/content/pages/date')->assertOk()->json('html');
+        $this->assertStringContainsString('<h3>New box</h3>', $served);
+        $this->assertStringContainsString('<b>Yom Tov</b>', $served);
+        $this->person()->getJson('/api/content/pages/'.$box->block_key)->assertOk();
+
+        $this->actingAs($admin)->post(route('admin.pages.block.boxes.add', [$page, $parsha]), [
+            'base' => hash('sha256', $parsha->html),
+        ])->assertSessionHas('status', 'Box added.');
+        $parsha->refresh();
+        $this->assertStringContainsString('data-go="dpBereishis"', $parsha->html);
+        $this->assertStringContainsString('<h3>New box</h3>', $parsha->html);
+        $this->assertStringContainsString('<h3>New box</h3>', $this->person()->getJson('/api/content/pages/dParsha')->json('html'));
+
+        $this->actingAs($admin)->delete(route('admin.pages.block.boxes.delete', [$page, $date, $box->block_key]), [
+            'base' => hash('sha256', $date->html),
+        ])->assertSessionHas('status', 'Box removed.');
+        $this->assertSame($originalDate, $date->fresh()->html);
+        $this->assertStringNotContainsString('data-boxes', $date->fresh()->html);
+    }
+
     public function test_nesting_stops_at_the_depth_limit(): void
     {
         $admin = User::factory()->create(['role' => 'hq_admin']);

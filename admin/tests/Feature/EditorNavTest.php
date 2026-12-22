@@ -66,6 +66,8 @@ class EditorNavTest extends TestCase
         $this->assertStringContainsString("t.closest('.crumb button[data-back], .crumb button[data-go]')", $html);
         $this->assertStringContainsString('Leave this page anyway?', $html);
         $this->assertStringContainsString('The <b>Back</b> button and the names in the trail go to those pages.', $html);
+        $this->assertStringContainsString('Click a card or button (not its words), or press <b>Open</b>, to open that page.', $html);
+        $this->assertStringContainsString('function pageNav', $html);
         $this->assertStringContainsString('data-back=\u0022'.$child->block_key.'\u0022', $html);
         $this->assertStringContainsString('data-go=\u0022home\u0022', $html);
         $this->assertStringContainsString('data-go=\u0022'.$parent->block_key.'\u0022', $html);
@@ -131,6 +133,49 @@ class EditorNavTest extends TestCase
         $screen->assertSee('Add box')->assertSee('data-add-box', false);
         $this->assertStringContainsString('const NAV_LINKS = [];', $screen->getContent());
         $this->assertStringNotContainsString('data-back=', $home->html);
+    }
+
+    public function test_home_and_date_cards_open_those_pages_in_the_editor(): void
+    {
+        $admin = User::factory()->create(['role' => 'hq_admin']);
+        [$homePage, $home] = $this->home();
+        $site = Site::where('slug', 'resources')->firstOrFail();
+        $dateBundle = json_decode(file_get_contents(base_path('../src/data/pages/date.json')), true, 512, JSON_THROW_ON_ERROR);
+        $datePage = Page::create([
+            'site_id' => $site->id, 'slug' => 'date', 'position' => 1,
+            'source_json' => '{}', 'source_sha256' => hash('sha256', '{}'),
+        ]);
+        $date = PageBlock::create([
+            'site_id' => $site->id, 'page_id' => $datePage->id, 'block_key' => 'date',
+            'position' => 0, 'html' => $dateBundle['date'],
+        ]);
+        $parsha = PageBlock::create([
+            'site_id' => $site->id, 'page_id' => $datePage->id, 'block_key' => 'dParsha',
+            'position' => 1, 'html' => $dateBundle['dParsha'],
+        ]);
+        $calendarPage = Page::create([
+            'site_id' => $site->id, 'slug' => 'calendar', 'position' => 2,
+            'source_json' => '{}', 'source_sha256' => hash('sha256', '{}'),
+        ]);
+        $calendarHtml = json_decode(file_get_contents(base_path('../src/data/pages/calendar.json')), true, 512, JSON_THROW_ON_ERROR)['calendar'];
+        $calendar = PageBlock::create([
+            'site_id' => $site->id, 'page_id' => $calendarPage->id, 'block_key' => 'calendar',
+            'position' => 0, 'html' => $calendarHtml,
+        ]);
+
+        $homeHtml = $this->actingAs($admin)->get(route('admin.pages.block', [$homePage, $home]))->assertOk()->getContent();
+        $this->assertNavLink($homeHtml, 'date', route('admin.pages.block', [$datePage, $date]));
+        $this->assertNavLink($homeHtml, 'dParsha', route('admin.pages.block', [$datePage, $parsha]));
+        $this->assertNavLink($homeHtml, 'calendar', route('admin.pages.block', [$calendarPage, $calendar]));
+        $this->assertStringContainsString('function pageNav', $homeHtml);
+        $this->assertStringContainsString('function mountPageLinks', $homeHtml);
+        $this->assertStringContainsString('Leave this page anyway?', $homeHtml);
+
+        $dateHtml = $this->actingAs($admin)->get(route('admin.pages.block', [$datePage, $date]))->assertOk()->getContent();
+        $this->assertNavLink($dateHtml, 'dParsha', route('admin.pages.block', [$datePage, $parsha]));
+        $this->assertNavLink($dateHtml, 'calendar', route('admin.pages.block', [$calendarPage, $calendar]));
+        $this->assertNavLink($dateHtml, 'home', route('admin.pages.block', [$homePage, $home]));
+        $this->assertStringContainsString('data-go=\u0022calendar?view=year\u0022', $dateHtml);
     }
 
     /** @return array<string, string> */

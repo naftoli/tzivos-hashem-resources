@@ -85,7 +85,7 @@
         <form id="undoForm" method="POST" action="{{ route('admin.pages.block.undo', [$page, $block]) }}" hidden>@csrf</form>
 
         <div class="card-body">
-            <div class="help" id="helpWords">Click on any words below and type to change them. Only the words change; the layout stays the same. The <b>Back</b> button and the names in the trail go to those pages. @if ($canAddBoxes) The <b>+ Add box</b> card at the end of a grid adds a card. Click a card you added (not its words) to open it. @endif When you're done, press <b>Save</b>.</div>
+            <div class="help" id="helpWords">Click on any words below and type to change them. Only the words change; the layout stays the same. Click a card or button (not its words), or press <b>Open</b>, to open that page. The <b>Back</b> button and the names in the trail go to those pages. @if ($canAddBoxes) The <b>+ Add box</b> card at the end of the page adds a card. Click a card you added (not its words) to open it. @endif When you're done, press <b>Save</b>.</div>
             <div class="help" id="helpMove" hidden><span data-only="free"><b>Move freely:</b> hold the mouse down on any line of text or box and drag it a little, or as far as you like, in any direction. Or click it and use the arrow keys (1 pixel per press, hold <b>Shift</b> for 10). To move the bigger box it sits in, press <b>Pick the box around it</b>. <b>Reset position</b> puts it back exactly where it was.</span><span data-only="swap" hidden><b>Swap places:</b> click a box, button or piece of text (red outline marks what can swap). Then use <b>Earlier</b> / <b>Later</b>, or drag it onto a neighbor to swap them.</span> Nothing is added or removed. <b>Undo</b> / <b>Redo</b> go one step at a time. When you're done, press <b>Save</b>.</div>
 
             @if ($rally !== null)
@@ -250,6 +250,7 @@
         const CAN_ADD = @json((bool) $canAddBoxes);
         const BOX_LINKS = @json($boxLinks);
         const NAV_LINKS = @json($navLinks ?? []);
+        const HERE_KEY = @json($block->block_key);
         const BOX_ADD = @json($boxAddUrl);
         const BOX_UPDATE = @json($boxUpdateUrl);
         const BOX_DELETE = @json($boxDeleteUrl);
@@ -282,7 +283,10 @@
             + '.tzh-addbox h3{font-size:16px;color:#14265C}'
             + '.tzh-addbox .addplus{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#e8eef8;color:#1B4FD8}'
             + '.tzh-addbox .addplus svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}'
-            + '.tzh-addbox,.tzh-addbox *,.tzh-boxtools,.tzh-boxtools *{cursor:pointer!important}'
+            + '.tzh-addbox,.tzh-addbox *,.tzh-boxtools,.tzh-boxtools *,.tzh-open{cursor:pointer!important}'
+            + '.tzh-open{all:unset;display:flex;width:max-content;align-items:center;margin-top:8px;font:600 11px/1 system-ui,sans-serif;padding:4px 7px;border-radius:4px;background:#eef2f8;color:#1b283f}'
+            + '.tzh-move .tzh-open{display:none!important}'
+            + '[data-go]{cursor:pointer}'
             + '.tzh-boxtools{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:12px}'
             + '.tzh-boxtools button{all:unset;font:600 11px/1 system-ui,sans-serif;padding:4px 7px;border-radius:4px;background:#eef2f8;color:#1b283f;display:inline-flex;align-items:center}'
             + '.tzh-boxtools button.tzh-swatch{width:16px;height:16px;padding:0;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}'
@@ -658,6 +662,7 @@
             d.addEventListener('click', e => {
                 if (crumbNav(e)) return;
                 if (boxClick(e)) return;
+                if (pageNav(e)) return;
                 if (tools && tools.contains(e.target)) return;
                 if (e.target.closest && e.target.closest('a,button,label,summary,form')) e.preventDefault();
                 if (mode === 'move') e.preventDefault(); // picking happens on mouse down (below)
@@ -773,6 +778,7 @@
             d.addEventListener('load', fit, true);
             if (window.ResizeObserver) new ResizeObserver(fit).observe(d.documentElement);
             mountBoxes(d);
+            mountPageLinks(d);
             fit();
             refresh();
             window.tzhReady = { pieces: TEXTS.length, inPreview: Object.keys(editors).length - offscreen.length, offscreen: offscreen.length };
@@ -813,6 +819,19 @@
             submitting = true;
             location.href = url;
         }
+        function pageKey(raw) {
+            return String(raw || '').split('#')[0].split('?')[0];
+        }
+        function goToPage(key) {
+            key = pageKey(key);
+            if (!key || key === HERE_KEY) return false;
+            const url = NAV_LINKS[key];
+            if (!url) return false;
+            if (dirty() && !confirm('You have changes that are not saved. Leave this page anyway?')) return true;
+            submitting = true;
+            location.href = url;
+            return true;
+        }
         function crumbNav(e) {
             const t = e.target;
             if (!t || !t.closest) return false;
@@ -820,12 +839,23 @@
             if (!btn) return false;
             e.preventDefault();
             e.stopPropagation();
-            const key = btn.getAttribute('data-back') || btn.getAttribute('data-go') || '';
-            const url = NAV_LINKS[key];
-            if (!url) return true;
-            if (dirty() && !confirm('You have changes that are not saved. Leave this page anyway?')) return true;
-            submitting = true;
-            location.href = url;
+            goToPage(btn.getAttribute('data-back') || btn.getAttribute('data-go') || '');
+            return true;
+        }
+        function pageNav(e) {
+            const t = e.target;
+            if (!t || !t.closest) return false;
+            if (t.closest('.crumb') || t.closest('[data-add-box]') || t.closest('.tzh-boxtools') || t.closest('.tile[data-box]')) return false;
+            const open = t.closest('[data-open-go]');
+            const host = open || t.closest('[data-go]');
+            if (!host) return false;
+            if (!open && t.closest('.tzh-edit')) return false;
+            const key = pageKey(open ? open.getAttribute('data-open-go') : host.getAttribute('data-go'));
+            if (!key || key === HERE_KEY || !NAV_LINKS[key]) return false;
+            e.preventDefault();
+            e.stopPropagation();
+            if (mode === 'move') return true;
+            goToPage(key);
             return true;
         }
         function boxClick(e) {
@@ -857,6 +887,7 @@
                 const wrap = d.querySelector('.sec .wrap') || d.querySelector('.sec') || d.body;
                 const grid = d.createElement('div');
                 grid.className = 'tiles';
+                grid.setAttribute('data-boxes', '');
                 wrap.appendChild(grid);
                 grids = d.querySelectorAll('.tiles');
             }
@@ -882,6 +913,19 @@
                     + '<button type="button" data-boxact="open">Open</button>'
                     + '<button type="button" data-boxact="delete">Delete</button>';
                 spot.appendChild(bar);
+            });
+        }
+        function mountPageLinks(d) {
+            d.querySelectorAll('[data-go]').forEach(el => {
+                if (el.closest('.crumb') || el.hasAttribute('data-box') || el.querySelector('[data-open-go]')) return;
+                const key = pageKey(el.getAttribute('data-go'));
+                if (!key || key === HERE_KEY || !NAV_LINKS[key]) return;
+                const btn = d.createElement('button');
+                btn.type = 'button';
+                btn.className = 'tzh-open';
+                btn.setAttribute('data-open-go', key);
+                btn.textContent = 'Open';
+                (el.querySelector('.in') || el.querySelector('.cc-body') || el).appendChild(btn);
             });
         }
 
