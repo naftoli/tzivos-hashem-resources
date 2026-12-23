@@ -37,7 +37,13 @@ $email = '';
 $name = '';
 $role = '';
 
-if ($email === '') {
+// Anyone may read the rally list, a sicha PDF, and an English article.
+// Saving a learnt check still needs a signed-in email.
+$publicRallyRead = isset($_GET['rallies'])
+    || (isset($_GET['rallyfile']) && preg_match('/^[A-Za-z0-9_-]+$/', (string) $_GET['rallyfile']))
+    || (isset($_GET['rallyarticle']) && preg_match('/^(sie|chabad)-[0-9]+$/', (string) $_GET['rallyarticle']));
+
+if ($email === '' && ! $publicRallyRead) {
     json_send(401, '{"message":"Sign in first."}');
 }
 
@@ -63,11 +69,14 @@ if (isset($_GET['languages'])) {
 if (isset($_GET['language']) && ctype_digit((string) $_GET['language'])) {
     proxy_json($admin.'/api/content/languages/'.$_GET['language'], $headers);
 }
-// Rally checklist. A teacher, principal, or Headquarters person reads their own checks, and posts a check.
+// Rally list. Anyone can read it. A signed-in person also gets their own checks, and can post a check.
 if (isset($_GET['rallies'])) {
     proxy_json($admin.'/api/content/rallies', $headers);
 }
 if (isset($_GET['rally']) && ctype_digit((string) $_GET['rally'])) {
+    if ($email === '') {
+        json_send(401, '{"message":"Sign in first."}');
+    }
     if (! isset($_SERVER['REQUEST_METHOD']) || $_SERVER['REQUEST_METHOD'] !== 'POST') {
         json_send(405, '{"message":"Send the check as a form."}');
     }

@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
-import { learnsRallies } from '../src/lib/rallies.ts';
-
-for (const role of ['Teacher', ' principal ', 'Headquarters', '  HQ  ', 'HQ admin', 'HQ staff', 'hq_admin', 'hq-staff']) {
-  assert.equal(learnsRallies(role), true, role);
-}
+import { canMarkRalliesLearnt, learnsRallies } from '../src/lib/rallies.ts';
 
 for (const role of [
+  'Teacher',
+  ' principal ',
+  'Headquarters',
+  '  HQ  ',
+  'HQ admin',
+  'HQ staff',
+  'hq_admin',
+  'hq-staff',
   undefined,
   '',
   'Base Commander',
@@ -15,8 +19,13 @@ for (const role of [
   'News site',
   'News Site',
   'Field Marshal',
+  'Parent',
+  'Student',
 ]) {
-  assert.equal(learnsRallies(role), false, String(role));
+  assert.equal(learnsRallies(role), true, String(role));
 }
+
+assert.equal(canMarkRalliesLearnt(true), true);
+assert.equal(canMarkRalliesLearnt(false), false);
 
 console.log('rallies ok');

@@ -97,7 +97,7 @@ class RallyChecklistTest extends TestCase
         $this->assertStringContainsString('Members of Tzivos Hashem are gathered together', $article);
         $this->assertStringNotContainsString('<script', $article);
         $this->assertStringNotContainsString('href=', $article);
-        $this->asPerson('boaz@example.org', 'Base Commander')->getJson('/api/content/rallies/articles/sie-2518358')->assertForbidden();
+        $this->asPerson('boaz@example.org', 'Base Commander')->getJson('/api/content/rallies/articles/sie-2518358')->assertOk();
         $this->assertStringContainsString('ashreinu.app', $this->byTitle($ada, $first->title)['links'][3]['embed']);
         $this->assertStringContainsString('videos.jem.tv', $this->byTitle($ada, $first->title)['links'][4]['embed']);
         $this->assertStringNotContainsString('link.jem.tv', $encoded);
@@ -115,7 +115,7 @@ class RallyChecklistTest extends TestCase
         $this->assertSame(127, Rally::query()->count());
     }
 
-    public function test_headquarters_can_open_the_rally_checklist_and_other_roles_still_cannot(): void
+    public function test_every_signed_in_role_and_a_signed_out_visitor_can_read_the_rally_list(): void
     {
         $id = '1srVsvLcaHTi3TUbif4IMIMnCpl092vK6';
 
@@ -136,15 +136,47 @@ class RallyChecklistTest extends TestCase
         $this->asPerson('label.staff@example.org', 'HQ staff')->getJson('/api/content/rallies')->assertOk();
         $this->asPerson('label.hq@example.org', 'HQ')->getJson('/api/content/rallies')->assertOk();
 
-        $this->asPerson('boaz@example.org', 'Base Commander')->getJson('/api/content/rallies')->assertForbidden();
-        $this->asPerson('bases@example.org', 'Base commanders')->getJson('/api/content/rallies')->assertForbidden();
-        $this->asPerson('dana@example.org', 'Director')->getJson('/api/content/rallies')->assertForbidden();
-        $this->asPerson('multi@example.org', 'Multiple Positions')->getJson('/api/content/rallies')->assertForbidden();
-        $this->asPerson('news@example.org', 'News Site')->getJson('/api/content/rallies')->assertForbidden();
-        $this->asPerson('news2@example.org', 'News site')->get('/api/content/rallies/files/'.$id)->assertForbidden();
+        $this->asPerson('boaz@example.org', 'Base Commander')->getJson('/api/content/rallies')->assertOk();
+        $this->asPerson('bases@example.org', 'Base commanders')->getJson('/api/content/rallies')->assertOk();
+        $this->asPerson('dana@example.org', 'Director')->getJson('/api/content/rallies')->assertOk();
+        $this->asPerson('multi@example.org', 'Multiple Positions')->getJson('/api/content/rallies')->assertOk();
+        $this->asPerson('news@example.org', 'News Site')->getJson('/api/content/rallies')->assertOk();
+        $this->asPerson('news2@example.org', 'News site')->get('/api/content/rallies/files/'.$id)->assertOk();
+        $this->asPerson('parent@example.org', '')->getJson('/api/content/rallies')->assertOk();
+
+        $guest = $this->flushHeaders()->withToken('site-token')->getJson('/api/content/rallies')->assertOk()->json();
+        $this->assertNotEmpty($guest['rallies']);
+        $this->assertSame(0, $guest['progress']['total_learned']);
+        $this->flushHeaders()->withToken('site-token')->get('/api/content/rallies/files/'.$id)->assertOk();
+        $this->flushHeaders()->withToken('site-token')->getJson('/api/content/rallies/articles/sie-2518358')->assertOk();
     }
 
-    public function test_a_sicha_pdf_opens_in_the_viewer_for_a_teacher_and_not_for_anyone_else(): void
+    public function test_any_signed_in_role_can_toggle_learnt_and_a_signed_out_visitor_cannot(): void
+    {
+        $rally = Rally::query()->where('title', 'ד\' תשרי, אחרי מנחה, שיחה לצבאות ה\' תשמ"ג')->firstOrFail();
+
+        $this->asPerson('boaz@example.org', 'Base Commander', 'Boaz Levi')
+            ->postJson('/api/content/rallies/'.$rally->id.'/learnt', ['learnt' => true])
+            ->assertOk()
+            ->assertJson(['learnt' => true]);
+        $boaz = $this->asPerson('boaz@example.org', 'Base Commander')->getJson('/api/content/rallies')->assertOk()->json();
+        $this->assertTrue($this->byTitle($boaz, $rally->title)['learnt']);
+        $this->assertSame(1, $boaz['progress']['total_learned']);
+
+        $this->asPerson('parent@example.org', 'Parent', 'Parent One')
+            ->postJson('/api/content/rallies/'.$rally->id.'/learnt', ['learnt' => true])
+            ->assertOk();
+        $parent = $this->asPerson('parent@example.org', 'Parent')->getJson('/api/content/rallies')->assertOk()->json();
+        $this->assertTrue($this->byTitle($parent, $rally->title)['learnt']);
+
+        $this->flushHeaders()->withToken('site-token')
+            ->postJson('/api/content/rallies/'.$rally->id.'/learnt', ['learnt' => true])
+            ->assertUnauthorized();
+        $guest = $this->flushHeaders()->withToken('site-token')->getJson('/api/content/rallies')->assertOk()->json();
+        $this->assertFalse($this->byTitle($guest, $rally->title)['learnt']);
+    }
+
+    public function test_a_sicha_pdf_opens_in_the_viewer_for_anyone_reading_the_site(): void
     {
         $id = '1srVsvLcaHTi3TUbif4IMIMnCpl092vK6';
         $open = $this->asPerson('ada@example.org', 'Teacher')->get('/api/content/rallies/files/'.$id);
@@ -155,9 +187,10 @@ class RallyChecklistTest extends TestCase
         $this->assertStringContainsString('inline', (string) $open->headers->get('content-disposition'));
         $this->assertStringContainsString('no-store', (string) $open->headers->get('cache-control'));
 
-        $this->asPerson('boaz@example.org', 'Base Commander')->get('/api/content/rallies/files/'.$id)->assertForbidden();
-        $this->asPerson('dana@example.org', 'Director')->getJson('/api/content/rallies')->assertForbidden();
-        $this->asPerson('news@example.org', 'News Site')->get('/api/content/rallies/files/'.$id)->assertForbidden();
+        $this->asPerson('boaz@example.org', 'Base Commander')->get('/api/content/rallies/files/'.$id)->assertOk();
+        $this->asPerson('dana@example.org', 'Director')->getJson('/api/content/rallies')->assertOk();
+        $this->asPerson('news@example.org', 'News Site')->get('/api/content/rallies/files/'.$id)->assertOk();
+        $this->flushHeaders()->withToken('site-token')->get('/api/content/rallies/files/'.$id)->assertOk();
         $this->flushHeaders()->get('/api/content/rallies/files/'.$id)->assertUnauthorized();
         $this->asPerson('ada@example.org', 'Teacher')->get('/api/content/rallies/files/not-a-real-file')->assertNotFound();
     }

@@ -49,4 +49,37 @@ class RallyPagesTest extends TestCase
         $this->assertStringContainsString('Hiskashrus', (string) $campaign);
         $this->assertStringContainsString('The Rebbe Will Find A Way', (string) $hiskashrus);
     }
+
+    public function test_patching_stored_pages_never_throws_on_unexpected_html(): void
+    {
+        $site = Site::query()->where('slug', 'resources')->first()
+            ?? Site::query()->create(['name' => 'Resources', 'slug' => 'resources', 'addresses' => 'example.test']);
+        $page = Page::query()->create([
+            'site_id' => $site->id,
+            'slug' => 'campaign',
+            'position' => 1,
+            'source_json' => '{}',
+            'source_sha256' => hash('sha256', '{}'),
+        ]);
+        PageBlock::query()->create([
+            'page_id' => $page->id,
+            'site_id' => $site->id,
+            'block_key' => 'campaign',
+            'position' => 0,
+            'html' => '',
+        ]);
+        PageBlock::query()->create([
+            'page_id' => $page->id,
+            'site_id' => $site->id,
+            'block_key' => 'cHiskashrus',
+            'position' => 1,
+            'html' => 'not the usual markup',
+        ]);
+
+        RallyPages::patchStoredPages();
+        RallyPages::patchStoredPages();
+
+        $this->assertSame('', PageBlock::query()->where('block_key', 'campaign')->value('html'));
+        $this->assertSame('not the usual markup', PageBlock::query()->where('block_key', 'cHiskashrus')->value('html'));
+    }
 }
