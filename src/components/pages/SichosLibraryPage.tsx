@@ -309,8 +309,10 @@ function SichaDetail({
               <h2 dir="rtl" lang="yi">
                 {item.ySpecific}
               </h2>
-            ) : null}
-            {item.eSpecific ? <p className="sicha-en-title">{item.eSpecific}</p> : null}
+            ) : (
+              <h2>{item.eSpecific || item.yid}</h2>
+            )}
+            {item.ySpecific && item.eSpecific ? <p className="sicha-en-title">{item.eSpecific}</p> : null}
           </div>
 
           <div className="ordersub">

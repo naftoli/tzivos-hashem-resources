@@ -230,3 +230,13 @@ PR 61 added previews only for newly saved cards, and shared files only on the to
 On the admin, run `php artisan migrate --force`. That puts a preview on every stored box file card. Then rebuild the public site (`npm run build`) and copy the new `dist/` folder. Copy `admin/deploy/siteApi.php` only if that file on the live site is older than this repo.
 
 After that, Date and Campaign pages for the same Yoma Depagra date show the same files and the same boxes (Hachana and any nested box). The box page is stored once; both sides open that same page. Files are not copied.
+
+## 10. After the December 23 audit
+
+Do all of these, in this order. They can be repeated safely.
+
+1. Update the checkout, including the `.htaccess` in the top folder. The old one only found the sicha PDFs when `/resources/site/` was directly under the web server's document root. Under `public/resources/site/` the addresses `/resources/site/sichos/...` and `/resources/site/dist/sichos/...` gave 404.
+2. In `admin/`, run `php artisan migrate --force`. It takes repeated files off the Date and Campaign pages and puts a file-type tile on cards that have no picture to draw (Word, audio). No file is copied or deleted.
+3. Compare the live `siteApi.php` with `admin/deploy/siteApi.php` and copy the changes, keeping the sign-in block and the config on the server. Without this, PDF pictures on cards still show, but each one counts as an opened file in **Stats**.
+4. Run `npm ci && npm run build`, and copy the whole new `dist/` folder. **The build empties `dist/` first.** The Hachayol and Yoma Depagra PDFs (`pdfs/...`, `yomadepagra/...`) are not in git. If they are inside `dist/` on the server, move them to `public/` before building there (each build copies `public/` into `dist/`), or build somewhere else and copy the new files over without deleting the old ones.
+5. In `admin/`, run `php artisan sichos:check`. It lists every sicha PDF the site links to that is not in `public/sichos/`. If the PDFs are somewhere else, give that folder: `php artisan sichos:check /path/to/public/sichos`. The PDFs in `admin/database/data/sichosServerOnly.json` are linked but are not in git, so they must already be on the server. Do not delete `public/sichos/` when updating.

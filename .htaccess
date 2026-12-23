@@ -10,8 +10,9 @@ RewriteRule ^dist/?$ dist/index.html [L]
 # Sichos PDFs are stored in public/sichos on the live server. Older relative
 # links asked for /resources/site/sichos/ or /resources/site/dist/sichos/.
 # This has to run before dist/ is left alone, or dist/sichos stays a 404.
+# There is no check that the PDF exists: a missing one is a 404 either way, and a check would need the
+# folder's full path, which is not DOCUMENT_ROOT + the address when the server maps /resources elsewhere.
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteCond "%{DOCUMENT_ROOT}/resources/site/public/sichos/$1" -f
 RewriteRule ^(?:dist/)?sichos/(.+)$ public/sichos/$1 [L]
 
 RewriteRule ^dist/ - [L]
@@ -27,5 +28,6 @@ RewriteRule ^index\.html$ dist/index.html [L]
 # missing path is not rewritten to index.html.
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
-RewriteCond "%{DOCUMENT_ROOT}/resources/site/dist/$1" -f
+RewriteCond "%{DOCUMENT_ROOT}/resources/site/dist/$1" -f [OR]
+RewriteCond "%{DOCUMENT_ROOT}/public/resources/site/dist/$1" -f
 RewriteRule ^(.+)$ dist/$1 [L]

@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { parseHTML } from 'linkedom';
+import { applyFeatureSichaButtons } from '../src/lib/featureSichaButtons.ts';
+import { FEATURE_SICHOS, featureSichosFor } from '../src/lib/featureSichosMap.ts';
+import { isChildrenSichaFile, sichosFileNameFromHref } from '../src/lib/sichosPdf.ts';
+
+const pages: Record<string, string> = {};
+for (const slug of ['date', 'campaign']) {
+  Object.assign(pages, JSON.parse(readFileSync(resolve(`src/data/pages/${slug}.json`), 'utf8')));
+}
+
+function show(pageId: string, html = pages[pageId]): HTMLElement {
+  const { document } = parseHTML(`<html><body><div id="root">${html}</div></body></html>`);
+  const root = document.getElementById('root') as unknown as HTMLElement;
+  applyFeatureSichaButtons(root, pageId);
+  return root;
+}
+
+const links = (root: HTMLElement) =>
+  Array.from(root.querySelectorAll('a[href*="sichos/"]')).map((a) => ({
+    file: sichosFileNameFromHref(a.getAttribute('href') ?? ''),
+    text: (a.textContent ?? '').trim(),
+    href: a.getAttribute('href') ?? '',
+  }));
+
+// PDFs of other seforim that pages link and that are on the server but not in git.
+// `php artisan sichos:check` on the server checks them there.
+const SERVER_ONLY = new Set(JSON.parse(readFileSync(resolve('admin/database/data/sichosServerOnly.json'), 'utf8')) as string[]);
+
+let mapped = 0;
+for (const pageId of Object.keys(pages)) {
+  const root = show(pageId);
+  const found = links(root);
+  for (const { file, text, href } of found) {
+    assert.doesNotMatch(text, /^Sicha \d+$/, `${pageId}: ${file} has no name`);
+    assert.equal(/רעדט צו קינדער|Ret Tzu Kinder/.test(text), /^DRRTK/.test(file), `${pageId}: ${file} is labelled ${text}`);
+    assert.equal(/Speaks to Children/.test(text), /^TRSTC/.test(file), `${pageId}: ${file} is labelled ${text}`);
+    assert.equal(existsSync(resolve('public/sichos', file)) || SERVER_ONLY.has(file), true, `${pageId}: no PDF ${file}`);
+    assert.match(href, /\/sichos\/[^/]+\.pdf$/);
+  }
+  const pairs = featureSichosFor(pageId);
+  if (!pairs.length) continue;
+  mapped++;
+  const want = pairs.flatMap((p) => [p.yFile, p.eFile]).filter(Boolean).sort();
+  const got = found.map((l) => l.file).filter(isChildrenSichaFile).sort();
+  assert.deepEqual(got, want, `${pageId}: the buttons are not the mapped sichos`);
+  for (const p of pairs) assert.ok(p.yFile && p.eFile, `${pageId}: ${p.yid} has no pair`);
+
+  const once = root.innerHTML;
+  applyFeatureSichaButtons(root, pageId);
+  assert.equal(root.innerHTML, once, `${pageId}: not safe to run twice`);
+}
+for (const file of SERVER_ONLY) assert.equal(existsSync(resolve('public/sichos', file)), false, `${file} is in git now`);
+
+const future = Object.keys(FEATURE_SICHOS.pages).filter((id) => !(id in pages));
+assert.ok(future.every((id) => /^i\d+orders$/.test(id)), 'only Hachayols that are not in yet may be mapped ahead');
+assert.equal(mapped, Object.keys(FEATURE_SICHOS.pages).length - future.length);
+assert.deepEqual(featureSichosFor('i682orders').map((p) => p.yid), ['Y410']);
+
+// The sheet's sichos replace the ones the page was printed with
+assert.deepEqual(featureSichosFor('yt08673vayeishevpdf').map((p) => p.yid), ['Y238', 'Y239', 'Y240']);
+assert.equal(show('yt08673vayeishevpdf').querySelector('.sichrow'), null);
+// A sheet row that names another parsha still finds its page by number
+assert.deepEqual(featureSichosFor('hk206602mishpotim').map((p) => p.yid), ['Y412']);
+// Vayechi
+assert.deepEqual(links(show('i676orders')).map((l) => l.file), ['Likkutei Sichos vol. 10, p. 160-163.pdf']);
+assert.match(links(show('i676orders'))[0].text, /Likkutei Sichos vol\. 10, p\. 160-163/);
+assert.deepEqual(links(show('hk206596vayechi')).map((l) => l.file.slice(0, 5)), ['DRRTK', 'TRSTC']);
+assert.deepEqual(links(show('hk306635vayigash')).map((l) => l.file), ['Likkutei Sichos vol. 3, p. 827-830.pdf']);
+// A source that is not a children's sicha stays beside the mapped buttons
+assert.ok(links(show('yt1416537roshhashanapdf')).some((l) => l.file.startsWith('Toras Menachem 5742')));
+
+const mixed = show(
+  'i662orders',
+  '<div class="sec"><div class="wrap"><div class="ordersub"><a class="os-item" href="sichos/TRSTC%20vol.%201%2C%20p.%201.pdf"><b>The Rebbe Speaks to Children</b></a>' +
+    '<a class="os-item" href="sichos/Hayom%20Yom.pdf"><b>Hayom Yom</b></a></div></div></div>',
+);
+assert.deepEqual(links(mixed).map((l) => l.text.slice(0, 9)), ['Hayom Yom', '📖דער רבי', '📖The Reb'].map((s) => s.slice(0, 9)));
+
+console.log(`feature sicha buttons ok (${mapped} pages)`);

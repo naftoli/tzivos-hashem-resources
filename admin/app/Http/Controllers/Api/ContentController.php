@@ -33,6 +33,7 @@ use App\Support\IndividualRallies;
 use App\Support\TeacherRallies;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
 /** Pages, search, and file opens for the public Resources site. */
@@ -141,7 +142,10 @@ class ContentController extends Controller
             return $this->message($download ? "You don't have permission to download this file." : "You don't have access to this file right now.", 403);
         }
 
-        ContentView::record($viewer, 'file', $upload->original_name, $upload->page_key, $upload->id, $upload->site_id);
+        // Drawing the picture on a card is not somebody opening the file
+        if (! ($request->boolean('view') && $request->boolean('preview'))) {
+            ContentView::record($viewer, 'file', $upload->original_name, $upload->page_key, $upload->id, $upload->site_id);
+        }
 
         $view = ! $download && $request->boolean('view');
         if (! $download && ! $view && ! FileOpen::allows($this->links, $upload, $viewer->role, true) && FileOpen::isBar($this->links, $upload)) {
@@ -175,7 +179,9 @@ class ContentController extends Controller
         if ($refusal) {
             return $this->message($refusal['message'], $refusal['status']);
         }
-        ContentView::record($viewer, 'file', basename($href), null, null, $site->id);
+        if (! $request->boolean('preview')) {
+            ContentView::record($viewer, 'file', basename($href), null, null, $site->id);
+        }
 
         return response()->json(['ok' => true]);
     }
@@ -244,11 +250,13 @@ class ContentController extends Controller
         $html = Boxes::align($block->html);
         $html = EmptyCards::strip($html);
         $html = PageFiles::apply($html, $block->fileRules()->get(), $role, $scopes, $block->block_key);
+        // Before the links are rewritten, so both pages still name a file by the same path
+        $counterparts = $this->counterpartHtml($block, $uploads, $role, $scopes);
+        $html = SharedPageFiles::apply($html, $block->block_key, $counterparts);
+        $html = $this->links->linkPreviews($html, $uploads);
         $html = $this->links->rewrite($html, $uploads, $role);
         $html = PageFiles::viewLinks($html, SiteApi::base());
         $html = FeatureCounts::apply($html, $block->site_id, $role, $scopes);
-        $counterparts = $this->counterpartHtml($block);
-        $html = SharedPageFiles::apply($html, $block->block_key, $counterparts);
         $html = SharedPageFiles::shareBoxes($html, $block->block_key, $counterparts);
         // a weekly feature this person may not see (Files dashboard): its uploads are not added either
         $part = $scopes->forPart($block->block_key);
@@ -256,25 +264,35 @@ class ContentController extends Controller
             $html = $this->links->appendForPage($html, $uploads, $role, $block);
         }
 
-        return FileCards::ensureUploads(Boxes::presentFiles($html, $uploads, $role), $uploads);
+        return EmptyCards::dropWaitingNote(FileCards::ensureUploads(Boxes::presentFiles($html, $uploads, $role), $uploads));
     }
 
     /**
-     * HTML of this page and its Date/Campaign counterparts, for shared file cards.
+     * HTML of the Date/Campaign pages that match this one, for shared file cards.
+     * Each is what this person would see there: a file hidden or removed on its own page is not shared.
      *
+     * @param  Collection<int, Upload>  $uploads
      * @return array<string, string>
      */
-    private function counterpartHtml(PageBlock $block): array
+    private function counterpartHtml(PageBlock $block, Collection $uploads, string $role, FileScopes $scopes): array
     {
         $keys = DateCampaignPages::group($block->block_key);
         if (count($keys) === 1) {
-            return [$block->block_key => $block->html];
+            return [];
         }
 
         return PageBlock::query()
             ->where('site_id', $block->site_id)
-            ->whereIn('block_key', $keys)
-            ->pluck('html', 'block_key')
+            ->whereIn('block_key', array_diff($keys, [$block->block_key]))
+            ->with('fileRules')
+            ->get()
+            ->mapWithKeys(fn (PageBlock $other) => [
+                $other->block_key => $this->links->withoutHidden(
+                    PageFiles::apply($other->html, $other->fileRules, $role, $scopes, $other->block_key),
+                    $uploads,
+                    $role,
+                ),
+            ])
             ->all();
     }
 

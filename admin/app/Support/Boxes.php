@@ -267,7 +267,7 @@ class Boxes
         return $out;
     }
 
-    public static function addFile(string $html, int $id, string $title, string $description, string $href): string
+    public static function addFile(string $html, int $id, string $title, string $description, string $href, ?Upload $upload = null): string
     {
         if ($id < 1) {
             throw new \InvalidArgumentException('Choose a file.');
@@ -292,9 +292,9 @@ class Boxes
             }
             $html = substr($html, 0, $at).'<div class="boxfiles"></div>'.substr($html, $at);
         }
-        $kind = preg_match('/\.(jpe?g|png|gif|webp)(\?|$)/i', $href) ? 'image' : 'pdf';
+        $kind = $upload ? FileCards::kindOf($upload) : (preg_match('/\.(jpe?g|png|gif|webp)(\?|$)/i', $href) ? 'image' : 'pdf');
         $card = '<a class="boxfile" data-upload="'.$id.'" href="'.HtmlGrid::attr($href).'">'
-            .FileCards::preview($href, $kind, $title)
+            .FileCards::preview($href, $kind, $title, $upload ? FileCards::extOf($upload) : '')
             .'<div class="top"></div><div class="in"><div class="sub">File</div><b>'.HtmlGrid::esc($title).'</b><span>'.HtmlGrid::esc($description).'</span></div></a>';
 
         return self::insertIn($html, 'boxfiles', $card);
@@ -332,10 +332,10 @@ class Boxes
                 }
                 $url = SiteApi::file($upload->id);
                 $href = htmlspecialchars($url, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                $card = preg_replace('/\bhref="[^"]*"/', 'href="'.$href.'"', $m[0], 1) ?? $m[0];
+                $card = preg_replace_callback('/\bhref="[^"]*"/', fn () => 'href="'.$href.'"', $m[0], 1) ?? $m[0];
                 $title = pathinfo((string) $upload->original_name, PATHINFO_FILENAME) ?: (string) $upload->original_name;
 
-                return FileCards::ensurePreview($card, $url, FileCards::kindOf($upload), $title);
+                return FileCards::ensurePreview($card, $url, FileCards::kindOf($upload), $title, FileCards::extOf($upload));
             },
             $html
         ) ?? $html;
@@ -367,7 +367,7 @@ class Boxes
                 $kind = $upload ? FileCards::kindOf($upload) : (preg_match('/\.(jpe?g|png|gif|webp)(\?|$)/i', $href) ? 'image' : 'pdf');
                 $title = $upload ? (pathinfo((string) $upload->original_name, PATHINFO_FILENAME) ?: (string) $upload->original_name) : '';
 
-                return FileCards::ensurePreview($m[0], $href, $kind, $title);
+                return FileCards::ensurePreview($m[0], $href, $kind, $title, $upload ? FileCards::extOf($upload) : '');
             },
             $html
         ) ?? $html;

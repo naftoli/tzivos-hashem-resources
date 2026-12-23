@@ -536,7 +536,7 @@ class PageController extends Controller
                 $title = HtmlGrid::clean((string) ($data['title'] ?? ''), 120);
                 $description = HtmlGrid::clean((string) ($data['description'] ?? ''), 200);
 
-                return Boxes::addFile($block->html, $stored->id, $title !== '' ? $title : $name, $description, SiteApi::file($stored->id));
+                return Boxes::addFile($block->html, $stored->id, $title !== '' ? $title : $name, $description, SiteApi::file($stored->id), $stored);
             });
         } catch (\InvalidArgumentException $e) {
             return back()->withErrors(['boxes' => $e->getMessage()])->withInput();

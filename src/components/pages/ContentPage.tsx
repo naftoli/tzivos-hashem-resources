@@ -76,7 +76,7 @@ export function ContentPage({ pageId }: ContentPageProps) {
     applyTranslations(container, strings);
     if (pageId === 'cBiurTefillah') ensureBiurCovers(container);
     hydrateImages(container);
-    void hydrateFilePreviews(container);
+    const stopPreviews = hydrateFilePreviews(container);
     applyWeekState(container);
     applyAltCrumb(container, pageId, branch ?? pageId);
     applyFeatureSichaButtons(container, pageId);
@@ -111,6 +111,7 @@ export function ContentPage({ pageId }: ContentPageProps) {
     document.title = `Tzivos Hashem · ${h ? (h.textContent ?? '').trim() : 'Resources'}`;
 
     return () => {
+      stopPreviews();
       setPromoPortalNode(null);
       setChitasPortalNode(null);
       setHeroRallyMount(null);

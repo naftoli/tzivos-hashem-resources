@@ -95,6 +95,14 @@ class SichosLibrary
         return is_array($rows) ? array_values($rows) : [];
     }
 
+    /** The name the PDF has in public/sichos, from the name an older page uses. The same as sichosPdf.ts on the site. */
+    public static function fileName(string $name): string
+    {
+        $name = preg_replace('/^DRRTK vol\.?\s*(\d+)(?:,\s*p\.|\s+p)\s*/i', 'DRRTK vol $1 - p ', $name) ?? $name;
+
+        return $name === 'Likkutei Sichos vol. 3, p. 823-827.pdf' ? 'Likkutei Sichos vol. 3, p. 827-830.pdf' : $name;
+    }
+
     public static function hiskashrusHtml(string $html): string
     {
         if (str_contains($html, 'data-go="sichos"')) {
@@ -103,7 +111,10 @@ class SichosLibrary
         $needle = '</div></div></div></section>';
         $pos = strrpos($html, $needle);
         if ($pos === false) {
-            return $html;
+            // Edited in the admin since it was imported: put the card at the end of the page's last card grid
+            $grids = HtmlGrid::grids($html, 'subgrid', 'sc');
+
+            return $grids === [] ? $html : HtmlGrid::insert($html, $grids[count($grids) - 1], self::HISKASHRUS_CARD);
         }
 
         return substr($html, 0, $pos).self::HISKASHRUS_CARD.substr($html, $pos);
