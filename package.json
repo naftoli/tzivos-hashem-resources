@@ -11,7 +11,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "tsc --noEmit",
-    "test": "node --experimental-strip-types scripts/tefCover.test.ts && node --experimental-strip-types scripts/languages.test.ts && node --experimental-strip-types scripts/siteApi.test.ts && node --experimental-strip-types scripts/pdfViewer.test.ts && node --experimental-strip-types scripts/rallyPdf.test.ts && node --experimental-strip-types scripts/rallies.test.ts"
+    "test": "node --experimental-strip-types scripts/tefCover.test.ts && node --experimental-strip-types scripts/languages.test.ts && node --experimental-strip-types scripts/siteApi.test.ts && node --experimental-strip-types scripts/pdfViewer.test.ts && node --experimental-strip-types scripts/rallyPdf.test.ts && node --experimental-strip-types scripts/rallies.test.ts && node --experimental-strip-types scripts/sichos.test.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.14",

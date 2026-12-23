@@ -15,6 +15,7 @@ import { navigateBack, setCtxFrom, wantedBranch } from '@/lib/navState';
 import { PromotionsTable } from '@/components/pages/PromotionsTable';
 import { ChitasFeed } from '@/components/pages/ChitasFeed';
 import { RallyWeekHighlight } from '@/components/RallyWeekHighlight';
+import { applyFeatureSichaButtons } from '@/lib/featureSichaButtons';
 
 interface ContentPageProps {
   pageId: string;
@@ -76,6 +77,7 @@ export function ContentPage({ pageId }: ContentPageProps) {
     hydrateImages(container);
     applyWeekState(container);
     applyAltCrumb(container, pageId, branch ?? pageId);
+    applyFeatureSichaButtons(container, pageId);
     const promo = pageId === 'promotions' ? swapLiveRegion(container, ['#promoMonth', 'table.tbl']) : null;
     const chitas = pageId === 'chitas' ? swapLiveRegion(container, ['#chFeed']) : null;
     let heroRally: HTMLElement | null = null;
