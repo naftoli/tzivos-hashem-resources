@@ -108,10 +108,16 @@ class RallyChecklistTest extends TestCase
     {
         $id = '1srVsvLcaHTi3TUbif4IMIMnCpl092vK6';
 
+        $week = Rally::query()->where('week_label', 'Week 1')->firstOrFail();
         $list = $this->asPerson('shimmy@example.org', 'Headquarters', 'Rabbi Shimmy Weinbaum')
             ->getJson('/api/content/rallies')
-            ->assertOk();
-        $this->assertNotEmpty($list->json('rallies'));
+            ->assertOk()
+            ->json();
+        $this->assertSame('Week 1', $list['rallies'][0]['week']);
+        $this->asPerson('shimmy@example.org', 'Headquarters')
+            ->postJson('/api/content/rallies/'.$week->id.'/learnt', ['learnt' => true])
+            ->assertOk()
+            ->assertJson(['learnt' => true]);
         $this->asPerson('shimmy@example.org', 'Headquarters')->get('/api/content/rallies/files/'.$id)->assertOk();
         $this->asPerson('shimmy@example.org', 'Headquarters')
             ->getJson('/api/content/rallies/articles/sie-2518358')
@@ -123,10 +129,18 @@ class RallyChecklistTest extends TestCase
         $this->asPerson('staff.hq@example.org', 'Headquarters')->getJson('/api/content/rallies')->assertOk();
         $this->asPerson('label.admin@example.org', 'HQ admin')->getJson('/api/content/rallies')->assertOk();
         $this->asPerson('label.staff@example.org', 'HQ staff')->getJson('/api/content/rallies')->assertOk();
+        $this->asPerson('label.keys@example.org', 'hq_admin')->getJson('/api/content/rallies')->assertOk();
+        $this->asPerson('label.keys2@example.org', 'hq_staff')->getJson('/api/content/rallies')->assertOk();
         $this->asPerson('label.hq@example.org', 'HQ')->getJson('/api/content/rallies')->assertOk();
 
         $this->asPerson('boaz@example.org', 'Base Commander')->getJson('/api/content/rallies')->assertForbidden();
         $this->asPerson('bases@example.org', 'Base commanders')->getJson('/api/content/rallies')->assertForbidden();
+        $base = User::factory()->create([
+            'email' => 'base@example.org',
+            'role' => 'base',
+            'mashpia_role' => 'Base Commander',
+        ]);
+        $this->asPerson($base->email, 'Base Commander')->getJson('/api/content/rallies')->assertForbidden();
         $this->asPerson('dana@example.org', 'Director')->getJson('/api/content/rallies')->assertForbidden();
         $this->asPerson('multi@example.org', 'Multiple Positions')->getJson('/api/content/rallies')->assertForbidden();
         $this->asPerson('news@example.org', 'News Site')->getJson('/api/content/rallies')->assertForbidden();

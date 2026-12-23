@@ -18,3 +18,5 @@ for (const role of [
 ]) {
   assert.equal(learnsRallies(role), false, String(role));
 }
+
+console.log('rallies ok');
