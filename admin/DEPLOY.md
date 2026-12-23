@@ -199,7 +199,11 @@ Do these after the steps in section 6:
    and sends a sicha PDF to the site's viewer. Put the sign-in lines from `checkAuth.php` back into the new
    file (`$email`, `$name`, `$role`). If that block is left empty, the site says nobody is signed in.
 2. On the admin, run `php artisan migrate --force`. That adds the rally tables and fills them from
-   `database/data/rallies.json`. It does not choose a Rally of the Week.
+   `database/data/rallies.json`. Each sicha becomes its own rally, in Hebrew-date order. Existing
+   teacher check-offs on a grouped week are copied onto every sicha from that week. The same migrate
+   also puts a Rallies card on Campaign and on Hiskashrus when those pages are already in the
+   database. It does not choose a Rally of the Week. After migrate, rebuild the public site
+   (`npm run build`) and copy the new `dist/` folder, including `assets/build/pdfjs/` and `pdfjs/`.
 3. The admin deploy must include the folder `admin/rally-files/` (the sicha PDFs) and
    `database/data/rally-articles/` (the English articles, and `rally-articles.json`).
    Copy both folders again when articles are added. One English sicha is a PDF in
@@ -211,4 +215,4 @@ Do these after the steps in section 6:
    `jbig2.wasm` is missing. After the copy, open
    `https://tzivoshashem.com/resources/site/dist/assets/build/pdfjs/jbig2.wasm`
    (or `.../dist/pdfjs/jbig2.wasm`) and confirm it downloads instead of giving 404.
-5. An HQ admin opens **Rallies** and sets which one is the Rally of the Week. Teachers, principals, and Headquarters then see it on the homepage.
+5. An HQ admin opens **Rallies**, picks one unused rally as the Rally of the Week, and can review each teacher's Learned / Missed / Not scheduled yet progress. Teachers, principals, and Headquarters then see that one rally on the homepage.

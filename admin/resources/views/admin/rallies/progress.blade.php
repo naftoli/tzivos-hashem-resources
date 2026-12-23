@@ -6,8 +6,8 @@
 @section('content')
     <div class="card">
         <div class="card-head">
-            <h2>Progress</h2>
-            <span class="sub">{{ $learners->count() }}</span>
+            <h2>Teacher progress</h2>
+            <span class="sub">{{ count($rows) }} · {{ $scheduled }} scheduled · {{ $total }} rallies</span>
             <div class="right"><a class="btn light" href="{{ route('admin.rallies') }}">Rallies</a></div>
         </div>
         <div class="card-body" style="padding-top:6px">
@@ -16,26 +16,26 @@
                     <tr>
                         <th>Name</th>
                         <th>Email</th>
-                        <th>Role</th>
-                        <th class="num">Learnt</th>
-                        <th>Which</th>
+                        <th>Scheduled weeks done</th>
+                        <th>Total rallies learned</th>
+                        <th class="num">Missed</th>
+                        <th class="num">Not scheduled yet</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse ($learners as $learner)
+                    @forelse ($rows as $row)
+                        @php($learner = $row['learner'])
+                        @php($progress = $row['progress'])
                         <tr class="row">
                             <td class="primary"><a href="{{ route('admin.rallies.learner', $learner) }}">{{ $learner->name ?: $learner->email }}</a></td>
                             <td>{{ $learner->email }}</td>
-                            <td>{{ $learner->mashpia_role ?: \App\Models\User::roleLabel($learner->role) }}</td>
-                            <td class="num">{{ $learner->checks_count }}</td>
-                            <td>
-                                @foreach ($learner->checks as $check)
-                                    <div>{{ $check->rally->week_label }}</div>
-                                @endforeach
-                            </td>
+                            <td>{{ $progress['scheduled_learned'] }} / {{ $progress['scheduled_total'] }}</td>
+                            <td>{{ $progress['total_learned'] }} / {{ $progress['total'] }}</td>
+                            <td class="num">{{ $progress['missed'] }}</td>
+                            <td class="num">{{ $progress['not_scheduled'] }}</td>
                         </tr>
                     @empty
-                        <tr><td class="empty" colspan="5">No one has checked a rally yet.</td></tr>
+                        <tr><td class="empty" colspan="6">No teachers yet.</td></tr>
                     @endforelse
                 </tbody>
             </table>
