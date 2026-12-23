@@ -599,6 +599,15 @@ footer.f .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1
 .os-item b{display:block;font-size:15px}
 .os-item span span,.os-item>span>span{color:var(--muted);font-size:13px}
 .os-note{color:var(--muted);font-size:12.5px;margin-top:10px}
+.feature-sichos{margin-top:22px}
+.feature-sicha-lib{width:100%;cursor:pointer;font:inherit;text-align:left}
+.sicha-en-title{font-size:20px;margin:6px 0 0}
+.sec-h h2[dir="rtl"], .sec-h .eyebrow[dir="rtl"]{text-align:right}
+.sicha-overview,.sicha-fulltext{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:16px 0}
+.sicha-overview h3,.sicha-fulltext h3{font-family:"Frank Ruhl Libre","Times New Roman",serif;font-size:20px;margin:0 0 8px}
+.sicha-overview p,.sicha-fulltext p{margin:0;white-space:pre-wrap;line-height:1.55}
+.sichgrid .sicha b{display:block}
+.sichgrid .sicha span{display:block}
 .campgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:6px}
 .campcard{display:flex;gap:14px;align-items:flex-start;text-align:left;padding:16px 16px;background:#fff;border:1px solid var(--line);border-left:5px solid var(--c,var(--blue));border-radius:12px;cursor:pointer}
 .campcard:hover{border-color:var(--c,var(--blue))}
