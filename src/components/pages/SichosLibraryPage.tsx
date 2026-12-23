@@ -13,6 +13,7 @@ import {
   type SichosSection,
   type SichosSpecific,
 } from '@/lib/sichos';
+import { sichosPdfHref } from '@/lib/sichosPdf';
 
 function Crumb({
   back,
@@ -316,7 +317,7 @@ function SichaDetail({
             <div className="os-h">PDF</div>
             <div className="os-list">
               {item.yHref ? (
-                <a className="os-item" href={item.yHref} target="_blank" rel="noopener">
+                <a className="os-item" href={sichosPdfHref(item.yHref)} target="_blank" rel="noopener">
                   <span className="os-ic">📖</span>
                   <span>
                     <b>
@@ -329,7 +330,7 @@ function SichaDetail({
                 </a>
               ) : null}
               {item.eHref ? (
-                <a className="os-item" href={item.eHref} target="_blank" rel="noopener">
+                <a className="os-item" href={sichosPdfHref(item.eHref)} target="_blank" rel="noopener">
                   <span className="os-ic">📖</span>
                   <span>
                     <b>The Rebbe Speaks to Children</b>

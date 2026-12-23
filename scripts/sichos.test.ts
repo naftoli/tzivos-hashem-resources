@@ -14,6 +14,11 @@ import {
 } from '../src/lib/sichos.ts';
 import { FEATURE_SICHOS, featureSichosFor } from '../src/lib/featureSichosMap.ts';
 import { isSichosPage } from '../src/lib/sichosPage.ts';
+import {
+  dropboxSichaName,
+  sichosPdfBase,
+  sichosPdfHref,
+} from '../src/lib/sichosPdf.ts';
 
 const buttonSource = readFileSync(resolve('src/lib/featureSichaButtons.ts'), 'utf8');
 assert.match(buttonSource, /Der Rebbe Ret Tzu Kinder/);
@@ -87,11 +92,39 @@ assert.deepEqual(living.map((row) => row.eid), ['E154', 'E155']);
 assert.equal(orders[0].yHref, 'sichos/DRRTK%20vol%205%20-%20p%20195-196.pdf');
 assert.equal(orders[0].eHref, 'sichos/TRSTC%20vol.%205,%20p.%20270-272.pdf');
 assert.equal(featureSichosFor('i675orders').length, 0);
+assert.equal(featureSichosFor('i676orders').length, 0);
 assert.equal(featureSichosFor('home').length, 0);
 
 const y099 = sichaById('Y099');
 assert.ok(y099);
 assert.equal(y099.eFile, '');
 assert.equal(y099.eHref, '');
+
+assert.equal(sichosPdfBase({ dev: true }), '/sichos/');
+assert.equal(
+  sichosPdfBase({ dev: false, hostname: 'localhost', baseUrl: '/resources/site/dist/' }),
+  '/resources/site/dist/sichos/',
+);
+assert.equal(
+  sichosPdfBase({ dev: false, hostname: 'mashpia.com', baseUrl: '/resources/site/dist/' }),
+  '/resources/site/public/sichos/',
+);
+assert.equal(
+  sichosPdfHref('DRRTK vol 1 - p 103.pdf', '/resources/site/public/sichos/'),
+  '/resources/site/public/sichos/DRRTK%20vol%201%20-%20p%20103.pdf',
+);
+assert.equal(
+  sichosPdfHref('sichos/TRSTC%20vol.%205%2C%20p.%20270-272.pdf', '/resources/site/public/sichos/'),
+  '/resources/site/public/sichos/TRSTC%20vol.%205,%20p.%20270-272.pdf',
+);
+assert.equal(dropboxSichaName('DRRTK vol. 4, p. 64-65.pdf'), 'DRRTK vol 4 - p 64-65.pdf');
+assert.equal(
+  sichosPdfHref('sichos/DRRTK%20vol.%204%2C%20p.%2064-65.pdf', '/sichos/'),
+  '/sichos/DRRTK%20vol%204%20-%20p%2064-65.pdf',
+);
+
+const vayechiSkip = FEATURE_SICHOS.skipped.find((row) => row.spread === '06 676 Vayechi');
+assert.ok(vayechiSkip);
+assert.equal(vayechiSkip.cell, 'Likkutei Sichos vol. 10, p. 160-163');
 
 console.log('sichos ok');

@@ -1,0 +1,73 @@
+/**
+ * Sichos PDFs live in `public/sichos/`.
+ * Vite dev serves that folder at `/sichos/`.
+ * A production build served from localhost (`vite preview`) keeps them under the
+ * Vite base (`/resources/site/dist/sichos/`).
+ * mashpia.com serves the same files at `/resources/site/public/sichos/`.
+ */
+
+function viteEnv(): { baseUrl: string; dev: boolean } {
+  const env = (import.meta as ImportMeta & { env?: { BASE_URL?: string; DEV?: boolean } }).env;
+  return {
+    baseUrl: env?.BASE_URL ?? '/',
+    dev: env?.DEV ?? false,
+  };
+}
+
+function decodeHref(href: string): string {
+  try {
+    return decodeURIComponent(href);
+  } catch {
+    return href;
+  }
+}
+
+/** Older page HTML used `DRRTK vol. 5, p. 195-196.pdf`; Dropbox files use `DRRTK vol 5 - p 195-196.pdf`. */
+export function dropboxSichaName(fileName: string): string {
+  return fileName
+    .replace(/^DRRTK vol\.\s*(\d+),\s*p\.\s*/i, 'DRRTK vol $1 - p ')
+    .replace(/^DRRTK vol\s+(\d+)\s+p\s+/i, 'DRRTK vol $1 - p ');
+}
+
+export function sichosFileNameFromHref(href: string): string {
+  const decoded = decodeHref(String(href || '').replace(/%2C/gi, ','));
+  const slash = decoded.lastIndexOf('/');
+  const name = slash >= 0 ? decoded.slice(slash + 1) : decoded;
+  return dropboxSichaName(name.split('?')[0].split('#')[0]);
+}
+
+export function encodeSichaFileName(fileName: string): string {
+  return encodeURI(fileName).replace(/%2C/gi, ',');
+}
+
+export function sichosPdfBase(
+  options: {
+    baseUrl?: string;
+    dev?: boolean;
+    hostname?: string;
+  } = {},
+): string {
+  const env = viteEnv();
+  const dev = options.dev ?? env.dev;
+  const baseUrl = options.baseUrl ?? env.baseUrl;
+  const hostname = options.hostname ?? (typeof location !== 'undefined' ? location.hostname : '');
+  if (dev) return '/sichos/';
+  const local = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '';
+  if (local) {
+    const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+    return `${base}sichos/`;
+  }
+  return '/resources/site/public/sichos/';
+}
+
+/** Absolute URL for a sichos PDF, from a file name or any existing sichos href. */
+export function sichosPdfHref(fileOrHref: string, base = sichosPdfBase()): string {
+  const name = sichosFileNameFromHref(fileOrHref);
+  if (!name) return '';
+  const prefix = base.endsWith('/') ? base : `${base}/`;
+  return prefix + encodeSichaFileName(name);
+}
+
+export function isChildrenSichaFile(fileName: string): boolean {
+  return /^(DRRTK|TRSTC)\b/i.test(fileName);
+}
