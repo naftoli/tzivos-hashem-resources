@@ -112,8 +112,10 @@ class PagePartFileUploadTest extends TestCase
         $this->assertStringContainsString('data-img="i666orders"', $html);
         $this->assertStringContainsString('pdfs/i666orders.pdf', $html);
         $this->assertStringContainsString('?file='.$saved[0]->id, $html);
-        $this->assertStringContainsString('>extra</a>', $html);
-        $this->assertStringContainsString('>notes</a>', $html);
+        $this->assertStringContainsString('class="card file-card"', $html);
+        $this->assertStringContainsString('data-pdf-preview="/resources/siteApi.php?file='.$saved[1]->id.'"', $html);
+        $this->assertStringContainsString('>extra</span>', $html);
+        $this->assertStringContainsString('>notes</span>', $html);
 
         $tab = $this->actingAs($this->admin)->get(route('admin.pages.block.files', [$this->page, $this->block]))->assertOk()->getContent();
         $this->assertStringContainsString('Uploaded files for this part', $tab);
@@ -124,7 +126,7 @@ class PagePartFileUploadTest extends TestCase
 
         $this->actingAs($this->admin)->post(route('admin.pages.block.files.remove', [$this->page, $this->block]), ['ref' => 'link:pdfs/i666orders.pdf'])->assertRedirect();
         $this->assertStringNotContainsString('pdfs/i666orders.pdf', $this->asPerson('teach@example.org')->getJson('/api/content/pages/i666orders')->json('html'));
-        $this->assertStringContainsString('>extra</a>', $this->asPerson('hq@example.org')->getJson('/api/content/pages/i666orders')->json('html'));
+        $this->assertStringContainsString('>extra</span>', $this->asPerson('hq@example.org')->getJson('/api/content/pages/i666orders')->json('html'));
     }
 
     public function test_a_part_with_no_files_gets_the_new_ones_and_lists_them(): void
@@ -143,7 +145,9 @@ class PagePartFileUploadTest extends TestCase
         $html = $this->asPerson('teach@example.org')->getJson('/api/content/pages/biur')->assertOk()->json('html');
         $this->assertStringContainsString('Biur Tefillah', $html);
         $this->assertStringContainsString('?file='.$u->id, $html);
-        $this->assertStringContainsString('>lesson</a>', $html);
+        $this->assertStringContainsString('class="card file-card"', $html);
+        $this->assertStringContainsString('data-pdf-preview=', $html);
+        $this->assertStringContainsString('>lesson</span>', $html);
 
         $tab = $this->actingAs($this->admin)->get(route('admin.pages.block.files', [$this->page, $this->empty]))->assertOk()->getContent();
         $this->assertStringContainsString('lesson.pdf', $tab);

@@ -173,8 +173,10 @@ class SiteContentApiTest extends TestCase
             ->assertOk()
             ->json('html');
 
-        $this->assertStringContainsString('uploaded-files', $html);
-        $this->assertStringContainsString('<div class="imgbtns"><a class="imgbtn" href="/resources/siteApi.php?file='.$upload->id.'" target="_blank" rel="noopener">extra</a></div>', $html);
+        $this->assertStringContainsString('class="card file-card"', $html);
+        $this->assertStringContainsString('data-pdf-preview="/resources/siteApi.php?file='.$upload->id.'"', $html);
+        $this->assertStringContainsString('href="/resources/siteApi.php?file='.$upload->id.'"', $html);
+        $this->assertStringContainsString('>extra</span>', $html);
     }
 
     public function test_an_uploaded_pdf_goes_beside_the_pages_own_buttons(): void

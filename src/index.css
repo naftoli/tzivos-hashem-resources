@@ -151,6 +151,8 @@ bdi{unicode-bidi:isolate}
 .prose .lead{font-family:'Saira Condensed',Impact,sans-serif;font-weight:600;font-size:22px;
   line-height:1.3;color:var(--lead,var(--orange));letter-spacing:.2px;margin:6px 0 14px}
 .pageimg img.zoom{cursor:zoom-in}
+a.card{text-decoration:none;color:inherit}
+.boxfile .cardimg,.card .cardimg{display:block;width:100%;height:132px;object-fit:cover;object-position:top center;background:#eef1f6}
 .cardimg{display:block;width:100%;height:132px;object-fit:cover;object-position:top center;
   border-radius:10px 10px 0 0;background:#fff;border-bottom:1px solid var(--line);cursor:zoom-in}
 .card{overflow:hidden}
