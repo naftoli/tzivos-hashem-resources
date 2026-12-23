@@ -29,11 +29,17 @@ export function dropboxSichaName(fileName: string): string {
     .replace(/^DRRTK vol\s+(\d+)\s+p\s+/i, 'DRRTK vol $1 - p ');
 }
 
+/** A page that links the wrong pages of the right volume. The sichos sheet lists Vayigash as p. 827-830. */
+const CORRECTED_FILES: Record<string, string> = {
+  'Likkutei Sichos vol. 3, p. 823-827.pdf': 'Likkutei Sichos vol. 3, p. 827-830.pdf',
+};
+
 export function sichosFileNameFromHref(href: string): string {
   const decoded = decodeHref(String(href || '').replace(/%2C/gi, ','));
   const slash = decoded.lastIndexOf('/');
   const name = slash >= 0 ? decoded.slice(slash + 1) : decoded;
-  return dropboxSichaName(name.split('?')[0].split('#')[0]);
+  const file = dropboxSichaName(name.split('?')[0].split('#')[0]);
+  return CORRECTED_FILES[file] ?? file;
 }
 
 export function encodeSichaFileName(fileName: string): string {

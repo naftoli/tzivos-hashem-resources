@@ -219,8 +219,8 @@ def match_page(feature: str, spread: str, file_name: str, pages: dict[str, str])
         issue = str(int(m.group(1)))
 
     if feature == "Orders From Our General" and issue:
-        pid = f"i{int(issue)}orders"
-        return pid if pid in pages else None
+        # The admin makes i682orders when Hachayol #682 is added, so the page need not be in src/data yet.
+        return f"i{int(issue)}orders"
 
     hits = []
     for pid, html in pages.items():
@@ -229,11 +229,23 @@ def match_page(feature: str, spread: str, file_name: str, pages: dict[str, str])
         prints = page_print_names(html)
         if any(names_match(file_name or spread, p) for p in prints):
             hits.append(pid)
-    if len(hits) == 1:
+    if hits:
         return hits[0]
-    if len(hits) > 1:
-        return hits[0]
-    return None
+    return match_by_number(feature, file_name or spread, pages)
+
+
+def match_by_number(feature: str, sheet_name: str, pages: dict[str, str]) -> str | None:
+    """The sheet sometimes names another parsha (06 602 Yisro is the Mishpotim page). The numbers still say which page."""
+    want = {t for t in tokens(sheet_name) if t.isdigit()}
+    if len(want) < 2:
+        return None
+    hits = [
+        pid
+        for pid, html in pages.items()
+        if series_ok(feature, pid, html)
+        and any({t for t in tokens(p) if t.isdigit()} == want for p in page_print_names(html))
+    ]
+    return hits[0] if len(hits) == 1 else None
 
 
 def build_catalog(sichos_rows: list[list[str]]) -> dict:
