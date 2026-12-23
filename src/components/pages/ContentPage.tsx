@@ -16,8 +16,6 @@ import { navigateBack, setCtxFrom, wantedBranch } from '@/lib/navState';
 import { PromotionsTable } from '@/components/pages/PromotionsTable';
 import { ChitasFeed } from '@/components/pages/ChitasFeed';
 import { RallyWeekHighlight } from '@/components/RallyWeekHighlight';
-import { useTzhUser } from '@/components/AuthGate';
-import { learnsRallies } from '@/lib/rallies';
 
 interface ContentPageProps {
   pageId: string;
@@ -60,8 +58,6 @@ export function ContentPage({ pageId }: ContentPageProps) {
   const branch = pageBranch[pageId] ?? (STAFF_CAMPAIGN_PAGE.test(pageId) || STAFF_SICHA_PAGE.test(pageId) ? 'campaign' : undefined);
   const containerRef = useRef<HTMLDivElement>(null);
   const html = usePageHtml(pageId);
-  const user = useTzhUser();
-  const showRallies = learnsRallies(user?.role);
   const [promoPortalNode, setPromoPortalNode] = useState<HTMLElement | null>(null);
   const [chitasPortalNode, setChitasPortalNode] = useState<HTMLElement | null>(null);
   const [heroRallyMount, setHeroRallyMount] = useState<HTMLElement | null>(null);
@@ -82,10 +78,6 @@ export function ContentPage({ pageId }: ContentPageProps) {
     void hydrateFilePreviews(container);
     applyWeekState(container);
     applyAltCrumb(container, pageId, branch ?? pageId);
-    if (!showRallies) {
-      container.querySelectorAll('[data-go="rally-week"]').forEach((node) => node.remove());
-    }
-
     const promo = pageId === 'promotions' ? swapLiveRegion(container, ['#promoMonth', 'table.tbl']) : null;
     const chitas = pageId === 'chitas' ? swapLiveRegion(container, ['#chFeed']) : null;
     let heroRally: HTMLElement | null = null;
@@ -123,7 +115,7 @@ export function ContentPage({ pageId }: ContentPageProps) {
       setBelowRallyMount(null);
       container.innerHTML = '';
     };
-  }, [html, pageId, branch, strings, showRallies]);
+  }, [html, pageId, branch, strings]);
 
   function handleClick(event: MouseEvent<HTMLDivElement>) {
     if (!containerRef.current) return;

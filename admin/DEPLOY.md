@@ -192,12 +192,14 @@ and a CSV download. Other levels cannot open that screen.
 
 ## 7. Rally checklist and the sichos
 
-Teachers, principals, and Headquarters read the rallies on the public site. The PDFs are on the admin, not on Google Drive.
+Everyone can read the rallies on the public site, including a signed-out visitor. A signed-in person of any role can also check a rally off as learnt. The PDFs are on the admin, not on Google Drive.
 Do these after the steps in section 6:
 
-1. Copy `admin/deploy/siteApi.php` over the live copy again. It now also reads the rally list, saves a check,
-   and sends a sicha PDF to the site's viewer. Put the sign-in lines from `checkAuth.php` back into the new
-   file (`$email`, `$name`, `$role`). If that block is left empty, the site says nobody is signed in.
+1. Copy `admin/deploy/siteApi.php` over the live copy again. It now lets anyone read the rally list, a
+   sicha PDF, and an English article, even when nobody is signed in. Saving a learnt check still needs
+   a signed-in email. Put the sign-in lines from `checkAuth.php` back into the new file
+   (`$email`, `$name`, `$role`). If that block is left empty, pages and files still ask people to sign in,
+   but the rallies can still be read.
 2. On the admin, run `php artisan migrate --force`. That adds the rally tables and fills them from
    `database/data/rallies.json`. Each sicha becomes its own rally, in Hebrew-date order. Existing
    teacher check-offs on a grouped week are copied onto every sicha from that week. The same migrate
@@ -215,7 +217,7 @@ Do these after the steps in section 6:
    `jbig2.wasm` is missing. After the copy, open
    `https://tzivoshashem.com/resources/site/dist/assets/build/pdfjs/jbig2.wasm`
    (or `.../dist/pdfjs/jbig2.wasm`) and confirm it downloads instead of giving 404.
-5. An HQ admin opens **Rallies**, picks one unused rally as the Rally of the Week, and can review each teacher's Learned / Missed / Not scheduled yet progress. Teachers, principals, and Headquarters then see that one rally on the homepage.
+5. An HQ admin opens **Rallies**, picks one unused rally as the Rally of the Week, and can review each person's Learned / Missed / Not scheduled yet progress. Everyone then sees that one rally on the homepage, including a signed-out visitor. Opening **Rallies** also flattens the old grouped weeks if `php artisan migrate --force` has not run yet, so that screen does not give a 500.
 
 ## 8. Empty Yoma Depagra cards, file previews, and Date / Campaign sharing
 

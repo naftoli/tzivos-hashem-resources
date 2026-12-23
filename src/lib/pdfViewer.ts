@@ -13,10 +13,10 @@
 
 let open: HTMLDivElement | null = null;
 
-/** The watermark: the signed-in person's email (set by AuthGate from checkAuth.php), or "Tzivos Hashem" */
+/** The watermark: the signed-in person's email (set by AuthGate from checkAuth.php). Empty when nobody is signed in. */
 let mark = 'Tzivos Hashem';
 export function setWatermarkText(text: unknown): void {
-  mark = typeof text === 'string' && text.trim() !== '' ? text.trim() : 'Tzivos Hashem';
+  mark = typeof text === 'string' ? text.trim() : '';
 }
 
 export interface PdfViewerOptions {
@@ -134,6 +134,7 @@ function showToast(root: HTMLElement, msg: string): void {
 
 /** Faint diagonal repeated text, drawn onto the page picture itself */
 function bakeWatermark(canvas: HTMLCanvasElement): void {
+  if (mark === '') return;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const size = Math.max(14, Math.round(canvas.width / 28));
@@ -156,6 +157,7 @@ function bakeWatermark(canvas: HTMLCanvasElement): void {
 
 /** The same watermark as a see-through layer over the page */
 function overlayStyle(): string {
+  if (mark === '') return 'none';
   const t = mark.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const w = Math.max(260, mark.length * 11 + 80);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="150"><text x="50%" y="50%" text-anchor="middle" dominant-baseline="middle" transform="rotate(-30 ${w / 2} 75)" font-family="system-ui, Arial, sans-serif" font-size="18" font-weight="600" fill="rgba(20,30,60,0.10)">${t}</text></svg>`;

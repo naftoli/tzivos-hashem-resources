@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Crumb } from '@/components/Crumb';
 import { useTzhUser } from '@/components/AuthGate';
 import { RallyLinks } from '@/components/RallyMedia';
-import { learnsRallies } from '@/lib/rallies';
+import { canMarkRalliesLearnt } from '@/lib/rallies';
 import { fetchRallies, setRallyLearnt } from '@/lib/siteApi';
 import type { RallyItem, RallyProgress, RallyStatus } from '@/lib/siteApiParse';
 
@@ -23,14 +23,13 @@ const STATUS_LABEL: Record<RallyStatus, string> = {
 
 export function RallyChecklistPage() {
   const user = useTzhUser();
-  const allowed = learnsRallies(user?.role);
+  const canMark = canMarkRalliesLearnt(Boolean(user));
   const [rallies, setRallies] = useState<RallyItem[] | null>(null);
   const [progress, setProgress] = useState<RallyProgress | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
 
   useEffect(() => {
-    if (!allowed) return;
     let alive = true;
     fetchRallies().then((list) => {
       if (!alive) return;
@@ -40,7 +39,7 @@ export function RallyChecklistPage() {
     return () => {
       alive = false;
     };
-  }, [allowed]);
+  }, []);
 
   const current = rallies?.find((rally) => rally.current) ?? null;
   useEffect(() => {
@@ -53,9 +52,8 @@ export function RallyChecklistPage() {
     return rallies.filter((rally) => rally.status === filter);
   }, [rallies, filter]);
 
-  if (!allowed) return null;
-
   async function toggle(rally: RallyItem) {
+    if (!canMark) return;
     const next = !rally.learnt;
     setBusyId(rally.id);
     setRallies((rows) => rows?.map((row) => (row.id === rally.id ? withLearnt(row, next) : row)) ?? rows);
@@ -79,7 +77,7 @@ export function RallyChecklistPage() {
         <div className="wrap">
           {rallies == null && <p className="loading-note">Loading…</p>}
           {rallies != null && rallies.length === 0 && <p className="loading-note">No rallies.</p>}
-          {progress && (
+          {canMark && progress && (
             <div className="rally-progress">
               <p>
                 {progress.scheduled_learned} of {progress.scheduled_total} scheduled weeks learned
@@ -92,7 +90,7 @@ export function RallyChecklistPage() {
               </p>
             </div>
           )}
-          {rallies != null && rallies.length > 0 && (
+          {rallies != null && rallies.length > 0 && canMark && (
             <div className="rally-filters">
               {FILTERS.map((item) => (
                 <button
@@ -117,17 +115,19 @@ export function RallyChecklistPage() {
                       {rally.date}
                       {rally.year ? ` · ${rally.year}` : ''}
                     </div>
-                    <span className={`rally-status ${rally.status}`}>{STATUS_LABEL[rally.status]}</span>
+                    {canMark && <span className={`rally-status ${rally.status}`}>{STATUS_LABEL[rally.status]}</span>}
                   </div>
-                  <label className="rally-check">
-                    <input
-                      type="checkbox"
-                      checked={rally.learnt}
-                      disabled={busyId === rally.id}
-                      onChange={() => void toggle(rally)}
-                    />
-                    Learnt
-                  </label>
+                  {canMark && (
+                    <label className="rally-check">
+                      <input
+                        type="checkbox"
+                        checked={rally.learnt}
+                        disabled={busyId === rally.id}
+                        onChange={() => void toggle(rally)}
+                      />
+                      Learnt
+                    </label>
+                  )}
                 </div>
                 <RallyLinks rally={rally} />
               </article>

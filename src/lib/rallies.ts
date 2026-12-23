@@ -1,15 +1,12 @@
 /**
- * Teachers, principals, and Headquarters keep a rally checklist.
- * Headquarters signs in as "Headquarters". "HQ", "HQ admin", and "HQ staff"
- * are the same level. Base commanders, news site, and other roles do not.
+ * Everyone can see the Rally of the Week and open the Rallies page.
+ * A signed-in person, of any role, can also keep a personal learnt checklist.
  */
-const RALLY_ROLES = new Set(['teacher', 'principal', 'headquarters', 'hq', 'hq admin', 'hq staff']);
+export function learnsRallies(_role?: string): boolean {
+  return true;
+}
 
-export function learnsRallies(role: string | undefined): boolean {
-  const key = (role || '')
-    .trim()
-    .toLowerCase()
-    .replace(/[_-]+/g, ' ')
-    .replace(/\s+/g, ' ');
-  return RALLY_ROLES.has(key);
+/** Personal learnt checks need a signed-in person. */
+export function canMarkRalliesLearnt(signedIn: boolean): boolean {
+  return signedIn;
 }

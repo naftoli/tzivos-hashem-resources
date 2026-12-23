@@ -28,6 +28,7 @@ use App\Support\SiteApi;
 use App\Support\SiteSearch;
 use App\Support\SiteViewer;
 use App\Support\StaffPages;
+use App\Support\IndividualRallies;
 use App\Support\TeacherRallies;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -178,24 +179,16 @@ class ContentController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    /** This person's own checklist: a teacher, a principal, or Headquarters. Other people's checks are not included. */
+    /** The rally list. Signed-in people also get their own checks. Other people's checks are not included. */
     public function rallies(Request $request)
     {
-        $viewer = $this->mechanch($request);
-        if ($viewer instanceof JsonResponse) {
-            return $viewer;
-        }
-
-        return response()->json(TeacherRallies::listFor($viewer));
+        return response()->json(TeacherRallies::listFor($this->optionalViewer($request)));
     }
 
     /** English article text stored from the source page. */
     public function rallyArticle(Request $request, string $article)
     {
-        $viewer = $this->mechanch($request);
-        if ($viewer instanceof JsonResponse) {
-            return $viewer;
-        }
+        $this->optionalViewer($request);
         $html = TeacherRallies::articleHtml($article);
         if ($html === null) {
             return $this->message('The article could not be found.', 404);
@@ -207,10 +200,7 @@ class ContentController extends Controller
     /** One stored sicha PDF, for the site's viewer only. */
     public function rallyFile(Request $request, string $file)
     {
-        $viewer = $this->mechanch($request);
-        if ($viewer instanceof JsonResponse) {
-            return $viewer;
-        }
+        $this->optionalViewer($request);
         $path = TeacherRallies::pdfPath($file);
         if ($path === null) {
             return $this->message('The file could not be found.', 404);
@@ -222,9 +212,12 @@ class ContentController extends Controller
     /** Mark one rally learnt or not learnt for this person only. */
     public function learnt(Request $request, Rally $rally)
     {
-        $viewer = $this->mechanch($request);
+        $viewer = $this->viewer($request);
         if ($viewer instanceof JsonResponse) {
             return $viewer;
+        }
+        if (! IndividualRallies::ensureReady()) {
+            return $this->message('The rally list is still being updated.', 503);
         }
 
         $learnt = TeacherRallies::setLearnt($viewer, $rally, $request->boolean('learnt'));
@@ -295,14 +288,11 @@ class ContentController extends Controller
         );
     }
 
-    private function mechanch(Request $request): SiteViewer|JsonResponse
+    private function optionalViewer(Request $request): ?SiteViewer
     {
-        $viewer = $this->viewer($request);
-        if ($viewer instanceof JsonResponse) {
-            return $viewer;
-        }
-        if (! TeacherRallies::allows($viewer)) {
-            return $this->message('Your level can\'t use the rally checklist.', 403);
+        $viewer = $this->viewers->from($request);
+        if ($request->attributes->get('resources_proxy')) {
+            $this->logVisit($request, $viewer instanceof SiteViewer ? $viewer : null);
         }
 
         return $viewer;
