@@ -17,7 +17,7 @@ class LibraryStructureTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const NAMES = ['Hiskashrus', 'Biur Tefillah', 'Yoma Depagra', 'Mivtzoim', 'Niggunim', 'VeHolachta Bidrochov', 'Cheshbon Hanefesh', 'Yom Tov'];
+    private const NAMES = ['Hiskashrus', 'Biur Tefillah', 'Yoma Depagra', 'Mivtzoim', 'Niggunim', 'VeHolachta Bidrochov', 'Cheshbon Hanefesh', 'Yom Tov', 'Rallies'];
 
     private const TOPICS = ['Date', 'Campaign', 'TH Rally', 'Promotions', 'Mission Marking', 'Daily Chitas'];
 
@@ -42,8 +42,8 @@ class LibraryStructureTest extends TestCase
         $cut = strrpos($campaign, '</button>') + strlen('</button>');
         $this->assertSame(substr($campaign, 0, $cut), substr($added, 0, $cut), 'existing campaign cards stay byte for byte');
         $this->assertStringContainsString('<span class="cc-name">A &amp; B</span><span class="cc-desc">A line</span>', $added);
-        $this->assertSame(self::NAMES, array_slice(array_column(Campaigns::cards($added), 'name'), 0, 8));
-        $this->assertSame($campaign, Campaigns::removeCard($added, 8));
+        $this->assertSame(self::NAMES, array_slice(array_column(Campaigns::cards($added), 'name'), 0, 9));
+        $this->assertSame($campaign, Campaigns::removeCard($added, 9));
 
         $topic = LibraryTopics::add($home, 'Shabbatons', 'This week', 'A new card', 'topic_abc12345');
         $tcut = strrpos($home, '</button>') + strlen('</button>');
@@ -136,7 +136,7 @@ class LibraryStructureTest extends TestCase
             'base' => hash('sha256', $campaign->html), 'parent' => 'campaign', 'name' => 'Alpha & Beta', 'description' => 'A line',
         ])->assertRedirect()->assertSessionHas('status', 'Campaign added.');
         $campaign->refresh();
-        $this->assertSame(self::NAMES, array_slice(array_column(Campaigns::cards($campaign->html), 'name'), 0, 8));
+        $this->assertSame(self::NAMES, array_slice(array_column(Campaigns::cards($campaign->html), 'name'), 0, 9));
         $alpha = $this->staffBlocks()->first(fn ($b) => str_contains($b->html, '<h2>Alpha &amp; Beta</h2>'));
         $this->assertNotNull($alpha);
         $this->assertStringContainsString('data-go="'.$alpha->block_key.'"', $campaign->html);
@@ -171,7 +171,7 @@ class LibraryStructureTest extends TestCase
         $this->person()->getJson('/api/content/pages/cHiskashrus')->assertOk();
 
         $this->actingAs($user)->from(route('admin.library'))->delete(route('admin.library.campaigns.remove'), [
-            'base' => hash('sha256', $campaign->fresh()->html), 'parent' => 'campaign', 'index' => 7,
+            'base' => hash('sha256', $campaign->fresh()->html), 'parent' => 'campaign', 'index' => 8,
         ])->assertSessionHas('status', 'Removed.');
         $this->assertNotNull($alpha->fresh());
         $this->assertNotNull($beta->fresh());

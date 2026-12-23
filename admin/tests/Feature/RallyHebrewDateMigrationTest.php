@@ -3,38 +3,104 @@
 namespace Tests\Feature;
 
 use App\Models\Rally;
-use App\Models\RallySicha;
+use App\Models\RallyCheck;
+use App\Models\RallyLearner;
+use App\Support\IndividualRallies;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class RallyHebrewDateMigrationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_the_migration_updates_5786_dates_and_leaves_custom_dates_alone(): void
+    public function test_flattening_keeps_every_sicha_and_copies_week_checks_onto_those_sichos(): void
     {
-        $this->assertSame(50, Rally::query()->count());
-        $this->assertSame(127, RallySicha::query()->count());
+        $this->assertSame(127, Rally::query()->count());
+        $this->assertTrue(IndividualRallies::alreadyIndividual());
 
-        Rally::query()->where('position', 1)->update(['hebrew_date' => 'ה\' תשרי ה\'תשפ"ו']);
-        Rally::query()->where('position', 15)->update(['hebrew_date' => 'י"ד טבת ה\'תשפ"ו']);
-        Rally::query()->where('position', 25)->update(['hebrew_date' => 'כ"ה אדר ה\'תשפ"ו']);
-        Rally::query()->where('position', 2)->update(['hebrew_date' => 'custom Haazinu date']);
+        Schema::disableForeignKeyConstraints();
+        Schema::dropIfExists('rally_checks');
+        Schema::dropIfExists('rallies');
+        Schema::create('rallies', function ($table) {
+            $table->id();
+            $table->unsignedInteger('position');
+            $table->string('week_label');
+            $table->string('parsha')->nullable();
+            $table->string('hebrew_date')->nullable();
+            $table->boolean('is_current')->default(false);
+            $table->timestamps();
+        });
+        Schema::create('rally_sichos', function ($table) {
+            $table->id();
+            $table->foreignId('rally_id')->constrained()->cascadeOnDelete();
+            $table->unsignedInteger('position');
+            $table->string('title');
+            $table->unsignedSmallInteger('pages')->nullable();
+            $table->json('links');
+            $table->timestamps();
+        });
+        Schema::create('rally_checks', function ($table) {
+            $table->id();
+            $table->foreignId('rally_learner_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('rally_id')->constrained()->cascadeOnDelete();
+            $table->timestamps();
+            $table->unique(['rally_learner_id', 'rally_id']);
+        });
+        Schema::enableForeignKeyConstraints();
 
-        $migration = require database_path('migrations/2026_12_22_000027_update_rally_hebrew_dates_to_5787.php');
-        $migration->up();
+        $now = now();
+        $weekId = DB::table('rallies')->insertGetId([
+            'position' => 1,
+            'week_label' => 'Week 1',
+            'parsha' => 'פ\' וילך',
+            'hebrew_date' => 'ח\' תשרי ה\'תשפ"ז',
+            'is_current' => true,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        DB::table('rally_sichos')->insert([
+            [
+                'rally_id' => $weekId,
+                'position' => 1,
+                'title' => 'ד\' תשרי, אחרי מנחה, שיחה לצבאות ה\' תשמ"ג',
+                'pages' => 9,
+                'links' => json_encode([['label' => 'אידיש', 'href' => 'https://drive.google.com/file/d/1srVsvLcaHTi3TUbif4IMIMnCpl092vK6/view']], JSON_UNESCAPED_UNICODE),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+            [
+                'rally_id' => $weekId,
+                'position' => 2,
+                'title' => 'ה\' תשרי, אחרי מנחה, שיחה לצבאות ה\' תשד"מ',
+                'pages' => 9,
+                'links' => json_encode([['label' => 'אידיש', 'href' => 'https://drive.google.com/file/d/1BxT70Q8JTJDT-f8LTTj4_9-usUvMZrth/view']], JSON_UNESCAPED_UNICODE),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+        ]);
+        $learner = RallyLearner::query()->create(['email' => 'ada@example.org', 'name' => 'Ada Cohen', 'role' => 'teacher']);
+        DB::table('rally_checks')->insert([
+            'rally_learner_id' => $learner->id,
+            'rally_id' => $weekId,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
 
-        $this->assertSame('ח\' תשרי ה\'תשפ"ז', Rally::query()->where('position', 1)->value('hebrew_date'));
-        $this->assertSame('ט"ז טבת ה\'תשפ"ז', Rally::query()->where('position', 15)->value('hebrew_date'));
-        $this->assertSame('כ"ז אדר א\' – ד\' אדר ב\' ה\'תשפ"ז', Rally::query()->where('position', 25)->value('hebrew_date'));
-        $this->assertSame('custom Haazinu date', Rally::query()->where('position', 2)->value('hebrew_date'));
-        $this->assertSame(50, Rally::query()->count());
-        $this->assertSame(127, RallySicha::query()->count());
+        IndividualRallies::migrate();
+        IndividualRallies::migrate();
 
-        $migration->up();
-
-        $this->assertSame('ח\' תשרי ה\'תשפ"ז', Rally::query()->where('position', 1)->value('hebrew_date'));
-        $this->assertSame('custom Haazinu date', Rally::query()->where('position', 2)->value('hebrew_date'));
-        $this->assertSame(0, Rally::query()->where('hebrew_date', 'like', '%תשפ"ו%')->count());
+        $this->assertSame(2, Rally::query()->count());
+        $this->assertFalse(Schema::hasTable('rally_sichos'));
+        $this->assertSame(1, Rally::query()->where('is_current', true)->count());
+        $this->assertSame(2, Rally::query()->whereNotNull('used_at')->count());
+        $this->assertSame('ד\' תשרי', Rally::query()->where('title', 'ד\' תשרי, אחרי מנחה, שיחה לצבאות ה\' תשמ"ג')->value('hebrew_date'));
+        $this->assertSame('תשמ"ג', Rally::query()->where('title', 'ד\' תשרי, אחרי מנחה, שיחה לצבאות ה\' תשמ"ג')->value('hebrew_year'));
+        $this->assertSame(2, RallyCheck::query()->where('rally_learner_id', $learner->id)->count());
+        $this->assertSame(
+            'https://drive.google.com/file/d/1srVsvLcaHTi3TUbif4IMIMnCpl092vK6/view',
+            Rally::query()->where('title', 'ד\' תשרי, אחרי מנחה, שיחה לצבאות ה\' תשמ"ג')->firstOrFail()->links[0]['href'],
+        );
     }
 }

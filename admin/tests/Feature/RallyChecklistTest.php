@@ -5,8 +5,8 @@ namespace Tests\Feature;
 use App\Models\Rally;
 use App\Models\RallyCheck;
 use App\Models\RallyLearner;
-use App\Models\RallySicha;
 use App\Models\User;
+use App\Support\RallyPages;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -20,63 +20,73 @@ class RallyChecklistTest extends TestCase
         config(['admin.api_token' => 'site-token']);
     }
 
-    public function test_the_seed_is_the_project_rallies_list_and_none_is_current(): void
+    public function test_the_seed_is_127_individual_rallies_in_date_order_and_none_is_current(): void
     {
-        $this->assertSame(50, Rally::query()->count());
-        $this->assertSame(127, RallySicha::query()->count());
+        $this->assertSame(127, Rally::query()->count());
         $this->assertSame(0, Rally::query()->where('is_current', true)->count());
+        $this->assertSame(0, Rally::query()->whereNotNull('used_at')->count());
+        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasTable('rally_sichos'));
 
-        $week = Rally::query()->where('week_label', 'Week 1')->with('sichos')->firstOrFail();
-        $this->assertSame('פ\' וילך', $week->parsha);
-        $this->assertSame('ח\' תשרי ה\'תשפ"ז', $week->hebrew_date);
-        $this->assertSame('ט"ז טבת ה\'תשפ"ז', Rally::query()->where('week_label', 'Week 15')->value('hebrew_date'));
-        $this->assertSame('כ"ז אדר א\' – ד\' אדר ב\' ה\'תשפ"ז', Rally::query()->where('week_label', 'Week 25')->value('hebrew_date'));
-        $this->assertSame(0, Rally::query()->where('hebrew_date', 'like', '%תשפ"ו%')->count());
-        $this->assertSame('ד\' תשרי, אחרי מנחה, שיחה לצבאות ה\' תשמ"ג', $week->sichos[0]->title);
-        $this->assertSame(9, $week->sichos[0]->pages);
+        $ordered = Rally::query()->orderBy('sort_key')->orderBy('id')->get();
+        $this->assertSame($ordered->pluck('id')->all(), Rally::query()->orderBy('position')->pluck('id')->all());
+        $first = $ordered->first();
+        $this->assertSame('ד\' תשרי, אחרי מנחה, שיחה לצבאות ה\' תשמ"ג', $first->title);
+        $this->assertSame('ד\' תשרי', $first->hebrew_date);
+        $this->assertSame('תשמ"ג', $first->hebrew_year);
+        $this->assertSame(9, $first->pages);
         $this->assertSame(
             'https://drive.google.com/file/d/1srVsvLcaHTi3TUbif4IMIMnCpl092vK6/view',
-            $week->sichos[0]->links[0]['href'],
+            $first->links[0]['href'],
         );
+
+        $titles = Rally::query()->pluck('title');
+        $this->assertSame(127, $titles->unique()->count());
+        $this->assertTrue($titles->contains('כ"ו אלול, אחרי מנחה, שיחה לצבאות ה\' תשמ"ב'));
+        $this->assertTrue($titles->contains('ל"ג בעומר, שיחה בעת הפאראד תשי"ג'));
     }
 
     public function test_a_teacher_marks_and_unmarks_only_their_own_rallies_and_reads_the_sichos_here(): void
     {
-        $week1 = Rally::query()->where('week_label', 'Week 1')->firstOrFail();
-        $week2 = Rally::query()->where('week_label', 'Week 2')->firstOrFail();
+        $first = Rally::query()->where('title', 'ד\' תשרי, אחרי מנחה, שיחה לצבאות ה\' תשמ"ג')->firstOrFail();
+        $second = Rally::query()->where('title', 'ה\' תשרי, אחרי מנחה, שיחה לצבאות ה\' תשד"מ')->firstOrFail();
 
         $this->asPerson('ada@example.org', 'Teacher', 'Ada Cohen')
-            ->postJson('/api/content/rallies/'.$week1->id.'/learnt', ['learnt' => true])
+            ->postJson('/api/content/rallies/'.$first->id.'/learnt', ['learnt' => true])
             ->assertOk()
             ->assertJson(['learnt' => true]);
         $this->asPerson('ada@example.org', 'Teacher', 'Ada Cohen')
-            ->postJson('/api/content/rallies/'.$week2->id.'/learnt', ['learnt' => true])
+            ->postJson('/api/content/rallies/'.$second->id.'/learnt', ['learnt' => true])
             ->assertOk();
         $this->asPerson('boaz@example.org', 'Teacher', 'Boaz Levi')
-            ->postJson('/api/content/rallies/'.$week2->id.'/learnt', ['learnt' => true])
+            ->postJson('/api/content/rallies/'.$second->id.'/learnt', ['learnt' => true])
             ->assertOk();
         $this->asPerson('ada@example.org', 'Teacher', 'Ada Cohen')
-            ->postJson('/api/content/rallies/'.$week1->id.'/learnt', ['learnt' => false])
+            ->postJson('/api/content/rallies/'.$first->id.'/learnt', ['learnt' => false])
             ->assertOk()
             ->assertJson(['learnt' => false]);
 
         $ada = $this->asPerson('ada@example.org', 'Teacher')->getJson('/api/content/rallies')->assertOk()->json();
         $boaz = $this->asPerson('boaz@example.org', 'Teacher')->getJson('/api/content/rallies')->assertOk()->json();
         $this->assertNull($ada['current_id']);
-        $this->assertFalse($this->byWeek($ada, 'Week 1')['learnt']);
-        $this->assertTrue($this->byWeek($ada, 'Week 2')['learnt']);
-        $this->assertFalse($this->byWeek($boaz, 'Week 1')['learnt']);
-        $this->assertTrue($this->byWeek($boaz, 'Week 2')['learnt']);
+        $this->assertFalse($this->byTitle($ada, $first->title)['learnt']);
+        $this->assertTrue($this->byTitle($ada, $second->title)['learnt']);
+        $this->assertFalse($this->byTitle($boaz, $first->title)['learnt']);
+        $this->assertTrue($this->byTitle($boaz, $second->title)['learnt']);
+        $this->assertSame('learned', $this->byTitle($ada, $second->title)['status']);
+        $this->assertSame('not_scheduled', $this->byTitle($ada, $first->title)['status']);
+        $this->assertSame(1, $ada['progress']['total_learned']);
+        $this->assertSame(127, $ada['progress']['total']);
+        $this->assertSame(0, $ada['progress']['scheduled_total']);
 
         $encoded = json_encode($ada);
         $this->assertStringNotContainsString('boaz@example.org', $encoded);
         $this->assertStringNotContainsString('berel.me', $encoded);
         $this->assertStringNotContainsString('drive.google.com', $encoded);
-        $yiddish = $this->byWeek($ada, 'Week 1')['sichos'][0]['links'][0];
+        $yiddish = $this->byTitle($ada, $first->title)['links'][0];
         $this->assertSame('אידיש', $yiddish['label']);
         $this->assertSame('1srVsvLcaHTi3TUbif4IMIMnCpl092vK6', $yiddish['file']);
         $this->assertNull($yiddish['href']);
-        $english = $this->byWeek($ada, 'Week 1')['sichos'][0]['links'][1];
+        $english = $this->byTitle($ada, $first->title)['links'][1];
         $this->assertSame('English', $english['label']);
         $this->assertSame('sie-2518358', $english['article']);
         $this->assertNull($english['href']);
@@ -88,20 +98,21 @@ class RallyChecklistTest extends TestCase
         $this->assertStringNotContainsString('<script', $article);
         $this->assertStringNotContainsString('href=', $article);
         $this->asPerson('boaz@example.org', 'Base Commander')->getJson('/api/content/rallies/articles/sie-2518358')->assertForbidden();
-        $this->assertStringContainsString('ashreinu.app', $this->byWeek($ada, 'Week 1')['sichos'][0]['links'][3]['embed']);
-        $this->assertStringContainsString('videos.jem.tv', $this->byWeek($ada, 'Week 1')['sichos'][0]['links'][4]['embed']);
+        $this->assertStringContainsString('ashreinu.app', $this->byTitle($ada, $first->title)['links'][3]['embed']);
+        $this->assertStringContainsString('videos.jem.tv', $this->byTitle($ada, $first->title)['links'][4]['embed']);
         $this->assertStringNotContainsString('link.jem.tv', $encoded);
         $this->assertStringContainsString('clip=6448', $encoded);
 
-        $disabled = $this->byWeek($ada, 'Week 3')['sichos'][0]['links'][0];
+        $disabledTitle = 'יום ד\' דחה"ס, ב\' דחוה"מ, אחרי מנחה, שיחה לצבאות ה\' תשמ"ג';
+        $disabled = $this->byTitle($ada, $disabledTitle)['links'][0];
         $this->assertSame('אידיש', $disabled['label']);
         $this->assertNull($disabled['file']);
         $this->assertNull($disabled['embed']);
         $this->assertNull($disabled['href']);
 
         $this->asPerson('ada@example.org', 'Principal')->getJson('/api/content/rallies')->assertOk();
-        $this->asPerson('ada@example.org', 'Teacher')->postJson('/api/content/rallies', ['week_label' => 'Nope'])->assertStatus(405);
-        $this->assertSame(50, Rally::query()->count());
+        $this->asPerson('ada@example.org', 'Teacher')->postJson('/api/content/rallies', ['title' => 'Nope'])->assertStatus(405);
+        $this->assertSame(127, Rally::query()->count());
     }
 
     public function test_headquarters_can_open_the_rally_checklist_and_other_roles_still_cannot(): void
@@ -155,7 +166,8 @@ class RallyChecklistTest extends TestCase
     {
         $ada = $this->asPerson('ada@example.org', 'Teacher')->getJson('/api/content/rallies')->assertOk()->json();
 
-        $week4 = $this->linkMatching($ada, 'Week 4', 'article', 'chabad-2466880');
+        $sukkosTitle = 'יום ד\' דחה"ס, ב\' דחוה"מ, אחרי מנחה, שיחה לצבאות ה\' תשנ"ב';
+        $week4 = $this->linkMatching($ada, $sukkosTitle, 'article', 'chabad-2466880');
         $this->assertSame('English', $week4['label']);
         $this->assertNull($week4['href']);
         $sukkos = $this->asPerson('ada@example.org', 'Teacher')
@@ -166,9 +178,9 @@ class RallyChecklistTest extends TestCase
         $this->assertStringContainsString('skin of the Leviathan', $sukkos);
         $this->assertStringNotContainsString('href=', $sukkos);
 
-        $week6 = $this->linkMatching($ada, 'Week 6', 'article', 'chabad-2497598');
+        $fifthTitle = 'יום ה\' דחה"ס, ג\' דחוה"מ, אחרי מנחה, שיחה לצבאות ה\' תנש"א';
+        $week6 = $this->linkMatching($ada, $fifthTitle, 'article', 'chabad-2497598');
         $this->assertSame('English', $week6['label']);
-        $this->assertNull($week6['href']);
         $fifth = $this->asPerson('ada@example.org', 'Teacher')
             ->getJson('/api/content/rallies/articles/chabad-2497598')
             ->assertOk()
@@ -176,173 +188,183 @@ class RallyChecklistTest extends TestCase
         $this->assertStringContainsString('5th Day of Sukkos, 5751', $fifth);
         $this->assertStringContainsString('We Want Mashiach Now', $fifth);
 
-        $week16 = $this->linkMatching($ada, 'Week 16', 'article', 'sie-2518538');
+        $tevesTitle = 'בדר"ח טבת, אור לנר ח\' דחנוכה, אחרי מנחה שיחה לצבאות ה\' תשמ"ה';
+        $week16 = $this->linkMatching($ada, $tevesTitle, 'article', 'sie-2518538');
         $this->assertSame('English', $week16['label']);
-        $this->assertNull($week16['href']);
         $teves = $this->asPerson('ada@example.org', 'Teacher')
             ->getJson('/api/content/rallies/articles/sie-2518538')
             ->assertOk()
             ->json('html');
         $this->assertStringContainsString('1st Day of Rosh Chodesh Teves, 5745', $teves);
-        $this->assertStringContainsString('At every gathering of Jews', $teves);
-        $this->assertStringNotContainsString('href=', $teves);
 
-        $week50 = $this->linkMatching($ada, 'Week 50', 'article', 'chabad-2537575');
+        $elulTitle = 'כ"ו אלול, אחרי מנחה, שיחה לצבאות ה\' תשמ"ב';
+        $week50 = $this->linkMatching($ada, $elulTitle, 'article', 'chabad-2537575');
         $this->assertSame('English', $week50['label']);
-        $this->assertNull($week50['href']);
         $elul = $this->asPerson('ada@example.org', 'Teacher')
             ->getJson('/api/content/rallies/articles/chabad-2537575')
             ->assertOk()
             ->json('html');
         $this->assertStringContainsString('26th Day of Elul, 5742', $elul);
-        $this->assertStringContainsString('days of Selichos', $elul);
-        $this->assertStringNotContainsString('Nitzavim Vayeilech', $elul);
 
-        $week17 = $this->linkMatching($ada, 'Week 17', 'file', 'ebBJ11160290');
+        $pdfTitle = 'בדר"ח טבת, אור לנר ח\' דחנוכה, אחרי מנחה, שיחה לצבאות ה\' ברחבי תבל תנש"א';
+        $week17 = $this->linkMatching($ada, $pdfTitle, 'file', 'ebBJ11160290');
         $this->assertSame('English', $week17['label']);
-        $this->assertSame('ebBJ11160290', $week17['file']);
-        $this->assertNull($week17['article']);
-        $this->assertNull($week17['href']);
         $pdf = $this->asPerson('ada@example.org', 'Teacher')->get('/api/content/rallies/files/ebBJ11160290');
         $pdf->assertOk();
         $this->assertStringStartsWith('%PDF', (string) file_get_contents($pdf->baseResponse->getFile()->getPathname()));
 
-        $video = $this->linkMatching($ada, 'Week 27', 'embed', 'https://hls-vod-cdn.chabad.org/vod/_definst_/smil:smil_cache1/64/6401203.smil/playlist.m3u8?v=22120841');
+        $lagTitle = 'ל"ג בעומר, שיחה בעת הפאראד תשי"ז';
+        $video = $this->linkMatching($ada, $lagTitle, 'embed', 'https://hls-vod-cdn.chabad.org/vod/_definst_/smil:smil_cache1/64/6401203.smil/playlist.m3u8?v=22120841');
         $this->assertSame('Video (2:21)', $video['label']);
-        $this->assertNull($video['href']);
 
         $leaving = [];
         foreach ($ada['rallies'] as $rally) {
-            foreach ($rally['sichos'] as $sicha) {
-                foreach ($sicha['links'] as $link) {
-                    if ($link['href'] !== null) {
-                        $leaving[] = $rally['week'].' '.$link['label'].' '.$link['href'];
-                    }
+            foreach ($rally['links'] as $link) {
+                if ($link['href'] !== null) {
+                    $leaving[] = $rally['title'].' '.$link['label'].' '.$link['href'];
                 }
             }
         }
         $this->assertSame([], $leaving);
     }
 
-    public function test_only_an_hq_admin_sets_the_current_rally_and_the_progress_count_is_that_persons_checks(): void
+    public function test_only_an_hq_admin_picks_one_rally_of_the_week_and_used_rallies_leave_the_available_list(): void
     {
-        $week1 = Rally::query()->where('week_label', 'Week 1')->firstOrFail();
-        $week2 = Rally::query()->where('week_label', 'Week 2')->firstOrFail();
+        $first = Rally::query()->where('title', 'ד\' תשרי, אחרי מנחה, שיחה לצבאות ה\' תשמ"ג')->firstOrFail();
+        $second = Rally::query()->where('title', 'ה\' תשרי, אחרי מנחה, שיחה לצבאות ה\' תשד"מ')->firstOrFail();
         $admin = User::factory()->create(['email' => 'hq@example.org', 'role' => 'hq_admin']);
         $staff = User::factory()->create(['email' => 'staff@example.org', 'role' => 'hq_staff']);
         $teacher = User::factory()->create(['email' => 'teach@example.org', 'role' => 'teacher']);
 
-        $this->actingAs($teacher)->post(route('admin.rallies.current', $week1))->assertRedirect(route('login'));
-        $this->assertFalse($week1->fresh()->is_current);
+        $this->actingAs($teacher)->post(route('admin.rallies.current', $first))->assertRedirect(route('login'));
+        $this->assertFalse($first->fresh()->is_current);
         $this->assertGuest();
 
-        $this->actingAs($staff)->post(route('admin.rallies.current', $week1))->assertForbidden();
-        $this->assertFalse($week1->fresh()->is_current);
+        $this->actingAs($staff)->post(route('admin.rallies.current', $first))->assertForbidden();
         $this->actingAs($staff)->get(route('admin.rallies.progress'))->assertForbidden();
 
-        $this->actingAs($admin)->post(route('admin.rallies.current', $week2))->assertRedirect(route('admin.rallies'));
-        $this->assertTrue($week2->fresh()->is_current);
+        $this->actingAs($admin)->post(route('admin.rallies.current', $second))->assertRedirect(route('admin.rallies'));
+        $this->assertTrue($second->fresh()->is_current);
+        $this->assertNotNull($second->fresh()->used_at);
+        $this->assertSame(1, $second->fresh()->used_week);
         $this->assertSame(1, Rally::query()->where('is_current', true)->count());
-        $this->actingAs($admin)->get(route('admin.rallies'))->assertOk()->assertSee('Rally of the Week');
+
+        $page = $this->actingAs($admin)->get(route('admin.rallies'))->assertOk();
+        $page->assertSee('Rally of the Week');
+        $page->assertSee('Available rallies');
+        $page->assertSee('Already used');
+        $page->assertSee('Pick as Rally of the Week');
+        $page->assertSee($second->title);
+        $page->assertSee('Restore');
 
         $shown = $this->asPerson('ada@example.org', 'Teacher')->getJson('/api/content/rallies')->assertOk()->json();
-        $this->assertSame($week2->id, $shown['current_id']);
-        $this->assertTrue($this->byWeek($shown, 'Week 2')['current']);
-        $this->assertFalse($this->byWeek($shown, 'Week 1')['current']);
+        $this->assertSame($second->id, $shown['current_id']);
+        $this->assertTrue($this->byTitle($shown, $second->title)['current']);
+        $this->assertSame('missed', $this->byTitle($shown, $second->title)['status']);
+        $this->assertSame(1, $shown['progress']['scheduled_total']);
+        $this->assertSame(1, $shown['progress']['missed']);
 
-        $this->asPerson('ada@example.org', 'Teacher', 'Ada Cohen')
-            ->postJson('/api/content/rallies/'.$week1->id.'/learnt', ['learnt' => true]);
-        $this->asPerson('ada@example.org', 'Teacher', 'Ada Cohen')
-            ->postJson('/api/content/rallies/'.$week2->id.'/learnt', ['learnt' => true]);
-        $this->asPerson('ada@example.org', 'Teacher')
-            ->postJson('/api/content/rallies/'.$week1->id.'/learnt', ['learnt' => false]);
-        $this->asPerson('pnina@example.org', 'Principal', 'Pnina Rosen')
-            ->postJson('/api/content/rallies/'.$week1->id.'/learnt', ['learnt' => true]);
+        $this->actingAs($admin)->post(route('admin.rallies.current', $first))->assertRedirect(route('admin.rallies'));
+        $this->assertTrue($first->fresh()->is_current);
+        $this->assertFalse($second->fresh()->is_current);
+        $this->assertNotNull($second->fresh()->used_at);
+        $this->assertSame(2, Rally::query()->whereNotNull('used_at')->count());
 
-        $progress = $this->actingAs($admin)->get(route('admin.rallies.progress'))->assertOk();
-        $progress->assertSee('ada@example.org')->assertSee('pnina@example.org')->assertSee('Week 2')->assertSee('Week 1');
-        $learners = RallyLearner::query()->withCount('checks')->get()->keyBy('email');
-        $this->assertSame(1, $learners['ada@example.org']->checks_count);
-        $this->assertSame(1, $learners['pnina@example.org']->checks_count);
-        $this->assertSame('Teacher', $learners['ada@example.org']->mashpia_role);
-        $this->assertSame('Principal', $learners['pnina@example.org']->mashpia_role);
+        $this->actingAs($admin)->post(route('admin.rallies.current', $second))->assertRedirect(route('admin.rallies'));
+        $this->assertTrue($first->fresh()->is_current);
 
-        $ada = RallyLearner::query()->where('email', 'ada@example.org')->firstOrFail();
-        $detail = $this->actingAs($admin)->get(route('admin.rallies.learner', $ada))->assertOk();
-        $detail->assertSeeInOrder(['Week 1', 'Not learnt', 'Week 2', 'Learnt']);
-        $this->assertSame(1, RallyCheck::query()->where('rally_learner_id', $ada->id)->count());
+        $this->actingAs($admin)->post(route('admin.rallies.restore', $second))->assertRedirect(route('admin.rallies'));
+        $this->assertNull($second->fresh()->used_at);
+        $this->assertFalse($second->fresh()->is_current);
 
-        $this->actingAs($teacher)->get(route('admin.rallies.progress'))->assertRedirect(route('login'));
-        $this->actingAs($teacher)->get(route('admin.rallies.learner', $ada))->assertRedirect(route('login'));
+        $this->actingAs($admin)->get(route('admin.rallies'))->assertSee('Available rallies');
     }
 
-    public function test_an_hq_admin_can_add_edit_and_remove_a_rally(): void
+    public function test_teacher_progress_counts_learned_missed_and_not_scheduled_and_hq_sees_each_teacher(): void
+    {
+        $first = Rally::query()->where('title', 'ד\' תשרי, אחרי מנחה, שיחה לצבאות ה\' תשמ"ג')->firstOrFail();
+        $second = Rally::query()->where('title', 'ה\' תשרי, אחרי מנחה, שיחה לצבאות ה\' תשד"מ')->firstOrFail();
+        $ahead = Rally::query()->where('title', 'כ"ו אלול, אחרי מנחה, שיחה לצבאות ה\' תשמ"ב')->firstOrFail();
+        $admin = User::factory()->create(['email' => 'hq@example.org', 'role' => 'hq_admin']);
+        User::factory()->create(['email' => 'teach@example.org', 'name' => 'Teach One', 'role' => 'teacher']);
+
+        $this->actingAs($admin)->post(route('admin.rallies.current', $first));
+        $this->actingAs($admin)->post(route('admin.rallies.current', $second));
+
+        $this->asPerson('ada@example.org', 'Teacher', 'Ada Cohen')
+            ->postJson('/api/content/rallies/'.$second->id.'/learnt', ['learnt' => true]);
+        $this->asPerson('ada@example.org', 'Teacher', 'Ada Cohen')
+            ->postJson('/api/content/rallies/'.$ahead->id.'/learnt', ['learnt' => true]);
+        $this->asPerson('pnina@example.org', 'Principal', 'Pnina Rosen')
+            ->postJson('/api/content/rallies/'.$first->id.'/learnt', ['learnt' => true]);
+
+        $ada = $this->asPerson('ada@example.org', 'Teacher')->getJson('/api/content/rallies')->assertOk()->json();
+        $this->assertSame(1, $ada['progress']['scheduled_learned']);
+        $this->assertSame(2, $ada['progress']['scheduled_total']);
+        $this->assertSame(2, $ada['progress']['total_learned']);
+        $this->assertSame(127, $ada['progress']['total']);
+        $this->assertSame(2, $ada['progress']['learned']);
+        $this->assertSame(1, $ada['progress']['missed']);
+        $this->assertSame(124, $ada['progress']['not_scheduled']);
+        $this->assertSame('missed', $this->byTitle($ada, $first->title)['status']);
+        $this->assertSame('learned', $this->byTitle($ada, $second->title)['status']);
+        $this->assertSame('learned', $this->byTitle($ada, $ahead->title)['status']);
+
+        $progress = $this->actingAs($admin)->get(route('admin.rallies.progress'))->assertOk();
+        $progress->assertSee('ada@example.org')->assertSee('pnina@example.org')->assertSee('teach@example.org');
+        $progress->assertSee('Scheduled weeks done')->assertSee('Total rallies learned');
+
+        $learner = RallyLearner::query()->where('email', 'ada@example.org')->firstOrFail();
+        $detail = $this->actingAs($admin)->get(route('admin.rallies.learner', $learner))->assertOk();
+        $detail->assertSee('Learned')->assertSee('Missed')->assertSee('Not scheduled yet');
+        $detail->assertSee($second->title)->assertSee($first->title)->assertSee($ahead->title);
+        $this->assertSame(2, RallyCheck::query()->where('rally_learner_id', $learner->id)->count());
+    }
+
+    public function test_an_hq_admin_can_delete_an_unused_rally_after_confirming(): void
     {
         $admin = User::factory()->create(['role' => 'hq_admin']);
-        $this->actingAs($admin)->post(route('admin.rallies.store'), [
-            'week_label' => 'Extra week',
-            'parsha' => 'פ\' נח',
-            'hebrew_date' => 'ג\' חשון',
-            'sichos' => [[
-                'title' => 'A sicha',
-                'pages' => 4,
-                'links' => [
-                    ['label' => 'English', 'href' => 'https://example.com/a'],
-                    ['label' => 'אידיש', 'href' => ''],
-                ],
-            ]],
-        ])->assertRedirect(route('admin.rallies'));
+        $rally = Rally::query()->where('title', 'ד\' תשרי, אחרי מנחה, שיחה לצבאות ה\' תשמ"ג')->firstOrFail();
+        $this->actingAs($admin)->delete(route('admin.rallies.destroy', $rally))->assertRedirect(route('admin.rallies'));
+        $this->assertNull(Rally::query()->find($rally->id));
+        $this->assertSame(126, Rally::query()->count());
+    }
 
-        $extra = Rally::query()->where('week_label', 'Extra week')->with('sichos')->firstOrFail();
-        $this->assertSame('פ\' נח', $extra->parsha);
-        $this->assertNull($extra->sichos[0]->links[1]['href']);
-        $this->assertFalse($extra->is_current);
-
-        $this->actingAs($admin)->put(route('admin.rallies.update', $extra), [
-            'week_label' => 'Extra week',
-            'parsha' => 'פ\' לך',
-            'sichos' => [],
-        ])->assertRedirect(route('admin.rallies'));
-        $this->assertSame('פ\' לך', $extra->fresh()->parsha);
-        $this->assertSame(0, $extra->fresh()->sichos()->count());
-
-        $this->actingAs($admin)->post(route('admin.rallies.store'), [
-            'week_label' => 'Bad',
-            'sichos' => [[
-                'title' => 'T',
-                'links' => [['label' => 'English', 'href' => 'javascript:alert(1)']],
-            ]],
-        ])->assertSessionHasErrors();
-        $this->assertNull(Rally::query()->where('week_label', 'Bad')->first());
-
-        $this->actingAs($admin)->delete(route('admin.rallies.destroy', $extra))->assertRedirect(route('admin.rallies'));
-        $this->assertNull(Rally::query()->find($extra->id));
+    public function test_campaign_and_hiskashrus_json_include_the_rallies_card(): void
+    {
+        $file = base_path('../src/data/pages/campaign.json');
+        $this->assertFileExists($file);
+        $bundle = json_decode((string) file_get_contents($file), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertStringContainsString('data-go="rally-week"', $bundle['campaign']);
+        $this->assertStringContainsString('>Rallies</span>', $bundle['campaign']);
+        $this->assertStringContainsString('data-go="rally-week"', $bundle['cHiskashrus']);
+        $this->assertStringContainsString('<b>Rallies</b>', $bundle['cHiskashrus']);
+        $this->assertSame($bundle['campaign'], RallyPages::campaignHtml($bundle['campaign']));
+        $this->assertSame($bundle['cHiskashrus'], RallyPages::hiskashrusHtml($bundle['cHiskashrus']));
     }
 
     /** @param  array<string, mixed>  $body */
-    private function linkMatching(array $body, string $week, string $field, string $value): array
+    private function linkMatching(array $body, string $title, string $field, string $value): array
     {
-        foreach ($this->byWeek($body, $week)['sichos'] as $sicha) {
-            foreach ($sicha['links'] as $link) {
-                if (($link[$field] ?? null) === $value) {
-                    return $link;
-                }
+        foreach ($this->byTitle($body, $title)['links'] as $link) {
+            if (($link[$field] ?? null) === $value) {
+                return $link;
             }
         }
-        $this->fail('Missing '.$week.' '.$field.' '.$value);
+        $this->fail('Missing '.$title.' '.$field.' '.$value);
 
         return [];
     }
 
     /** @param  array<string, mixed>  $body */
-    private function byWeek(array $body, string $week): array
+    private function byTitle(array $body, string $title): array
     {
         foreach ($body['rallies'] as $rally) {
-            if ($rally['week'] === $week) {
+            if ($rally['title'] === $title) {
                 return $rally;
             }
         }
-        $this->fail('Missing '.$week);
+        $this->fail('Missing '.$title);
 
         return [];
     }

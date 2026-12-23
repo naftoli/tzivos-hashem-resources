@@ -34,24 +34,37 @@ assert.equal(languagePackFrom(null, 3), null);
 
 const rallies = ralliesFrom({
   current_id: 2,
+  progress: {
+    scheduled_learned: 0,
+    scheduled_total: 1,
+    total_learned: 0,
+    total: 1,
+    learned: 0,
+    missed: 1,
+    not_scheduled: 0,
+  },
   rallies: [{
     id: 2,
-    week: 'Week 1',
-    parsha: 'פ\' וילך',
-    date: 'ה\' תשרי',
+    title: 'ד\' תשרי, אחרי מנחה, שיחה לצבאות ה\' תשמ"ג',
+    date: 'ד\' תשרי',
+    year: 'תשמ"ג',
     current: true,
+    used: true,
     learnt: false,
-    sichos: [{ title: 'A sicha', pages: 9, links: [
+    status: 'missed',
+    pages: 9,
+    links: [
       { label: 'אידיש', file: 'abc', embed: null, href: null, article: null },
       { label: 'English', file: null, embed: null, href: 'https://www.sie.org/a' },
       { label: 'Audio (1:00)', file: null, embed: 'http://evil.example/a', href: null },
-    ] }],
+    ],
   }],
 });
 assert.equal(rallies?.currentId, 2);
-assert.equal(rallies?.rallies[0].sichos[0].links[0].file, 'abc');
-assert.equal(rallies?.rallies[0].sichos[0].links[1].href, 'https://www.sie.org/a');
-assert.equal(rallies?.rallies[0].sichos[0].links[2].embed, null);
+assert.equal(rallies?.rallies[0].links[0].file, 'abc');
+assert.equal(rallies?.rallies[0].links[1].href, 'https://www.sie.org/a');
+assert.equal(rallies?.rallies[0].links[2].embed, null);
+assert.equal(rallies?.progress.missed, 1);
 assert.equal(ralliesFrom({ rallies: [{ id: 'nope' }] }), null);
 assert.equal(ralliesFrom(null), null);
 

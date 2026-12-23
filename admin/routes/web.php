@@ -91,14 +91,11 @@ Route::middleware('auth')->group(function () {
             Route::get('/admin/stats.csv', [StatsController::class, 'csv'])->name('admin.stats.csv');
             // Rally of the Week, the rally list, and each teacher's checks. HQ admin only.
             Route::get('/admin/rallies', [RallyController::class, 'index'])->name('admin.rallies');
-            Route::get('/admin/rallies/create', [RallyController::class, 'create'])->name('admin.rallies.create');
-            Route::post('/admin/rallies', [RallyController::class, 'store'])->name('admin.rallies.store');
             Route::get('/admin/rallies/progress', [RallyController::class, 'progress'])->name('admin.rallies.progress');
             Route::get('/admin/rallies/progress/{learner}', [RallyController::class, 'learner'])->whereNumber('learner')->name('admin.rallies.learner');
-            Route::get('/admin/rallies/{rally}/edit', [RallyController::class, 'edit'])->whereNumber('rally')->name('admin.rallies.edit');
-            Route::put('/admin/rallies/{rally}', [RallyController::class, 'update'])->whereNumber('rally')->name('admin.rallies.update');
             Route::delete('/admin/rallies/{rally}', [RallyController::class, 'destroy'])->whereNumber('rally')->name('admin.rallies.destroy');
             Route::post('/admin/rallies/{rally}/current', [RallyController::class, 'current'])->whereNumber('rally')->name('admin.rallies.current');
+            Route::post('/admin/rallies/{rally}/restore', [RallyController::class, 'restore'])->whereNumber('rally')->name('admin.rallies.restore');
         });
 
         Route::middleware('role:hq_admin,hq_staff')->group(function () {
