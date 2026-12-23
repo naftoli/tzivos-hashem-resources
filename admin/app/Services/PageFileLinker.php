@@ -4,6 +4,9 @@ namespace App\Services;
 
 use App\Models\PageBlock;
 use App\Models\Upload;
+use App\Support\DateCampaignPages;
+use App\Support\FileCards;
+use App\Support\FileOpen;
 use App\Support\SiteApi;
 use Illuminate\Support\Collection;
 
@@ -43,6 +46,62 @@ class PageFileLinker
     }
 
     /**
+     * Take out links to uploaded files this person may not open. The other links keep the address they have,
+     * so a matching page can still tell which file each one is.
+     *
+     * @param Collection<int, Upload> $uploads
+     */
+    public function withoutHidden(string $html, Collection $uploads, string $role): string
+    {
+        [$byKey, $byName] = $this->index($uploads);
+        $byId = $uploads->keyBy('id');
+
+        return preg_replace_callback(
+            '/<a\b[^>]*?\shref=(["\'])([^"\']+)\1[^>]*>.*?<\/a>/is',
+            function (array $m) use ($byKey, $byName, $byId, $role) {
+                if (preg_match('/[?&](?:amp;)?file=(\d+)/', $m[2], $id)) {
+                    $upload = $byId->get((int) $id[1]);
+
+                    return $upload && $upload->visibleToRole($role) ? $m[0] : '';
+                }
+                $upload = $this->match($byKey, $byName, $m[2]);
+
+                return $upload && ! $upload->visibleToRole($role) ? '' : $m[0];
+            },
+            $html
+        ) ?? $html;
+    }
+
+    /** Card previews drawn from a site path use the uploaded copy of that file when there is one. @param Collection<int, Upload> $uploads */
+    public function linkPreviews(string $html, Collection $uploads): string
+    {
+        return preg_replace_callback('/\bdata-pdf-preview="([^"]+)"/', function (array $m) use ($uploads) {
+            $upload = $this->uploadFor($m[1], $uploads);
+
+            return $upload ? 'data-pdf-preview="'.e(SiteApi::file($upload->id)).'"' : $m[0];
+        }, $html) ?? $html;
+    }
+
+    /**
+     * Files a shared card on this page already stands for (its data-pdf path), so they are not added a second time.
+     *
+     * @param  Collection<int, Upload>  $uploads
+     * @return array<int, true>
+     */
+    private function onCards(string $html, Collection $uploads): array
+    {
+        $ids = [];
+        preg_match_all('/<button class="card"[^>]*\bdata-pdf="([^"]+)"/', $html, $all);
+        foreach (array_unique($all[1]) as $path) {
+            if ($upload = $this->uploadFor($path, $uploads)) {
+                $ids[$upload->id] = true;
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
      * Add approved files for this page that are not already a link on it,
      * so a new upload shows up even when the page did not already have that filename.
      * Each file goes where the page already shows files of its kind, with the same markup:
@@ -57,17 +116,23 @@ class PageFileLinker
         $picUrls = [];
         $btns = '';
         $media = '';
+        $keys = DateCampaignPages::group($block->block_key);
+        $onCards = $this->onCards($html, $uploads);
         foreach ($uploads->sortBy('id') as $upload) {
             if (! $upload->isApproved() || ! $upload->visibleToRole($role)) {
                 continue;
             }
-            $keys = \App\Support\DateCampaignPages::group($block->block_key);
             $onThisPage = (int) $upload->page_block_id === (int) $block->id
                 || ($upload->page_key !== null && $upload->page_key !== '' && in_array($upload->page_key, $keys, true));
             if (! $onThisPage) {
                 continue;
             }
-            if (str_contains($html, '?file='.$upload->id)) {
+            // Not str_contains: ?file=1 is also the start of ?file=12
+            if (isset($onCards[$upload->id]) || preg_match('/[?&](?:amp;)?file='.$upload->id.'(?!\d)/', $html)) {
+                continue;
+            }
+            // A file hidden on the page it belongs to stays hidden here too
+            if (! FileOpen::allows($this, $upload, $role, false)) {
                 continue;
             }
             $url = SiteApi::file($upload->id);
@@ -112,8 +177,8 @@ class PageFileLinker
                     $btns .= $btn;
                 }
             } else {
-                $card = \App\Support\FileCards::upload($upload->id, $url, html_entity_decode($label, ENT_QUOTES | ENT_HTML5, 'UTF-8'), $kind === 'file' && str_ends_with(strtolower($upload->original_name), '.pdf') ? 'pdf' : $kind);
-                $html = \App\Support\FileCards::insert($html, $card);
+                $card = FileCards::upload($upload->id, $url, pathinfo($upload->original_name, PATHINFO_FILENAME) ?: $upload->original_name, FileCards::kindOf($upload), FileCards::extOf($upload));
+                $html = FileCards::insert($html, $card);
             }
         }
 

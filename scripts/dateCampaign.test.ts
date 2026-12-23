@@ -21,3 +21,15 @@ assert.equal(campaign.cyd_5teves.includes('i674frames'), true);
 const hachayol = date.dpToldos;
 assert.equal(hachayol.includes('cardimg'), true);
 assert.equal(/class="card[^"]*"[\s\S]*?cardimg/.test(hachayol), true);
+
+const cards = (html: string) => [...html.matchAll(/<button class="card[^>]*>[\s\S]*?<\/button>/g)].map((m) => m[0]);
+const pictures = (html: string) => new Set([...html.matchAll(/data-img="([^"]+)"/g)].map((m) => m[1].replace(/-\d+$/, '')));
+for (const [dateKey, keys] of Object.entries(DATE_TO_CAMPAIGN)) {
+  const all = new Set([dateKey, ...keys].flatMap((key) => [...pictures(date[key] ?? campaign[key])]));
+  for (const key of [dateKey, ...keys]) {
+    assert.deepEqual([...pictures(date[key] ?? campaign[key])].sort(), [...all].sort(), `${key} does not show every file of ${dateKey}`);
+  }
+  const shown = cards(date[dateKey]).map((card) => `${card.match(/data-pdf="([^"]+)"/)?.[1]}|${card.match(/class="ribbon[^>]*>([^<]*)/)?.[1]}`);
+  assert.equal(new Set(shown).size, shown.length, `${dateKey} shows a file twice`);
+  assert.equal(date[dateKey].includes('Awaiting issue'), false, `${dateKey} has files and says it is waiting`);
+}

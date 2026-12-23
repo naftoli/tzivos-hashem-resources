@@ -11,10 +11,16 @@ use App\Models\PageBlock;
  */
 class SharedPageFiles
 {
+    /** The line above the name on a card that was copied from a Date page's own card. */
+    private const COPIED_KICK = 'Yoma Depagra';
+
+    private const CARD = '/<button class="card\b[^"]*"[^>]*>.*?<\/button>/s';
+
     /**
-     * Add cards for counterpart files that this page does not already show.
+     * Add cards for the matching pages' files that this page does not already show, and take out shared
+     * cards whose file is no longer on the page it came from.
      *
-     * @param  array<string, string>  $htmlByKey  block key => html, including this page
+     * @param  array<string, string>  $htmlByKey  block key => html of the matching pages (this page may be in it too)
      */
     public static function apply(string $html, string $pageKey, array $htmlByKey): string
     {
@@ -22,17 +28,19 @@ class SharedPageFiles
         if (! DateCampaignPages::sharesFiles($pageKey)) {
             return $html;
         }
+        $sources = self::sources($pageKey, $htmlByKey);
+        $html = self::dropStale($html, $pageKey, $sources);
+        $shown = self::files($html, $pageKey);
         $cards = '';
-        foreach (DateCampaignPages::counterparts($pageKey) as $other) {
-            $source = $htmlByKey[$other] ?? '';
-            if ($source === '') {
-                continue;
-            }
-            foreach (self::files($source, $other) as $file) {
-                if (self::alreadyShown($html.$cards, $file)) {
+        foreach ($sources as $other => $source) {
+            foreach (self::files(self::dropStale($source, $other, $sources + [$pageKey => $html]), $other) as $file) {
+                if ($file['go'] === $pageKey || self::alreadyShown($html.$cards, $file) || self::sameFileIn($shown, $file)) {
                     continue;
                 }
-                $cards .= FileCards::shared($file['title'], $file['kick'], $file['img'], $file['go'], $file['pdf']);
+                $shown[] = $file;
+                $cards .= $file['upload'] > 0
+                    ? FileCards::upload($file['upload'], $file['pdf'], $file['title'], 'pdf')
+                    : FileCards::shared($file['title'], $file['kick'], $file['img'], $file['go'], $file['pdf']);
             }
         }
 
@@ -96,8 +104,9 @@ class SharedPageFiles
             }
         }
 
-        // Empty placeholders on other Date pages (Yom Tov and any leftover empty-card)
-        PageBlock::query()->where('html', 'like', '%empty-card%')->orderBy('id')->each(function (PageBlock $block) {
+        // Empty placeholders on other Date pages (Yom Tov and any leftover empty-card).
+        // By id: each fixed page leaves this query, so paging by offset would jump over some.
+        PageBlock::query()->where('html', 'like', '%empty-card%')->eachById(function (PageBlock $block) {
             $next = EmptyCards::strip($block->html);
             if ($next !== $block->html) {
                 $block->update(['html' => $next]);
@@ -106,126 +115,135 @@ class SharedPageFiles
     }
 
     /**
-     * Pictures and PDFs on a Yoma Depagra page.
+     * Pictures, PDFs and other files on a Yoma Depagra page.
      *
-     * @return list<array{title:string, kick:string, img:string, pdf:string, go:string}>
+     * @return list<array{title:string, kick:string, img:string, pdf:string, go:string, upload:int}>
      */
     public static function files(string $html, string $pageKey): array
     {
         $out = [];
         $seen = [];
-        $heading = preg_match('/<h2>(.*?)<\/h2>/s', $html, $h) ? trim(html_entity_decode(strip_tags($h[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8')) : '';
-        preg_match_all('/<img\b[^>]*\bdata-img="([^"]+)"[^>]*>/i', $html, $imgs, PREG_SET_ORDER);
+        $heading = self::text(preg_match('/<h2[^>]*>(.*?)<\/h2>/s', $html, $h) ? $h[1] : '');
+        // Resource cards first (for example 5 Teves on the Date page): a picture on a card opens what the card opens
+        preg_match_all(self::CARD, $html, $cards);
+        foreach ($cards[0] as $card) {
+            $go = self::attr($card, 'data-go');
+            if ($go === '' || $go === $pageKey || str_contains($card, 'data-box=')) {
+                continue;   // boxes are shared on their own
+            }
+            $img = self::attr($card, 'data-img');
+            $pdf = self::attr($card, 'data-pdf');
+            $id = $img !== '' ? 'img:'.$img : 'go:'.$go.'|'.$pdf;
+            if (isset($seen[$id])) {
+                continue;
+            }
+            $seen[$id] = true;
+            if ($pdf !== '') {
+                $seen['pdf:'.$pdf] = true;
+            }
+            $title = self::cardTitle($card);
+            $out[] = [
+                'title' => $title !== '' ? $title : $go,
+                'kick' => self::isGroupKey($pageKey, $go) ? self::kick($card) : self::COPIED_KICK,
+                'img' => $img,
+                'pdf' => $pdf,
+                'go' => $go,
+                'upload' => 0,
+            ];
+        }
+        preg_match_all('/<img\b[^>]*\bdata-img="([^"]+)"[^>]*>/i', $html, $imgs, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
         foreach ($imgs as $m) {
-            $img = $m[1];
+            $img = $m[1][0];
             if (isset($seen['img:'.$img])) {
                 continue;
             }
             $seen['img:'.$img] = true;
-            $alt = preg_match('/\balt="([^"]*)"/', $m[0], $a) ? html_entity_decode($a[1], ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
+            $alt = self::text(self::attr($m[0][0], 'alt'));
             $kind = str_starts_with($img, 'ydc') ? 'Comic' : (str_starts_with($img, 'ydt') ? 'Timeline' : 'File');
-            $pdf = self::pdfNear($html, $m[0]);
+            $pdf = self::pdfAfter($html, $m[0][1] + strlen($m[0][0]));
+            if ($pdf !== '') {
+                $seen['pdf:'.$pdf] = true;
+            }
             $out[] = [
                 'title' => $alt !== '' ? $alt : $kind,
                 'kick' => ($heading !== '' ? $heading.' · ' : 'Yoma Depagra · ').$kind,
                 'img' => $img,
                 'pdf' => $pdf,
                 'go' => $pageKey,
+                'upload' => 0,
             ];
         }
-        preg_match_all('/<a\b[^>]*\shref=(["\'])([^"\']+\.pdf)\1[^>]*>/i', $html, $pdfs, PREG_SET_ORDER);
-        foreach ($pdfs as $m) {
-            $pdf = html_entity_decode($m[2], ENT_QUOTES);
-            if (isset($seen['pdf:'.$pdf]) || self::pdfAlreadyListed($out, $pdf)) {
+        foreach (PageFiles::list($html) as $f) {
+            if ($f['kind'] !== 'file') {
                 continue;
             }
-            $seen['pdf:'.$pdf] = true;
+            $path = html_entity_decode(substr($f['ref'], 5), ENT_QUOTES);
+            if (isset($seen['pdf:'.$path])) {
+                continue;
+            }
+            $seen['pdf:'.$path] = true;
+            $ext = strtoupper(pathinfo($f['path'], PATHINFO_EXTENSION));
             $out[] = [
-                'title' => pathinfo($pdf, PATHINFO_FILENAME) ?: 'PDF',
-                'kick' => 'Yoma Depagra · PDF',
+                'title' => pathinfo($f['path'], PATHINFO_FILENAME) ?: $ext,
+                'kick' => 'Yoma Depagra · '.$ext,
                 'img' => '',
-                'pdf' => $pdf,
+                'pdf' => $path,
                 'go' => $pageKey,
+                'upload' => 0,
             ];
         }
         // Uploaded file cards stored on the page
         preg_match_all('/<a\b[^>]*\b(?:file-card|boxfile)\b[^>]*\bdata-upload="(\d+)"[^>]*>.*?<\/a>/s', $html, $uploads, PREG_SET_ORDER);
         foreach ($uploads as $m) {
-            $id = $m[1];
-            if (isset($seen['upload:'.$id])) {
+            if (isset($seen['upload:'.$m[1]])) {
                 continue;
             }
-            $seen['upload:'.$id] = true;
-            $href = preg_match('/\bhref="([^"]+)"/', $m[0], $h) ? html_entity_decode($h[1], ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
-            $title = preg_match('/<b>(.*?)<\/b>/s', $m[0], $t)
-                ? trim(html_entity_decode(strip_tags($t[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'))
-                : (preg_match('/<span class="ribbon[^"]*">(.*?)<\/span>/s', $m[0], $r)
-                    ? trim(html_entity_decode(strip_tags($r[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'))
-                    : 'File');
-            $img = preg_match('/\bdata-img="([^"]+)"/', $m[0], $i) ? $i[1] : '';
+            $seen['upload:'.$m[1]] = true;
+            $title = self::cardTitle($m[0]);
+            $href = self::attr($m[0], 'href');
             $out[] = [
                 'title' => $title !== '' ? $title : 'File',
                 'kick' => 'Yoma Depagra · File',
-                'img' => $img,
-                'pdf' => $href,
+                'img' => '',
+                'pdf' => $href !== '' ? $href : SiteApi::file((int) $m[1]),
                 'go' => $pageKey,
-            ];
-        }
-        // Resource cards that already have a preview (for example 5 Teves on the Date page)
-        preg_match_all('/<button class="card\b[^"]*"[^>]*\bdata-go="([^"]+)"[^>]*>.*?<\/button>/s', $html, $cards, PREG_SET_ORDER);
-        foreach ($cards as $m) {
-            if (! str_contains($m[0], 'cardimg')) {
-                continue;
-            }
-            $go = $m[1];
-            if (isset($seen['go:'.$go]) || $go === $pageKey) {
-                continue;
-            }
-            $seen['go:'.$go] = true;
-            $img = preg_match('/\bdata-img="([^"]+)"/', $m[0], $i) ? $i[1] : '';
-            if ($img !== '' && isset($seen['img:'.$img])) {
-                continue;
-            }
-            if ($img !== '') {
-                $seen['img:'.$img] = true;
-            }
-            $title = preg_match('/<span class="ribbon[^"]*">(.*?)<\/span>/s', $m[0], $r)
-                ? trim(html_entity_decode(strip_tags($r[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'))
-                : $go;
-            $out[] = [
-                'title' => $title !== '' ? $title : $go,
-                'kick' => 'Yoma Depagra',
-                'img' => $img,
-                'pdf' => '',
-                'go' => $go,
+                'upload' => (int) $m[1],
             ];
         }
 
         return $out;
     }
 
-    /** @param  array{title:string, kick:string, img:string, pdf:string, go:string}  $file */
+    /** @param  array{title:string, kick:string, img:string, pdf:string, go:string, upload?:int}  $file */
     public static function alreadyShown(string $html, array $file): bool
     {
-        if ($file['img'] !== '' && str_contains($html, 'data-img="'.$file['img'].'"')) {
-            return true;
+        if (($file['upload'] ?? 0) > 0) {
+            return (bool) preg_match('/\bdata-upload="'.$file['upload'].'"|[?&](?:amp;)?file='.$file['upload'].'(?!\d)/', $html);
         }
-        // Two Campaign years can share a PDF path and still have different pictures.
-        if ($file['img'] === '' && $file['pdf'] !== '' && str_contains($html, $file['pdf'])) {
-            return true;
+        if ($file['img'] !== '') {
+            return str_contains($html, 'data-img="'.HtmlGrid::attr($file['img']).'"');
         }
-        if ($file['go'] !== '' && str_contains($html, 'data-go="'.$file['go'].'"') && $file['img'] === '' && $file['pdf'] === '') {
-            return true;
+        if ($file['pdf'] !== '') {
+            return str_contains($html, '"'.HtmlGrid::attr($file['pdf']).'"') || str_contains($html, '"'.$file['pdf'].'"');
         }
 
-        return false;
+        return $file['go'] !== '' && str_contains($html, 'data-go="'.HtmlGrid::attr($file['go']).'"');
     }
 
-    /** @param  list<array{pdf:string}>  $out */
-    private static function pdfAlreadyListed(array $out, string $pdf): bool
+    /**
+     * One magazine page can be filed under two years (ydc10shvat for 5710, ydc10shvat-2 for 5711): the same
+     * name and the same PDF. Two years that share a PDF but have different names are two files.
+     *
+     * @param  list<array{title:string, img:string, pdf:string}>  $shown
+     * @param  array{title:string, img:string, pdf:string}  $file
+     */
+    private static function sameFileIn(array $shown, array $file): bool
     {
-        foreach ($out as $file) {
-            if ($file['pdf'] === $pdf) {
+        if ($file['img'] === '' || $file['pdf'] === '') {
+            return false;
+        }
+        foreach ($shown as $one) {
+            if ($one['pdf'] === $file['pdf'] && $one['title'] === $file['title'] && self::imageName($one['img']) === self::imageName($file['img'])) {
                 return true;
             }
         }
@@ -233,17 +251,121 @@ class SharedPageFiles
         return false;
     }
 
-    private static function pdfNear(string $html, string $imgTag): string
+    /** ydc10shvat-2 => ydc10shvat */
+    private static function imageName(string $img): string
     {
-        $at = strpos($html, $imgTag);
-        if ($at === false) {
-            return '';
+        return preg_replace('/-\d+$/', '', $img) ?? $img;
+    }
+
+    /**
+     * Shared cards are saved on the page, so they have to go when their file is hidden or taken off the page it
+     * came from. A page that is not in $sources is not judged.
+     *
+     * @param  array<string, string>  $sources
+     */
+    private static function dropStale(string $html, string $pageKey, array $sources): string
+    {
+        $kept = [];
+
+        return preg_replace_callback(self::CARD, function (array $m) use ($pageKey, $sources, &$kept) {
+            $card = $m[0];
+            $go = self::attr($card, 'data-go');
+            if ($go === '' || str_contains($card, 'data-box=')) {
+                return $card;
+            }
+            $file = ['title' => self::cardTitle($card), 'kick' => '', 'img' => self::attr($card, 'data-img'), 'pdf' => self::attr($card, 'data-pdf'), 'go' => $go];
+            if ($go === $pageKey) {
+                return '';   // a page does not link to itself
+            }
+            if (! self::isGroupKey($pageKey, $go)) {
+                return self::kick($card) === self::COPIED_KICK && $sources !== [] && ! self::isOwnCard($go, $sources) ? '' : $card;
+            }
+            if (isset($sources[$go]) && ($file['img'] !== '' || $file['pdf'] !== '') && ! self::alreadyShown($sources[$go], $file)) {
+                return '';
+            }
+            if (self::sameFileIn($kept, $file)) {
+                return '';
+            }
+            $kept[] = $file;
+
+            return $card;
+        }, $html) ?? $html;
+    }
+
+    /** Is there a matching page where the card for $go is its own, not a copy? @param array<string, string> $sources */
+    private static function isOwnCard(string $go, array $sources): bool
+    {
+        foreach ($sources as $source) {
+            preg_match_all(self::CARD, $source, $cards);
+            foreach ($cards[0] as $card) {
+                if (self::attr($card, 'data-go') === $go && self::kick($card) !== self::COPIED_KICK) {
+                    return true;
+                }
+            }
         }
+
+        return false;
+    }
+
+    private static function isGroupKey(string $pageKey, string $go): bool
+    {
+        return in_array($go, DateCampaignPages::group($pageKey), true);
+    }
+
+    /**
+     * The matching pages, Campaign first: the files are on those pages, so a card opens the page that has the file.
+     *
+     * @param  array<string, string>  $htmlByKey
+     * @return array<string, string>
+     */
+    private static function sources(string $pageKey, array $htmlByKey): array
+    {
+        $group = DateCampaignPages::group($pageKey);
+        $out = [];
+        foreach ([...array_slice($group, 1), $group[0]] as $other) {
+            if ($other !== $pageKey && ($htmlByKey[$other] ?? '') !== '') {
+                $out[$other] = $htmlByKey[$other];
+            }
+        }
+
+        return $out;
+    }
+
+    /** The PDF of the picture that ends at $at: the first one after it, before the next picture. */
+    private static function pdfAfter(string $html, int $at): string
+    {
         $slice = substr($html, $at, 800);
-        if (preg_match('/href=(["\'])([^"\']+\.pdf)\1/', $slice, $m)) {
-            return html_entity_decode($m[2], ENT_QUOTES);
+        $next = strpos($slice, 'data-img=');
+        if ($next !== false) {
+            $slice = substr($slice, 0, $next);
+        }
+
+        return preg_match('/href=(["\'])([^"\']+\.pdf)\1/i', $slice, $m) ? html_entity_decode($m[2], ENT_QUOTES) : '';
+    }
+
+    private static function cardTitle(string $card): string
+    {
+        foreach (['/<span class="ribbon[^"]*">(.*?)<\/span>/s', '/<b>(.*?)<\/b>/s', '/<h[34]>(.*?)<\/h[34]>/s'] as $pattern) {
+            if (preg_match($pattern, $card, $m) && self::text($m[1]) !== '') {
+                return self::text($m[1]);
+            }
         }
 
         return '';
+    }
+
+    private static function kick(string $card): string
+    {
+        return self::text(preg_match('/<div class="kick">(.*?)<\/div>/s', $card, $m) ? $m[1] : '');
+    }
+
+    private static function attr(string $tag, string $name): string
+    {
+        return preg_match('/\s'.$name.'="([^"]*)"/', $tag, $m) ? html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
+    }
+
+    private static function text(string $html): string
+    {
+        return trim(html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
     }
 }

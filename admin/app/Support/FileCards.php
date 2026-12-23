@@ -8,34 +8,34 @@ use Illuminate\Support\Collection;
 /**
  * Resource cards for files: the same look as a Hachayol card, with a preview picture on top.
  * A picture file uses itself as the preview. A PDF uses data-pdf-preview so the site can draw page 1.
+ * Any other file (Word, audio, video, ...) has no first page to draw, so its card shows the file type.
  */
 class FileCards
 {
+    private const PREVIEW = '/<img\b[^>]*\bclass="[^"]*\bcardimg\b[^"]*"[^>]*>|<span class="cardimg filetile"[^>]*>.*?<\/span>/is';
+
     /** image, pdf, or file — from the stored type, then the file name. */
     public static function kindOf(Upload $upload): string
     {
         $mime = strtolower((string) $upload->mime_type);
         $name = strtolower((string) $upload->original_name);
-        $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
-        if (str_starts_with($mime, 'image/') || in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true)) {
+        if (str_starts_with($mime, 'image/')) {
             return 'image';
         }
-        if ($mime === 'application/pdf' || $ext === 'pdf') {
-            return 'pdf';
-        }
 
-        return 'file';
+        return $mime === 'application/pdf' ? 'pdf' : self::kindOfExt(pathinfo($name, PATHINFO_EXTENSION));
     }
 
     /**
      * Put a preview picture on a file card that was saved without one, and point
      * an existing preview at $href. Safe to run more than once.
      */
-    public static function ensurePreview(string $card, string $href, string $kind, string $title = ''): string
+    public static function ensurePreview(string $card, string $href, string $kind, string $title = '', string $ext = ''): string
     {
-        $preview = self::preview($href, $kind === 'image' ? 'image' : ($kind === 'pdf' || $kind === 'file' ? 'pdf' : $kind), $title);
-        if (preg_match('/<img\b[^>]*\bclass="[^"]*\bcardimg\b[^"]*"[^>]*>/i', $card)) {
-            return preg_replace('/<img\b[^>]*\bclass="[^"]*\bcardimg\b[^"]*"[^>]*>/i', $preview, $card, 1) ?? $card;
+        $preview = self::preview($href, $kind, $title, $ext);
+        if (preg_match(self::PREVIEW, $card)) {
+            // A callback, so a file name with $1 or \1 in it is not read as part of the pattern
+            return preg_replace_callback(self::PREVIEW, fn () => $preview, $card, 1) ?? $card;
         }
         if (! preg_match('/<a\b[^>]*>/i', $card, $m, PREG_OFFSET_CAPTURE)) {
             return $card;
@@ -73,17 +73,17 @@ class FileCards
                     return $card;
                 }
 
-                return self::ensurePreview($card, $href, $kind, $title);
+                return self::ensurePreview($card, $href, $kind, $title, $upload ? self::extOf($upload) : '');
             },
             $html
         ) ?? $html;
     }
 
-    public static function upload(int $id, string $href, string $title, string $kind): string
+    public static function upload(int $id, string $href, string $title, string $kind, string $ext = ''): string
     {
         $safeHref = HtmlGrid::attr($href);
         $safeTitle = HtmlGrid::esc($title);
-        $preview = self::preview($href, $kind, $title);
+        $preview = self::preview($href, $kind, $title, $ext);
 
         return '<a class="card file-card" data-upload="'.$id.'" href="'.$safeHref.'" target="_blank" rel="noopener" style="--cc:var(--gold)">'
             .'<div class="ctop"></div>'.$preview
@@ -98,7 +98,8 @@ class FileCards
         if ($img !== '') {
             $preview = '<img class="cardimg zoom" data-img="'.HtmlGrid::attr($img).'" alt="" loading="lazy">';
         } elseif ($pdf !== '') {
-            $preview = '<img class="cardimg" data-pdf-preview="'.HtmlGrid::attr($pdf).'" alt="" loading="lazy">';
+            $ext = strtolower(pathinfo((string) (parse_url($pdf, PHP_URL_PATH) ?: $pdf), PATHINFO_EXTENSION));
+            $preview = self::preview($pdf, $ext === '' || $ext === 'php' ? 'pdf' : self::kindOfExt($ext), '', $ext);
         }
         $open = $go !== '' ? ' data-go="'.HtmlGrid::attr($go).'"' : '';
         $pdfAttr = $pdf !== '' ? ' data-pdf="'.HtmlGrid::attr($pdf).'"' : '';
@@ -110,18 +111,31 @@ class FileCards
             .'<div class="foot"><span class="go">Open →</span></div></div></button>';
     }
 
-    public static function preview(string $href, string $kind, string $title): string
+    /** $kind is image, pdf, or anything else. $ext is only for the file types with nothing to draw. */
+    public static function preview(string $href, string $kind, string $title, string $ext = ''): string
     {
         $safeHref = HtmlGrid::attr($href);
         $safeTitle = HtmlGrid::attr($title);
         if ($kind === 'image') {
             return '<img class="cardimg zoom" src="'.$safeHref.'" alt="'.$safeTitle.'" loading="lazy">';
         }
-        if ($kind === 'pdf' || $kind === 'file') {
+        if ($kind === 'pdf') {
             return '<img class="cardimg" data-pdf-preview="'.$safeHref.'" alt="'.$safeTitle.'" loading="lazy">';
         }
 
-        return '<img class="cardimg" alt="'.$safeTitle.'" loading="lazy">';
+        $label = preg_match('/^[a-z0-9]{1,5}$/i', $ext) ? strtoupper($ext) : 'File';
+
+        return '<span class="cardimg filetile" aria-hidden="true">'.$label.'</span>';
+    }
+
+    public static function extOf(Upload $upload): string
+    {
+        return strtolower(pathinfo((string) $upload->original_name, PATHINFO_EXTENSION));
+    }
+
+    private static function kindOfExt(string $ext): string
+    {
+        return in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true) ? 'image' : ($ext === 'pdf' ? 'pdf' : 'file');
     }
 
     /** Put $cards into the page's cards grid, or add a grid when the page has none. */

@@ -54,8 +54,9 @@ class DateCampaignShareTest extends TestCase
         $this->assertStringNotContainsString('Awaiting issue', $html);
         $this->assertStringContainsString('data-img="ydc10shvat"', $html);
         $this->assertStringContainsString('data-img="ydt10shvat"', $html);
-        $this->assertStringContainsString('data-img="ydc10shvat-2"', $html);
-        $this->assertStringContainsString('cardimg', $html);
+        // Both years are the same magazine pages, so each file is there once
+        $this->assertStringNotContainsString('data-img="ydc10shvat-2"', $html);
+        $this->assertSame(2, substr_count($html, 'cardimg'));
         $this->assertStringContainsString('data-go="cyd_10shvat"', $html);
     }
 
@@ -170,6 +171,136 @@ class DateCampaignShareTest extends TestCase
         $this->assertStringNotContainsString('empty-card', PageBlock::where('block_key', 'dytYomKippur')->value('html'));
     }
 
+    public function test_two_years_with_their_own_files_are_all_shared_and_each_card_opens_the_page_with_the_file(): void
+    {
+        $this->block($this->datePage, 'dyd10Shevat', $this->emptyDateHtml());
+        $this->block($this->campaignPage, 'cyd_10shvat', $this->campaignHtml('cyd_10shvat', 'ydc10shvat', 'ydt10shvat'));
+        $this->block($this->campaignPage, 'cyd_10shvat-2', str_replace('alt="Comic"', 'alt="A New Rebbe"', $this->campaignHtml('cyd_10shvat-2', 'ydc10shvat-2', 'ydt10shvat-2')));
+
+        foreach (['dyd10Shevat', 'cyd_10shvat'] as $key) {
+            $html = $this->pageHtml($key);
+            $this->assertMatchesRegularExpression('/data-go="cyd_10shvat-2"[^>]*>(?:(?!<\/button>).)*data-img="ydc10shvat-2"/s', $html, $key);
+            $this->assertStringNotContainsString('data-img="ydt10shvat-2"', $html, $key);
+        }
+    }
+
+    public function test_cards_saved_on_the_date_page_twice_are_shown_once_and_patched_once(): void
+    {
+        $card = fn (string $key, string $img) => \App\Support\FileCards::shared('Comic', $key.' · Comic', $img, $key, 'yomadepagra/comic/08-679-Bo.pdf');
+        $this->block($this->datePage, 'dyd10Shevat', '<section class="page" data-page="dyd10Shevat"><div class="sec"><div class="wrap"><h2>10 Shevat</h2><div class="cards">'
+            .$card('cyd_10shvat', 'ydc10shvat').$card('cyd_10shvat-2', 'ydc10shvat-2').'</div></div></div></section>');
+        $this->block($this->campaignPage, 'cyd_10shvat', $this->campaignHtml('cyd_10shvat', 'ydc10shvat', 'ydt10shvat'));
+        $this->block($this->campaignPage, 'cyd_10shvat-2', $this->campaignHtml('cyd_10shvat-2', 'ydc10shvat-2', 'ydt10shvat-2'));
+
+        $this->assertStringNotContainsString('ydc10shvat-2', $this->pageHtml('dyd10Shevat'));
+        SharedPageFiles::patchStoredPages();
+        $once = PageBlock::pluck('html', 'block_key')->all();
+        $this->assertStringNotContainsString('ydc10shvat-2', $once['dyd10Shevat']);
+        SharedPageFiles::patchStoredPages();
+        $this->assertSame($once, PageBlock::pluck('html', 'block_key')->all());
+    }
+
+    public function test_a_file_hidden_or_removed_on_its_own_page_is_not_shown_on_the_matching_page(): void
+    {
+        $this->block($this->datePage, 'dyd19Kislev', '<section class="page" data-page="dyd19Kislev"><div class="sec"><div class="wrap"><h2>19 Kislev</h2></div></div></section>');
+        $campaign = $this->block($this->campaignPage, 'cyd_1920kislev', $this->campaignHtml('cyd_1920kislev', 'ydc1920kislev', 'ydt1920kislev'));
+        SharedPageFiles::patchStoredPages();   // the card is saved on the Date page
+        $this->assertStringContainsString('ydc1920kislev', $this->pageHtml('dyd19Kislev'));
+
+        foreach (['img:ydc1920kislev', 'link:yomadepagra/comic/08-679-Bo.pdf'] as $ref) {
+            \App\Models\PageFileRule::create(['page_block_id' => $campaign->id, 'ref' => $ref, 'removed' => true]);
+        }
+        $html = $this->pageHtml('dyd19Kislev');
+        $this->assertStringNotContainsString('ydc1920kislev', $html);
+        $this->assertStringNotContainsString('08-679-Bo', $html);
+        $this->assertStringContainsString('ydt1920kislev', $html);
+    }
+
+    public function test_a_page_pdf_that_is_also_an_upload_is_one_card_on_the_matching_page(): void
+    {
+        $this->block($this->datePage, 'dyd19Kislev', '<section class="page" data-page="dyd19Kislev"><div class="sec"><div class="wrap"><h2>19 Kislev</h2></div></div></section>');
+        $campaign = $this->block($this->campaignPage, 'cyd_1920kislev', $this->campaignHtml('cyd_1920kislev', 'ydc1920kislev', 'ydt1920kislev'));
+        $upload = $this->upload($campaign, '08-679-Bo.pdf');
+
+        $html = $this->pageHtml('dyd19Kislev');
+        $this->assertStringNotContainsString('file-card', $html);
+        $this->assertSame(1, substr_count($html, 'data-pdf="yomadepagra/comic/08-679-Bo.pdf"'));
+        $this->assertStringContainsString('?file='.$upload->id, $this->pageHtml('cyd_1920kislev'));
+    }
+
+    public function test_a_pdf_with_no_picture_is_shared_with_a_preview_of_the_uploaded_copy(): void
+    {
+        $this->block($this->datePage, 'dyd9Adar', '<section class="page" data-page="dyd9Adar"><div class="sec"><div class="wrap"><h2>9 Adar</h2></div></div></section>');
+        $campaign = $this->block($this->campaignPage, 'cyd_9adar', '<section class="page" data-page="cyd_9adar"><div class="sec"><div class="wrap"><h2>9 Adar</h2>'
+            .'<a class="imgbtn" href="extra/guide.pdf">Print PDF</a><a class="mediachip" href="audio/song.mp3">Song</a></div></div></section>');
+        $upload = $this->upload($campaign, 'guide.pdf');
+
+        $html = $this->pageHtml('dyd9Adar');
+        $this->assertStringContainsString('data-pdf-preview="/resources/siteApi.php?file='.$upload->id.'"', $html);
+        $this->assertStringContainsString('data-pdf="audio/song.mp3"', $html);
+        $this->assertStringContainsString('<span class="cardimg filetile" aria-hidden="true">MP3</span>', $html);
+        $this->assertStringNotContainsString('data-pdf-preview="audio', $html);
+    }
+
+    public function test_file_one_is_not_mistaken_for_file_twelve(): void
+    {
+        $date = $this->block($this->datePage, 'dyd19Kislev', '<section class="page" data-page="dyd19Kislev"><div class="sec"><div class="wrap"><h2>19 Kislev</h2></div></div></section>');
+        $first = $this->upload($date, 'first.pdf');
+        $html = '<section class="page" data-page="dyd19Kislev"><div class="sec"><div class="wrap"><h2>19 Kislev</h2><a class="imgbtn" href="/resources/siteApi.php?file='.$first->id.'2">Other</a></div></div></section>';
+        $date->update(['html' => $html]);
+
+        $this->assertStringContainsString('data-upload="'.$first->id.'"', $this->pageHtml('dyd19Kislev'));
+    }
+
+    public function test_a_word_file_and_a_picture_get_the_right_preview_and_an_odd_title_is_kept(): void
+    {
+        $box = $this->block($this->datePage, 'box_hachana1', $this->legacyBoxHtml(0));
+        $this->block($this->datePage, 'dyd10Shevat', $this->dateWithBox('box_hachana1'));
+        $doc = $this->upload($box, 'plan.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+        $pic = $this->upload($box, 'Win $100 now \\1.png', 'image/png');
+        $html = \App\Support\Boxes::addFile($box->html, $doc->id, 'Plan', '', '/resources/siteApi.php?file='.$doc->id, $doc);
+        $html = \App\Support\Boxes::addFile($html, $pic->id, 'Prize', '', '/resources/siteApi.php?file='.$pic->id, $pic);
+        // what the last migration saved for the Word file
+        $html = preg_replace('/<span class="cardimg filetile".*?<\/span>/', '<img class="cardimg" data-pdf-preview="/resources/siteApi.php?file='.$doc->id.'" alt="plan" loading="lazy">', $html);
+        $box->update(['html' => $html]);
+
+        $page = $this->pageHtml('box_hachana1');
+        $this->assertStringContainsString('<span class="cardimg filetile" aria-hidden="true">DOCX</span>', $page);
+        $this->assertStringNotContainsString('data-pdf-preview', $page);
+        $this->assertStringContainsString('class="cardimg zoom" src="/resources/siteApi.php?file='.$pic->id.'" alt="Win $100 now \\1"', $page);
+        $this->assertSame(2, substr_count($page, 'cardimg'));
+
+        $patched = \App\Support\Boxes::patchStoredPreviews($html, Upload::all());
+        $this->assertStringContainsString('filetile', $patched);
+        $this->assertSame($patched, \App\Support\Boxes::patchStoredPreviews($patched, Upload::all()));
+    }
+
+    public function test_drawing_a_preview_is_not_counted_as_opening_the_file(): void
+    {
+        $date = $this->block($this->datePage, 'dyd19Kislev', '<section class="page" data-page="dyd19Kislev"><div class="sec"><div class="wrap"><h2>19 Kislev</h2></div></div></section>');
+        $upload = $this->upload($date, 'story.pdf');
+        $opens = fn () => \App\Models\ContentView::where('kind', 'file')->count();
+
+        $this->asTeacher()->get('/api/content/files/'.$upload->id.'?view=1&preview=1')->assertOk();
+        $this->assertSame(0, $opens());
+        $this->asTeacher()->get('/api/content/files/'.$upload->id.'?view=1')->assertOk();
+        $this->assertSame(1, $opens());
+        // asking for the address is always an open
+        $this->asTeacher()->getJson('/api/content/files/'.$upload->id.'?preview=1')->assertOk();
+        $this->assertSame(2, $opens());
+    }
+
+    public function test_awaiting_issue_goes_only_from_a_page_that_has_files(): void
+    {
+        $note = '<div class="note"><b>Awaiting issue</b>Nothing yet.</div>';
+        $this->block($this->datePage, 'dYD1Kislev', '<section class="page" data-page="dYD1Kislev"><div class="sec"><div class="wrap"><h2>1 Kislev</h2>'.$note.'</div></div></section>');
+        $this->block($this->campaignPage, 'cyd_1kislev', $this->campaignHtml('cyd_1kislev', 'ydc1kislev', 'ydt1kislev'));
+        $this->block($this->datePage, 'dpMishpatim', '<section class="page" data-page="dpMishpatim"><div class="sec"><div class="wrap"><h2>Mishpatim</h2>'.$note.'</div></div></section>');
+
+        $this->assertStringNotContainsString('Awaiting issue', $this->pageHtml('dYD1Kislev'));
+        $this->assertStringContainsString('Awaiting issue', $this->pageHtml('dpMishpatim'));
+    }
+
     private function dateWithBox(string $key): string
     {
         return '<section class="page" data-page="dyd10Shevat"><div class="sec"><div class="wrap"><h2>10 Shevat</h2><div class="cards">'
@@ -221,7 +352,7 @@ class DateCampaignShareTest extends TestCase
         ]);
     }
 
-    private function upload(PageBlock $block, string $name): Upload
+    private function upload(PageBlock $block, string $name, string $mime = 'application/pdf'): Upload
     {
         Storage::disk('public')->put('uploads/'.$block->block_key.'/'.$name, 'pdf');
         $upload = Upload::create([
@@ -229,7 +360,7 @@ class DateCampaignShareTest extends TestCase
             'original_name' => $name,
             'stored_path' => 'uploads/'.$block->block_key.'/'.$name,
             'size' => 3,
-            'mime_type' => 'application/pdf',
+            'mime_type' => $mime,
             'page_key' => $block->block_key,
             'page_block_id' => $block->id,
             'uploaded_by' => User::factory()->create(['role' => 'hq_admin'])->id,
@@ -241,9 +372,14 @@ class DateCampaignShareTest extends TestCase
 
     private function pageHtml(string $key): string
     {
+        return $this->asTeacher()->getJson('/api/content/pages/'.$key)->assertOk()->json('html');
+    }
+
+    private function asTeacher(): static
+    {
         return $this->withToken('site-token')->withHeaders([
             'X-Resources-Email' => 'teach@example.org',
             'X-Resources-Role' => 'Teacher',
-        ])->getJson('/api/content/pages/'.$key)->assertOk()->json('html');
+        ]);
     }
 }

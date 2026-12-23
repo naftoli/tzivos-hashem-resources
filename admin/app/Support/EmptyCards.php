@@ -25,6 +25,19 @@ class EmptyCards
         return $html;
     }
 
+    /**
+     * "Awaiting issue" says nothing has come in for this date. On a page that shows files it is wrong.
+     * Only for what people see: the stored note is the place a new Hachayol is put into.
+     */
+    public static function dropWaitingNote(string $html): string
+    {
+        if (! preg_match('/<(?:button|a)\b[^>]*\bclass="(?:card|hachayolbar)\b/', $html)) {
+            return $html;
+        }
+
+        return preg_replace('/<div class="note"><b>Awaiting issue<\/b>.*?<\/div>/s', '', $html) ?? $html;
+    }
+
     public static function hasEmpty(string $html): bool
     {
         return str_contains($html, 'empty-card');
