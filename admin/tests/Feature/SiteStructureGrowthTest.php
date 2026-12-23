@@ -137,7 +137,8 @@ class SiteStructureGrowthTest extends TestCase
         $upload = Upload::where('page_block_id', $cat->id)->firstOrFail();
         $withFile = $this->person()->getJson('/api/content/pages/'.$cat->block_key)->assertOk()->json('html');
         $this->assertStringContainsString('?file='.$upload->id, $withFile);
-        $this->assertStringContainsString('>shabbos-menu</a>', $withFile);
+        $this->assertStringContainsString('>shabbos-menu</span>', $withFile);
+        $this->assertStringContainsString('data-pdf-preview=', $withFile);
 
         $this->actingAs($admin)->delete(route('admin.library.categories.remove'), [
             'base' => hash('sha256', $date->fresh()->html), 'parent' => 'date', 'index' => count(Categories::items($date->fresh()->html)) - 1,
@@ -271,7 +272,8 @@ class SiteStructureGrowthTest extends TestCase
         $this->assertStringContainsString('<h2>Handouts</h2>', $shown);
         $this->assertStringContainsString('<h2>By grade</h2>', $shown);
         $this->assertStringContainsString('<b>Grade 3</b>', $shown);
-        $this->assertStringContainsString('>farbrengen-notes</a>', $shown);
+        $this->assertStringContainsString('>farbrengen-notes</span>', $shown);
+        $this->assertStringContainsString('data-pdf-preview=', $shown);
         $this->assertStringContainsString('<h3>Date</h3>', $this->person()->getJson('/api/content/pages/home')->json('html'));
         $this->person()->getJson('/api/content/pages/'.$grade->block_key)->assertOk();
 

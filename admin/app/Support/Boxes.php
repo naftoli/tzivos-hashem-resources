@@ -292,7 +292,11 @@ class Boxes
             }
             $html = substr($html, 0, $at).'<div class="boxfiles"></div>'.substr($html, $at);
         }
+        $preview = preg_match('/\.(jpe?g|png|gif|webp)(\?|$)/i', $href)
+            ? '<img class="cardimg zoom" src="'.HtmlGrid::attr($href).'" alt="" loading="lazy">'
+            : '<img class="cardimg" data-pdf-preview="'.HtmlGrid::attr($href).'" alt="" loading="lazy">';
         $card = '<a class="boxfile" data-upload="'.$id.'" href="'.HtmlGrid::attr($href).'">'
+            .$preview
             .'<div class="top"></div><div class="in"><div class="sub">File</div><b>'.HtmlGrid::esc($title).'</b><span>'.HtmlGrid::esc($description).'</span></div></a>';
 
         return self::insertIn($html, 'boxfiles', $card);

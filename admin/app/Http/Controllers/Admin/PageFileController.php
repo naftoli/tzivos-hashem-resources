@@ -30,8 +30,9 @@ class PageFileController extends Controller
 
             return $f;
         }, PageFiles::list($block->html));
+        $keys = \App\Support\DateCampaignPages::group($block->block_key);
         $uploads = Upload::where('site_id', $block->site_id)
-            ->where(fn ($q) => $q->where('page_block_id', $block->id)->orWhere('page_key', $block->block_key))
+            ->where(fn ($q) => $q->where('page_block_id', $block->id)->orWhereIn('page_key', $keys))
             ->orderBy('id')->get();
 
         return view('admin.pages.files', [
