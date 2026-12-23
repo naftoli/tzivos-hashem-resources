@@ -292,11 +292,9 @@ class Boxes
             }
             $html = substr($html, 0, $at).'<div class="boxfiles"></div>'.substr($html, $at);
         }
-        $preview = preg_match('/\.(jpe?g|png|gif|webp)(\?|$)/i', $href)
-            ? '<img class="cardimg zoom" src="'.HtmlGrid::attr($href).'" alt="" loading="lazy">'
-            : '<img class="cardimg" data-pdf-preview="'.HtmlGrid::attr($href).'" alt="" loading="lazy">';
+        $kind = preg_match('/\.(jpe?g|png|gif|webp)(\?|$)/i', $href) ? 'image' : 'pdf';
         $card = '<a class="boxfile" data-upload="'.$id.'" href="'.HtmlGrid::attr($href).'">'
-            .$preview
+            .FileCards::preview($href, $kind, $title)
             .'<div class="top"></div><div class="in"><div class="sub">File</div><b>'.HtmlGrid::esc($title).'</b><span>'.HtmlGrid::esc($description).'</span></div></a>';
 
         return self::insertIn($html, 'boxfiles', $card);
@@ -313,7 +311,8 @@ class Boxes
     }
 
     /**
-     * Drop files this person may not open, and point the rest at siteApi.php.
+     * Drop files this person may not open, point the rest at siteApi.php,
+     * and put a preview on cards that were saved before previews existed.
      *
      * @param  Collection<int, Upload>  $uploads
      */
@@ -331,9 +330,44 @@ class Boxes
                 if (! $upload || ! $upload->isApproved() || ! $upload->visibleToRole($role)) {
                     return '';
                 }
-                $href = htmlspecialchars(SiteApi::file($upload->id), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $url = SiteApi::file($upload->id);
+                $href = htmlspecialchars($url, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $card = preg_replace('/\bhref="[^"]*"/', 'href="'.$href.'"', $m[0], 1) ?? $m[0];
+                $title = pathinfo((string) $upload->original_name, PATHINFO_FILENAME) ?: (string) $upload->original_name;
 
-                return preg_replace('/\bhref="[^"]*"/', 'href="'.$href.'"', $m[0], 1) ?? $m[0];
+                return FileCards::ensurePreview($card, $url, FileCards::kindOf($upload), $title);
+            },
+            $html
+        ) ?? $html;
+    }
+
+    /**
+     * Add preview pictures to box file cards already stored without one.
+     * Safe to run more than once. Does not copy files.
+     *
+     * @param  Collection<int, Upload>  $uploads
+     */
+    public static function patchStoredPreviews(string $html, Collection $uploads): string
+    {
+        if (! str_contains($html, 'class="boxfile"')) {
+            return $html;
+        }
+        $byId = $uploads->keyBy('id');
+
+        return preg_replace_callback(
+            '/<a class="boxfile" data-upload="(\d+)"[^>]*>.*?<\/a>/s',
+            function (array $m) use ($byId) {
+                $upload = $byId->get((int) $m[1]);
+                $href = preg_match('/\bhref="([^"]*)"/', $m[0], $h)
+                    ? html_entity_decode($h[1], ENT_QUOTES | ENT_HTML5, 'UTF-8')
+                    : ($upload ? SiteApi::file($upload->id) : '');
+                if ($href === '') {
+                    return $m[0];
+                }
+                $kind = $upload ? FileCards::kindOf($upload) : (preg_match('/\.(jpe?g|png|gif|webp)(\?|$)/i', $href) ? 'image' : 'pdf');
+                $title = $upload ? (pathinfo((string) $upload->original_name, PATHINFO_FILENAME) ?: (string) $upload->original_name) : '';
+
+                return FileCards::ensurePreview($m[0], $href, $kind, $title);
             },
             $html
         ) ?? $html;

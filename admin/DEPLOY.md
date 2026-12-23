@@ -222,3 +222,11 @@ Do these after the steps in section 6:
 ## 8. Empty Yoma Depagra cards, file previews, and Date / Campaign sharing
 
 On the admin, run `php artisan migrate --force`. That drops the empty "Awaiting issue" placeholder cards (including the blank boxes on 10 Shevat) and puts Date Yoma Depagra and Campaign Yoma Depagra on the same file cards. Files are not copied: both sides point at the same picture, PDF, or upload. Then rebuild the public site (`npm run build`) and copy the new `dist/` folder.
+
+## 9. Existing file-card previews, and Date / Campaign boxes such as Hachana
+
+PR 61 added previews only for newly saved cards, and shared files only on the top Date / Campaign Yoma Depagra pages. Cards already stored as `boxfile` (for example Date → 10 Shevat → Hachana) still had no picture, and a box added under Date did not show under Campaign.
+
+On the admin, run `php artisan migrate --force`. That puts a preview on every stored box file card. Then rebuild the public site (`npm run build`) and copy the new `dist/` folder. Copy `admin/deploy/siteApi.php` only if that file on the live site is older than this repo.
+
+After that, Date and Campaign pages for the same Yoma Depagra date show the same files and the same boxes (Hachana and any nested box). The box page is stored once; both sides open that same page. Files are not copied.
