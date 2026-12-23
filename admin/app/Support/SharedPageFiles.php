@@ -39,6 +39,45 @@ class SharedPageFiles
         return FileCards::insert($html, $cards);
     }
 
+    /**
+     * Show the same custom boxes (Hachana and any nested section) on every
+     * matching Date / Campaign page. The box page itself stays one stored page.
+     *
+     * @param  array<string, string>  $htmlByKey
+     */
+    public static function shareBoxes(string $html, string $pageKey, array $htmlByKey): string
+    {
+        if (! DateCampaignPages::sharesFiles($pageKey)) {
+            return $html;
+        }
+        foreach (DateCampaignPages::group($pageKey) as $other) {
+            if ($other === $pageKey) {
+                continue;
+            }
+            $source = $htmlByKey[$other] ?? '';
+            if ($source === '') {
+                continue;
+            }
+            foreach (Boxes::boxes($source) as $box) {
+                if (self::hasBox($html, $box['key'])) {
+                    continue;
+                }
+                try {
+                    $html = Boxes::add($html, $box['key'], $box['above'], $box['name'], $box['under']);
+                } catch (\InvalidArgumentException) {
+                    // This page has no place for another box.
+                }
+            }
+        }
+
+        return $html;
+    }
+
+    public static function hasBox(string $html, string $key): bool
+    {
+        return str_contains($html, 'data-box="'.$key.'"') || str_contains($html, 'data-go="'.$key.'"');
+    }
+
     /** Patch every stored Date / Campaign Yoma Depagra block. Safe to run more than once. */
     public static function patchStoredPages(): void
     {
@@ -106,6 +145,29 @@ class SharedPageFiles
                 'kick' => 'Yoma Depagra · PDF',
                 'img' => '',
                 'pdf' => $pdf,
+                'go' => $pageKey,
+            ];
+        }
+        // Uploaded file cards stored on the page
+        preg_match_all('/<a\b[^>]*\b(?:file-card|boxfile)\b[^>]*\bdata-upload="(\d+)"[^>]*>.*?<\/a>/s', $html, $uploads, PREG_SET_ORDER);
+        foreach ($uploads as $m) {
+            $id = $m[1];
+            if (isset($seen['upload:'.$id])) {
+                continue;
+            }
+            $seen['upload:'.$id] = true;
+            $href = preg_match('/\bhref="([^"]+)"/', $m[0], $h) ? html_entity_decode($h[1], ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
+            $title = preg_match('/<b>(.*?)<\/b>/s', $m[0], $t)
+                ? trim(html_entity_decode(strip_tags($t[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'))
+                : (preg_match('/<span class="ribbon[^"]*">(.*?)<\/span>/s', $m[0], $r)
+                    ? trim(html_entity_decode(strip_tags($r[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'))
+                    : 'File');
+            $img = preg_match('/\bdata-img="([^"]+)"/', $m[0], $i) ? $i[1] : '';
+            $out[] = [
+                'title' => $title !== '' ? $title : 'File',
+                'kick' => 'Yoma Depagra · File',
+                'img' => $img,
+                'pdf' => $href,
                 'go' => $pageKey,
             ];
         }

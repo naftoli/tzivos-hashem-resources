@@ -18,6 +18,7 @@ use App\Support\Boxes;
 use App\Support\DateCampaignPages;
 use App\Support\EmptyCards;
 use App\Support\FeatureCounts;
+use App\Support\FileCards;
 use App\Support\FileOpen;
 use App\Support\FileScopes;
 use App\Support\SharedPageFiles;
@@ -246,14 +247,16 @@ class ContentController extends Controller
         $html = $this->links->rewrite($html, $uploads, $role);
         $html = PageFiles::viewLinks($html, SiteApi::base());
         $html = FeatureCounts::apply($html, $block->site_id, $role, $scopes);
-        $html = SharedPageFiles::apply($html, $block->block_key, $this->counterpartHtml($block));
+        $counterparts = $this->counterpartHtml($block);
+        $html = SharedPageFiles::apply($html, $block->block_key, $counterparts);
+        $html = SharedPageFiles::shareBoxes($html, $block->block_key, $counterparts);
         // a weekly feature this person may not see (Files dashboard): its uploads are not added either
         $part = $scopes->forPart($block->block_key);
         if (! $part || $part->visibleToRole($role)) {
             $html = $this->links->appendForPage($html, $uploads, $role, $block);
         }
 
-        return Boxes::presentFiles($html, $uploads, $role);
+        return FileCards::ensureUploads(Boxes::presentFiles($html, $uploads, $role), $uploads);
     }
 
     /**

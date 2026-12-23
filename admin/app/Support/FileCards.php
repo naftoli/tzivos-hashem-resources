@@ -2,12 +2,83 @@
 
 namespace App\Support;
 
+use App\Models\Upload;
+use Illuminate\Support\Collection;
+
 /**
  * Resource cards for files: the same look as a Hachayol card, with a preview picture on top.
  * A picture file uses itself as the preview. A PDF uses data-pdf-preview so the site can draw page 1.
  */
 class FileCards
 {
+    /** image, pdf, or file — from the stored type, then the file name. */
+    public static function kindOf(Upload $upload): string
+    {
+        $mime = strtolower((string) $upload->mime_type);
+        $name = strtolower((string) $upload->original_name);
+        $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        if (str_starts_with($mime, 'image/') || in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true)) {
+            return 'image';
+        }
+        if ($mime === 'application/pdf' || $ext === 'pdf') {
+            return 'pdf';
+        }
+
+        return 'file';
+    }
+
+    /**
+     * Put a preview picture on a file card that was saved without one, and point
+     * an existing preview at $href. Safe to run more than once.
+     */
+    public static function ensurePreview(string $card, string $href, string $kind, string $title = ''): string
+    {
+        $preview = self::preview($href, $kind === 'image' ? 'image' : ($kind === 'pdf' || $kind === 'file' ? 'pdf' : $kind), $title);
+        if (preg_match('/<img\b[^>]*\bclass="[^"]*\bcardimg\b[^"]*"[^>]*>/i', $card)) {
+            return preg_replace('/<img\b[^>]*\bclass="[^"]*\bcardimg\b[^"]*"[^>]*>/i', $preview, $card, 1) ?? $card;
+        }
+        if (! preg_match('/<a\b[^>]*>/i', $card, $m, PREG_OFFSET_CAPTURE)) {
+            return $card;
+        }
+        $at = $m[0][1] + strlen($m[0][0]);
+
+        return substr($card, 0, $at).$preview.substr($card, $at);
+    }
+
+    /**
+     * File cards already on the page (uploaded listing cards) get a preview if they have none.
+     *
+     * @param  Collection<int, Upload>  $uploads
+     */
+    public static function ensureUploads(string $html, Collection $uploads): string
+    {
+        if (! str_contains($html, 'file-card') && ! str_contains($html, 'boxfile')) {
+            return $html;
+        }
+        $byId = $uploads->keyBy('id');
+
+        return preg_replace_callback(
+            '/<a\b[^>]*\b(?:file-card|boxfile)\b[^>]*>.*?<\/a>/s',
+            function (array $m) use ($byId) {
+                $card = $m[0];
+                $id = preg_match('/\bdata-upload="(\d+)"/', $card, $idMatch) ? (int) $idMatch[1] : 0;
+                $href = preg_match('/\bhref="([^"]*)"/', $card, $h) ? html_entity_decode($h[1], ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
+                $upload = $id > 0 ? $byId->get($id) : null;
+                $kind = $upload ? self::kindOf($upload) : (preg_match('/\.(jpe?g|png|gif|webp)(\?|$)/i', $href) ? 'image' : 'pdf');
+                $title = $upload ? (pathinfo((string) $upload->original_name, PATHINFO_FILENAME) ?: (string) $upload->original_name) : '';
+                if ($href === '' && $upload) {
+                    $href = SiteApi::file($upload->id);
+                }
+                if ($href === '') {
+                    return $card;
+                }
+
+                return self::ensurePreview($card, $href, $kind, $title);
+            },
+            $html
+        ) ?? $html;
+    }
+
     public static function upload(int $id, string $href, string $title, string $kind): string
     {
         $safeHref = HtmlGrid::attr($href);

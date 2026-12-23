@@ -87,6 +87,72 @@ class DateCampaignShareTest extends TestCase
         $this->assertStringContainsString('?file='.$upload->id, $this->pageHtml('cyd_11nissan'));
     }
 
+    public function test_a_legacy_box_file_card_saved_without_a_preview_gets_one_when_the_page_is_read(): void
+    {
+        $box = $this->block($this->datePage, 'box_hachana1', $this->legacyBoxHtml(12));
+        $this->block($this->datePage, 'dyd10Shevat', $this->dateWithBox('box_hachana1'));
+        $upload = $this->upload($box, 'rebbe-article.pdf');
+        $upload->forceFill(['id' => $upload->id])->save();
+        // The stored card still points at this upload, with no preview picture.
+        $box->update(['html' => $this->legacyBoxHtml($upload->id)]);
+
+        $html = $this->pageHtml('box_hachana1');
+
+        $this->assertStringContainsString('class="boxfile"', $html);
+        $this->assertStringContainsString('cardimg', $html);
+        $this->assertStringContainsString('data-pdf-preview="/resources/siteApi.php?file='.$upload->id.'"', $html);
+        $this->assertStringContainsString('What is a Rebbe Article', $html);
+        $this->assertStringContainsString('Open this file', $html);
+    }
+
+    public function test_a_box_on_date_10_shevat_shows_on_both_campaign_years_and_opens_the_same_files(): void
+    {
+        $box = $this->block($this->datePage, 'box_hachana1', $this->legacyBoxHtml(0));
+        $this->block($this->datePage, 'dyd10Shevat', $this->dateWithBox('box_hachana1'));
+        $this->block($this->campaignPage, 'cyd_10shvat', $this->campaignHtml('cyd_10shvat', 'ydc10shvat', 'ydt10shvat'));
+        $this->block($this->campaignPage, 'cyd_10shvat-2', $this->campaignHtml('cyd_10shvat-2', 'ydc10shvat-2', 'ydt10shvat-2'));
+        $upload = $this->upload($box, 'rebbe-article.pdf');
+        $box->update(['html' => $this->legacyBoxHtml($upload->id)]);
+
+        foreach (['dyd10Shevat', 'cyd_10shvat', 'cyd_10shvat-2'] as $key) {
+            $html = $this->pageHtml($key);
+            $this->assertStringContainsString('data-go="box_hachana1"', $html, $key);
+            $this->assertStringContainsString('Hachana', $html, $key);
+        }
+
+        $boxHtml = $this->pageHtml('box_hachana1');
+        $this->assertStringContainsString('?file='.$upload->id, $boxHtml);
+        $this->assertStringContainsString('data-pdf-preview=', $boxHtml);
+        $this->assertSame(1, Upload::count());
+        $this->assertStringNotContainsString('box_hachana1', PageBlock::where('block_key', 'cyd_10shvat')->value('html'));
+    }
+
+    public function test_a_box_added_on_campaign_shows_on_the_matching_date_page(): void
+    {
+        $this->block($this->datePage, 'dyd19Kislev', '<section class="page" data-page="dyd19Kislev"><div class="sec"><div class="wrap"><h2>19 Kislev</h2><div class="cards"></div></div></div></section>');
+        $this->block($this->campaignPage, 'cyd_1920kislev', $this->campaignHtml('cyd_1920kislev', 'ydc1920kislev', 'ydt1920kislev')
+            .'<button class="sc" data-go="box_campbox1" data-box="box_campbox1"><b>Farbrengen</b><span>Campaign notes</span></button>');
+        $this->block($this->campaignPage, 'box_campbox1', '<section class="page" data-page="box_campbox1"><div class="sec"><div class="wrap"><h2>Farbrengen</h2><div class="boxfiles"></div></div></div></section>');
+
+        $this->assertStringContainsString('data-go="box_campbox1"', $this->pageHtml('dyd19Kislev'));
+        $this->assertStringContainsString('Farbrengen', $this->pageHtml('dyd19Kislev'));
+        $this->assertStringNotContainsString('box_campbox1', PageBlock::where('block_key', 'dyd19Kislev')->value('html'));
+    }
+
+    public function test_stored_box_file_previews_are_safe_to_patch_twice(): void
+    {
+        $box = $this->block($this->datePage, 'box_hachana1', $this->legacyBoxHtml(4));
+        $upload = $this->upload($box, 'story.pdf');
+        $box->update(['html' => $this->legacyBoxHtml($upload->id)]);
+
+        $once = \App\Support\Boxes::patchStoredPreviews($box->html, Upload::all());
+        $twice = \App\Support\Boxes::patchStoredPreviews($once, Upload::all());
+
+        $this->assertSame($once, $twice);
+        $this->assertStringContainsString('cardimg', $once);
+        $this->assertSame(1, substr_count($once, 'cardimg'));
+    }
+
     public function test_the_stored_page_migration_is_safe_to_run_twice(): void
     {
         $this->block($this->datePage, 'dyd10Shevat', $this->emptyDateHtml());
@@ -102,6 +168,26 @@ class DateCampaignShareTest extends TestCase
         $this->assertStringNotContainsString('empty-card', $once);
         $this->assertStringContainsString('data-img="ydc10shvat"', $once);
         $this->assertStringNotContainsString('empty-card', PageBlock::where('block_key', 'dytYomKippur')->value('html'));
+    }
+
+    private function dateWithBox(string $key): string
+    {
+        return '<section class="page" data-page="dyd10Shevat"><div class="sec"><div class="wrap"><h2>10 Shevat</h2><div class="cards">'
+            .'<button class="card" data-go="'.$key.'" data-box="'.$key.'" style="--cc:var(--gold)">'
+            .'<div class="ctop"></div><div class="in"><div class="kick">10 Shvat Hachana</div><b>Hachana</b><span>Prepare</span></div></button>'
+            .'</div></div></div></section>';
+    }
+
+    private function legacyBoxHtml(int $uploadId): string
+    {
+        $file = $uploadId > 0
+            ? '<div class="boxfiles"><a class="boxfile" data-upload="'.$uploadId.'" href="/resources/siteApi.php?file='.$uploadId.'">'
+                .'<div class="top"></div><div class="in"><div class="sub">10 Shvat Hachana</div><b>What is a Rebbe Article</b><span>Open this file</span></div></a></div>'
+            : '<div class="boxfiles"></div>';
+
+        return '<section class="page" data-page="box_hachana1"><div class="sec"><div class="wrap">'
+            .'<div class="sec-h"><div class="eyebrow">10 Shvat Hachana</div><h2>Hachana</h2></div>'
+            .$file.'</div></div></section>';
     }
 
     private function emptyDateHtml(): string
