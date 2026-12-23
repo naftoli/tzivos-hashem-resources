@@ -61,8 +61,9 @@ class PageFileLinker
             if (! $upload->isApproved() || ! $upload->visibleToRole($role)) {
                 continue;
             }
+            $keys = \App\Support\DateCampaignPages::group($block->block_key);
             $onThisPage = (int) $upload->page_block_id === (int) $block->id
-                || ($upload->page_key !== null && $upload->page_key !== '' && $upload->page_key === $block->block_key);
+                || ($upload->page_key !== null && $upload->page_key !== '' && in_array($upload->page_key, $keys, true));
             if (! $onThisPage) {
                 continue;
             }
@@ -100,12 +101,19 @@ class PageFileLinker
                 continue;
             }
 
-            $btn = '<a class="imgbtn" href="'.$href.'" target="_blank" rel="noopener">'.$label.'</a>';
-            $placed = $this->insertInto($html, 'imgbtns', $btn);
-            if ($placed !== null) {
-                $html = $placed[0];
+            // Listing pages (Date, Yoma Depagra, Campaign, Parsha) show a resource card with a file preview.
+            // Item pages that already have Print PDF keep the extra file beside those buttons.
+            if (str_contains($html, 'class="item"') && str_contains($html, '<div class="imgbtns">')) {
+                $btn = '<a class="imgbtn" href="'.$href.'" target="_blank" rel="noopener">'.$label.'</a>';
+                $placed = $this->insertInto($html, 'imgbtns', $btn);
+                if ($placed !== null) {
+                    $html = $placed[0];
+                } else {
+                    $btns .= $btn;
+                }
             } else {
-                $btns .= $btn;
+                $card = \App\Support\FileCards::upload($upload->id, $url, html_entity_decode($label, ENT_QUOTES | ENT_HTML5, 'UTF-8'), $kind === 'file' && str_ends_with(strtolower($upload->original_name), '.pdf') ? 'pdf' : $kind);
+                $html = \App\Support\FileCards::insert($html, $card);
             }
         }
 

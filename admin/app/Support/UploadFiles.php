@@ -249,8 +249,12 @@ class UploadFiles
     {
         $query = $withTrashed ? Upload::withTrashed() : Upload::query();
 
+        $keys = \App\Support\DateCampaignPages::group($block->block_key);
+
         return $query->where('site_id', $block->site_id)->whereKey($id)
-            ->where(fn ($q) => $q->where('page_block_id', $block->id)->orWhere('page_key', $block->block_key))
+            ->where(function ($q) use ($block, $keys) {
+                $q->where('page_block_id', $block->id)->orWhereIn('page_key', $keys);
+            })
             ->firstOrFail();
     }
 

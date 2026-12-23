@@ -15,9 +15,12 @@ use App\Services\PageFileLinker;
 use App\Services\SiteViewerResolver;
 use App\Support\ApprovedUploads;
 use App\Support\Boxes;
+use App\Support\DateCampaignPages;
+use App\Support\EmptyCards;
 use App\Support\FeatureCounts;
 use App\Support\FileOpen;
 use App\Support\FileScopes;
+use App\Support\SharedPageFiles;
 use App\Support\LanguageCatalog;
 use App\Support\PageFiles;
 use App\Support\PageHeading;
@@ -245,10 +248,12 @@ class ContentController extends Controller
     {
         $uploads = ApprovedUploads::forSite($block->site_id);
         $html = Boxes::align($block->html);
+        $html = EmptyCards::strip($html);
         $html = PageFiles::apply($html, $block->fileRules()->get(), $role, $scopes, $block->block_key);
         $html = $this->links->rewrite($html, $uploads, $role);
         $html = PageFiles::viewLinks($html, SiteApi::base());
         $html = FeatureCounts::apply($html, $block->site_id, $role, $scopes);
+        $html = SharedPageFiles::apply($html, $block->block_key, $this->counterpartHtml($block));
         // a weekly feature this person may not see (Files dashboard): its uploads are not added either
         $part = $scopes->forPart($block->block_key);
         if (! $part || $part->visibleToRole($role)) {
@@ -256,6 +261,25 @@ class ContentController extends Controller
         }
 
         return Boxes::presentFiles($html, $uploads, $role);
+    }
+
+    /**
+     * HTML of this page and its Date/Campaign counterparts, for shared file cards.
+     *
+     * @return array<string, string>
+     */
+    private function counterpartHtml(PageBlock $block): array
+    {
+        $keys = DateCampaignPages::group($block->block_key);
+        if (count($keys) === 1) {
+            return [$block->block_key => $block->html];
+        }
+
+        return PageBlock::query()
+            ->where('site_id', $block->site_id)
+            ->whereIn('block_key', $keys)
+            ->pluck('html', 'block_key')
+            ->all();
     }
 
     /** The site's PDF reader: the file itself, opened inline and never kept. */

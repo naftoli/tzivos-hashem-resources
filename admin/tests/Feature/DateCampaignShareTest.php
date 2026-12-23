@@ -1,0 +1,163 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Page;
+use App\Models\PageBlock;
+use App\Models\Site;
+use App\Models\Upload;
+use App\Models\User;
+use App\Support\CurrentSite;
+use App\Support\SharedPageFiles;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+/** Empty Yoma Depagra placeholders, file-card previews, and Date/Campaign shared files. */
+class DateCampaignShareTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Site $site;
+
+    private Page $datePage;
+
+    private Page $campaignPage;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        CurrentSite::forget();
+        Storage::fake('public');
+        config(['admin.api_token' => 'site-token', 'admin.site_api' => '/resources/siteApi.php']);
+        $this->site = Site::where('slug', 'resources')->firstOrFail();
+        $this->datePage = Page::create(['site_id' => $this->site->id, 'slug' => 'date', 'position' => 1, 'source_json' => '{}', 'source_sha256' => hash('sha256', '{}')]);
+        $this->campaignPage = Page::create(['site_id' => $this->site->id, 'slug' => 'campaign', 'position' => 2, 'source_json' => '{}', 'source_sha256' => hash('sha256', '{}')]);
+        User::factory()->create(['email' => 'teach@example.org', 'role' => 'teacher']);
+    }
+
+    protected function tearDown(): void
+    {
+        CurrentSite::forget();
+        parent::tearDown();
+    }
+
+    public function test_ten_shevat_drops_empty_cards_and_shows_campaign_file_previews(): void
+    {
+        $this->block($this->datePage, 'dyd10Shevat', $this->emptyDateHtml());
+        $this->block($this->campaignPage, 'cyd_10shvat', $this->campaignHtml('cyd_10shvat', 'ydc10shvat', 'ydt10shvat'));
+        $this->block($this->campaignPage, 'cyd_10shvat-2', $this->campaignHtml('cyd_10shvat-2', 'ydc10shvat-2', 'ydt10shvat-2'));
+
+        $html = $this->pageHtml('dyd10Shevat');
+
+        $this->assertStringNotContainsString('empty-card', $html);
+        $this->assertStringNotContainsString('Awaiting issue', $html);
+        $this->assertStringContainsString('data-img="ydc10shvat"', $html);
+        $this->assertStringContainsString('data-img="ydt10shvat"', $html);
+        $this->assertStringContainsString('data-img="ydc10shvat-2"', $html);
+        $this->assertStringContainsString('cardimg', $html);
+        $this->assertStringContainsString('data-go="cyd_10shvat"', $html);
+    }
+
+    public function test_a_file_uploaded_on_the_date_page_shows_on_the_matching_campaign_page_with_a_preview(): void
+    {
+        $date = $this->block($this->datePage, 'dyd19Kislev', '<section class="page" data-page="dyd19Kislev"><div class="sec"><div class="wrap"><h2>19 Kislev</h2></div></div></section>');
+        $this->block($this->campaignPage, 'cyd_1920kislev', $this->campaignHtml('cyd_1920kislev', 'ydc1920kislev', 'ydt1920kislev'));
+        $upload = $this->upload($date, 'kislev-handout.pdf');
+
+        $dateHtml = $this->pageHtml('dyd19Kislev');
+        $campaignHtml = $this->pageHtml('cyd_1920kislev');
+
+        foreach ([$dateHtml, $campaignHtml] as $html) {
+            $this->assertStringContainsString('?file='.$upload->id, $html);
+            $this->assertStringContainsString('class="card file-card"', $html);
+            $this->assertStringContainsString('data-pdf-preview=', $html);
+            $this->assertStringContainsString('cardimg', $html);
+        }
+        $this->assertSame(1, Upload::count());
+    }
+
+    public function test_a_file_uploaded_on_campaign_shows_on_the_matching_date_page(): void
+    {
+        $this->block($this->datePage, 'dyd11Nissan', '<section class="page" data-page="dyd11Nissan"><div class="sec"><div class="wrap"><h2>11 Nissan</h2></div></div></section>');
+        $campaign = $this->block($this->campaignPage, 'cyd_11nissan', $this->campaignHtml('cyd_11nissan', '', 'ydt11nissan'));
+        $upload = $this->upload($campaign, 'nissan-notes.pdf');
+
+        $this->assertStringContainsString('?file='.$upload->id, $this->pageHtml('dyd11Nissan'));
+        $this->assertStringContainsString('?file='.$upload->id, $this->pageHtml('cyd_11nissan'));
+    }
+
+    public function test_the_stored_page_migration_is_safe_to_run_twice(): void
+    {
+        $this->block($this->datePage, 'dyd10Shevat', $this->emptyDateHtml());
+        $this->block($this->campaignPage, 'cyd_10shvat', $this->campaignHtml('cyd_10shvat', 'ydc10shvat', 'ydt10shvat'));
+        $this->block($this->datePage, 'dytYomKippur', '<section><div class="cards"><div class="card empty-card"><div class="in"><h4>Minhagim</h4></div></div></div></section>');
+
+        SharedPageFiles::patchStoredPages();
+        $once = PageBlock::where('block_key', 'dyd10Shevat')->value('html');
+        SharedPageFiles::patchStoredPages();
+        $twice = PageBlock::where('block_key', 'dyd10Shevat')->value('html');
+
+        $this->assertSame($once, $twice);
+        $this->assertStringNotContainsString('empty-card', $once);
+        $this->assertStringContainsString('data-img="ydc10shvat"', $once);
+        $this->assertStringNotContainsString('empty-card', PageBlock::where('block_key', 'dytYomKippur')->value('html'));
+    }
+
+    private function emptyDateHtml(): string
+    {
+        return '<section class="page" data-page="dyd10Shevat"><div class="sec"><div class="wrap"><h2>10 Shevat</h2><div class="cards">'
+            .'<div class="card empty-card"><div class="rw"><span class="ribbon c-gold">YD Niggunim</span></div><div class="in"><h4>YD Niggunim</h4><div class="foot"><span class="pill">Awaiting issue</span><span class="go">Empty</span></div></div></div>'
+            .'<div class="card empty-card"><div class="rw"><span class="ribbon c-gold">YD Comics</span></div><div class="in"><h4>YD Comics</h4><div class="foot"><span class="pill">Awaiting issue</span><span class="go">Empty</span></div></div></div>'
+            .'<div class="card empty-card"><div class="rw"><span class="ribbon c-gold">YD Stories</span></div><div class="in"><h4>YD Stories</h4><div class="foot"><span class="pill">Awaiting issue</span><span class="go">Empty</span></div></div></div>'
+            .'<div class="card empty-card"><div class="rw"><span class="ribbon c-gold">YD Timelines</span></div><div class="in"><h4>YD Timelines</h4><div class="foot"><span class="pill">Awaiting issue</span><span class="go">Empty</span></div></div></div>'
+            .'</div></div></div></section>';
+    }
+
+    private function campaignHtml(string $key, string $comic, string $timeline): string
+    {
+        $comicHtml = $comic === '' ? '' : '<div class="pagerow"><figure class="pageimg"><img class="zoom" data-img="'.$comic.'" alt="Comic" loading="lazy"></figure></div>'
+            .'<div class="imgbtns"><a class="imgbtn" href="yomadepagra/comic/08-679-Bo.pdf">Print PDF</a></div>';
+        $timelineHtml = '<div class="pagerow"><figure class="pageimg"><img class="zoom" data-img="'.$timeline.'" alt="Timeline" loading="lazy"></figure></div>'
+            .'<div class="imgbtns"><a class="imgbtn" href="yomadepagra/timeline/08-639-Bo.pdf">Print PDF</a></div>';
+
+        return '<section class="page" data-page="'.$key.'"><div class="sec"><div class="wrap"><h2>'.$key.'</h2>'.$comicHtml.$timelineHtml.'</div></div></section>';
+    }
+
+    private function block(Page $page, string $key, string $html): PageBlock
+    {
+        return PageBlock::create([
+            'page_id' => $page->id,
+            'site_id' => $this->site->id,
+            'block_key' => $key,
+            'position' => 0,
+            'html' => $html,
+        ]);
+    }
+
+    private function upload(PageBlock $block, string $name): Upload
+    {
+        Storage::disk('public')->put('uploads/'.$block->block_key.'/'.$name, 'pdf');
+        $upload = Upload::create([
+            'site_id' => $this->site->id,
+            'original_name' => $name,
+            'stored_path' => 'uploads/'.$block->block_key.'/'.$name,
+            'size' => 3,
+            'mime_type' => 'application/pdf',
+            'page_key' => $block->block_key,
+            'page_block_id' => $block->id,
+            'uploaded_by' => User::factory()->create(['role' => 'hq_admin'])->id,
+        ]);
+        $upload->permissions()->create(['role' => 'teacher', 'mode' => 'always']);
+
+        return $upload;
+    }
+
+    private function pageHtml(string $key): string
+    {
+        return $this->withToken('site-token')->withHeaders([
+            'X-Resources-Email' => 'teach@example.org',
+            'X-Resources-Role' => 'Teacher',
+        ])->getJson('/api/content/pages/'.$key)->assertOk()->json('html');
+    }
+}

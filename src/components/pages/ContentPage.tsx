@@ -7,6 +7,7 @@ import { usePageHtml } from '@/lib/usePageHtml';
 import { useLanguage } from '@/components/LanguageProvider';
 import { applyWeekState } from '@/lib/applyWeekState';
 import { hydrateImages } from '@/lib/hydrateImages';
+import { hydrateFilePreviews } from '@/lib/filePreview';
 import { dispatchContentClick } from '@/lib/dispatchContentClick';
 import { ensureBiurCovers } from '@/lib/tefCover';
 import { useScheduleModal } from '@/components/ScheduleModal';
@@ -78,6 +79,7 @@ export function ContentPage({ pageId }: ContentPageProps) {
     applyTranslations(container, strings);
     if (pageId === 'cBiurTefillah') ensureBiurCovers(container);
     hydrateImages(container);
+    void hydrateFilePreviews(container);
     applyWeekState(container);
     applyAltCrumb(container, pageId, branch ?? pageId);
     if (!showRallies) {

@@ -216,3 +216,7 @@ Do these after the steps in section 6:
    `https://tzivoshashem.com/resources/site/dist/assets/build/pdfjs/jbig2.wasm`
    (or `.../dist/pdfjs/jbig2.wasm`) and confirm it downloads instead of giving 404.
 5. An HQ admin opens **Rallies**, picks one unused rally as the Rally of the Week, and can review each teacher's Learned / Missed / Not scheduled yet progress. Teachers, principals, and Headquarters then see that one rally on the homepage.
+
+## 8. Empty Yoma Depagra cards, file previews, and Date / Campaign sharing
+
+On the admin, run `php artisan migrate --force`. That drops the empty "Awaiting issue" placeholder cards (including the blank boxes on 10 Shevat) and puts Date Yoma Depagra and Campaign Yoma Depagra on the same file cards. Files are not copied: both sides point at the same picture, PDF, or upload. Then rebuild the public site (`npm run build`) and copy the new `dist/` folder.
