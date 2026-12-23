@@ -206,15 +206,11 @@ bdi{unicode-bidi:isolate}
 .hero .wrap:has(.hero-rally) > .hero-rally-slot{flex:0 1 auto;min-width:0;max-width:min(420px,42%);margin-inline-start:auto}
 .hero-rally{display:block;width:max-content;max-width:100%;margin:0;padding:2px 0;padding-inline-start:28px;
   border:0;border-inline-start:1px solid rgba(255,255,255,.14);border-radius:0;background:transparent;box-shadow:none;
-  color:inherit;font:inherit;text-align:left}
-.hero-rally-title{display:block;width:100%;margin:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+  color:inherit;font:inherit;text-align:left;cursor:pointer}
 .hero-rally .hebbig{margin-top:8px}
 .hero-rally .date{font-size:18px;color:#9DB2DE;margin-top:2px;text-align:left}
 .hero-rally .week{margin-top:6px;font-size:19px;font-weight:600;color:#fff}
-.hero-rally-title:hover .hebbig,.hero-rally-title:focus-visible .hebbig{color:#fff;text-decoration:underline}
-.hero-rally .rally-sicha{margin-top:10px;padding-top:0;border-top:0}
-.hero-rally .rally-links button,.hero-rally .rally-links a,.hero-rally .rally-links span{background:rgba(255,255,255,.12);color:#fff}
-.hero-rally .rally-check{margin-top:10px;color:#fff}
+.hero-rally:hover .hebbig,.hero-rally:focus-visible .hebbig{color:#fff;text-decoration:underline}
 @media(max-width:720px){
   .hero .wrap:has(.hero-rally){flex-direction:column;align-items:stretch;gap:0}
   .hero .wrap:has(.hero-rally) > .hero-rally-slot{max-width:none;width:100%;margin-inline-start:0}

@@ -7,6 +7,9 @@
     @if (session('status'))
         <div class="ok">{{ session('status') }}</div>
     @endif
+    @if (! empty($schemaNotice))
+        <div class="error">{{ $schemaNotice }}</div>
+    @endif
 
     <div class="card">
         <div class="card-head">

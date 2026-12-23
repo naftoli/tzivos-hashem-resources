@@ -5,25 +5,39 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Rally;
 use App\Models\RallyLearner;
+use App\Support\IndividualRallies;
 use App\Support\RallyProgress;
-use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Throwable;
 
 /** HQ admin: Rally of the Week, unused and used rallies, and each teacher's progress. */
 class RallyController extends Controller
 {
     public function index()
     {
-        $rallies = Rally::query()->orderBy('sort_key')->orderBy('id')->get();
+        $rallies = $this->rallies();
+        if ($rallies === null) {
+            return view('admin.rallies.index', [
+                'current' => null,
+                'available' => collect(),
+                'used' => collect(),
+                'schemaNotice' => 'The rally list is still being updated. Refresh in a moment, or run php artisan migrate --force.',
+            ]);
+        }
 
         return view('admin.rallies.index', [
             'current' => $rallies->firstWhere('is_current', true),
             'available' => $rallies->filter(fn (Rally $rally) => ! $rally->scheduled())->values(),
             'used' => $rallies->filter(fn (Rally $rally) => $rally->scheduled())->sortByDesc('used_week')->values(),
+            'schemaNotice' => null,
         ]);
     }
 
     public function destroy(Rally $rally)
     {
+        if (! IndividualRallies::ensureReady()) {
+            return redirect()->route('admin.rallies')->with('status', 'The rally list is still being updated.');
+        }
         if ($rally->scheduled()) {
             return redirect()->route('admin.rallies')->with('status', 'Restore this rally before deleting it.');
         }
@@ -34,6 +48,9 @@ class RallyController extends Controller
 
     public function current(Rally $rally)
     {
+        if (! IndividualRallies::ensureReady()) {
+            return redirect()->route('admin.rallies')->with('status', 'The rally list is still being updated.');
+        }
         if ($rally->scheduled() && ! $rally->is_current) {
             return redirect()->route('admin.rallies')->with('status', 'That rally was already used. Restore it first.');
         }
@@ -44,6 +61,9 @@ class RallyController extends Controller
 
     public function restore(Rally $rally)
     {
+        if (! IndividualRallies::ensureReady()) {
+            return redirect()->route('admin.rallies')->with('status', 'The rally list is still being updated.');
+        }
         $rally->restoreUnused();
 
         return redirect()->route('admin.rallies')->with('status', 'Rally restored to the unused list.');
@@ -51,7 +71,7 @@ class RallyController extends Controller
 
     public function progress()
     {
-        $rallies = Rally::query()->orderBy('sort_key')->orderBy('id')->get();
+        $rallies = $this->rallies() ?? collect();
         $learners = RallyProgress::learners();
         $rows = [];
         foreach ($learners as $learner) {
@@ -71,7 +91,7 @@ class RallyController extends Controller
 
     public function learner(RallyLearner $learner)
     {
-        $rallies = Rally::query()->orderBy('sort_key')->orderBy('id')->get();
+        $rallies = $this->rallies() ?? collect();
         $learnt = array_fill_keys($learner->checks()->pluck('rally_id')->all(), true);
         $groups = [
             'learned' => [],
@@ -87,5 +107,20 @@ class RallyController extends Controller
             'progress' => RallyProgress::summary($rallies, $learnt),
             'groups' => $groups,
         ]);
+    }
+
+    /** @return Collection<int, Rally>|null */
+    private function rallies(): ?Collection
+    {
+        if (! IndividualRallies::ensureReady()) {
+            return null;
+        }
+        try {
+            return Rally::query()->orderBy('sort_key')->orderBy('id')->get();
+        } catch (Throwable $e) {
+            report($e);
+
+            return null;
+        }
     }
 }
