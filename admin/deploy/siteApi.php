@@ -89,7 +89,7 @@ if (isset($_GET['rally']) && ctype_digit((string) $_GET['rally'])) {
 if (isset($_GET['pdf'])) {
     need_reader();
     $path = (string) $_GET['pdf'];
-    [$code, $body] = admin_call($admin.'/api/content/bar?href='.rawurlencode($path), $headers);
+    [$code, $body] = admin_call($admin.'/api/content/bar?href='.rawurlencode($path).preview_flag(), $headers);
     if ($code !== 200) {
         json_or($code, $body, '{"message":"The file could not be opened."}');
     }
@@ -120,7 +120,7 @@ if (isset($_GET['rallyfile']) && preg_match('/^[A-Za-z0-9_-]+$/', (string) $_GET
 if (isset($_GET['file']) && ctype_digit((string) $_GET['file'])) {
     if (isset($_GET['view']) && $_GET['view'] === '1') {
         need_reader();
-        [$code, $body, $type] = admin_call($admin.'/api/content/files/'.$_GET['file'].'?view=1', $headers, true);
+        [$code, $body, $type] = admin_call($admin.'/api/content/files/'.$_GET['file'].'?view=1'.preview_flag(), $headers, true);
         if ($code === 200 && $body !== false && strpos((string) $type, 'application/json') !== 0) {
             view_headers($type !== '' ? $type : 'application/pdf');
             header('Content-Length: '.strlen($body));
@@ -182,6 +182,12 @@ function admin_call($url, $headers, $file = false, $post = null)
     curl_close($ch);
 
     return [$code, $body, $type];
+}
+
+/** The picture on a file card. The admin does not count it as somebody opening the file. */
+function preview_flag()
+{
+    return isset($_GET['preview']) && $_GET['preview'] === '1' ? '&preview=1' : '';
 }
 
 /** Only the site's PDF reader asks with this header. */
