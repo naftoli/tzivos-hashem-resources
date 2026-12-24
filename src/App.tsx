@@ -9,6 +9,7 @@ const SichosLibraryPage = lazy(() =>
   import('@/components/pages/SichosLibraryPage').then((m) => ({ default: m.SichosLibraryPage })),
 );
 import { RallyChecklistPage } from '@/components/pages/RallyChecklistPage';
+import { RallyOfTheWeekPage } from '@/components/pages/RallyOfTheWeekPage';
 import { CalendarPage } from '@/components/pages/CalendarPage';
 import { MarkingPage } from '@/components/pages/MarkingPage';
 import { altCrumbBranch, branchOfPage, hasPage, pageBranch } from '@/data/pageMeta';
@@ -28,7 +29,7 @@ const BRANCH_OF = branchOf as Record<string, string>;
  */
 function resolveBranch(pageId: string): BranchId {
   if (pageId === 'marking' || pageId === 'calendar') return pageId;
-  if (pageId === 'rally-week') return 'home';
+  if (pageId === 'rally-week' || pageId === 'rally-of-the-week') return 'home';
   if (isSichosPage(pageId)) return 'campaign';
   const fallback = (BRANCH_OF[pageId] || pageBranch[pageId] || branchOfPage(pageId)) as BranchId;
   const altBranch = altCrumbBranch[pageId];
@@ -56,6 +57,8 @@ function AppShell() {
     content = <MarkingPage />;
   } else if (pageId === 'rally-week') {
     content = <RallyChecklistPage />;
+  } else if (pageId === 'rally-of-the-week') {
+    content = <RallyOfTheWeekPage />;
   } else if (pageId === 'calendar') {
     content = <CalendarPage initialView={searchParams.get('view') ?? undefined} />;
   } else if (isSichosPage(pageId)) {
