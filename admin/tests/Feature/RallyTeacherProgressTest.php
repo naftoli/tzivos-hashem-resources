@@ -74,6 +74,82 @@ class RallyTeacherProgressTest extends TestCase
         }
     }
 
+    public function test_every_column_has_a_sort_button_and_the_list_starts_sorted_by_name(): void
+    {
+        $page = $this->xpath(route('admin.rallies.progress'));
+        $columns = [];
+        foreach ($page->query('//table[contains(@class, "progress")]/thead/tr/th[@aria-sort]') as $th) {
+            $button = $page->query('button[@type="button"]', $th);
+            $this->assertSame(1, $button->length);
+            $columns[trim($button->item(0)->textContent)] = [$th->getAttribute('data-sort'), $th->getAttribute('data-type'), $th->getAttribute('aria-sort')];
+        }
+
+        $this->assertSame([
+            'Name' => ['name', 'text', 'ascending'],
+            'Email' => ['email', 'text', 'none'],
+            'Scheduled weeks done' => ['scheduled_learned', 'number', 'none'],
+            'Total rallies learned' => ['total_learned', 'number', 'none'],
+            'This week' => ['this_week', 'number', 'none'],
+            'Missed' => ['missed', 'number', 'none'],
+            'Not scheduled yet' => ['not_scheduled', 'number', 'none'],
+        ], $columns);
+    }
+
+    public function test_the_phone_sort_bar_offers_the_same_columns(): void
+    {
+        $page = $this->xpath(route('admin.rallies.progress'));
+        $options = [];
+        foreach ($page->query('//select[@id="sort-by"]/option') as $option) {
+            $options[$option->getAttribute('value')] = $option->textContent;
+        }
+        $heads = [];
+        foreach ($page->query('//table[contains(@class, "progress")]/thead/tr/th[@data-sort]') as $th) {
+            $heads[$th->getAttribute('data-sort')] = trim($th->textContent);
+        }
+
+        $this->assertCount(7, $options);
+        $this->assertSame($heads, $options);
+        $this->assertSame(1, $page->query('//div[@class="sort-bar"]/button[@type="button"]')->length);
+    }
+
+    public function test_each_teacher_is_one_block_with_their_own_sort_values_and_rally_lists(): void
+    {
+        $noName = RallyLearner::create(['email' => 'zev@example.org', 'name' => null, 'mashpia_role' => 'Teacher', 'role' => 'teacher']);
+        $page = $this->xpath(route('admin.rallies.progress'));
+        $this->assertSame(3, $page->query('//tbody[@class="teacher"]')->length);
+
+        foreach ([
+            [$this->ada, 'Ada Cohen', 1, 1, 1],
+            [$this->boaz, 'Boaz Levi', 0, 0, 2],
+            [$noName, 'zev@example.org', 0, 0, 2],
+        ] as [$learner, $name, $scheduled, $total, $missed]) {
+            $block = $page->query('//tbody[@class="teacher"][@data-email="'.$learner->email.'"]');
+            $this->assertSame(1, $block->length);
+            foreach ([
+                'name' => $name,
+                'scheduled_learned' => $scheduled,
+                'total_learned' => $total,
+                'this_week' => 1,
+                'missed' => $missed,
+                'not_scheduled' => 124,
+            ] as $key => $value) {
+                $this->assertSame((string) $value, $block->item(0)->getAttribute('data-'.$key), "$name $key");
+            }
+            foreach (['learned', 'missed'] as $key) {
+                $this->assertSame(1, $page->query('.'.$this->panel($learner, $key), $block->item(0))->length);
+            }
+        }
+    }
+
+    public function test_the_page_opens_without_a_sort_bar_when_there_are_no_teachers(): void
+    {
+        RallyLearner::query()->delete();
+        $page = $this->xpath(route('admin.rallies.progress'));
+
+        $this->assertSame(0, $page->query('//div[@class="sort-bar"]')->length);
+        $this->assertSame(1, $page->query('//td[@class="empty"][text()="No teachers yet."]')->length);
+    }
+
     public function test_the_teacher_page_opens_on_learned_and_each_tab_shows_only_its_own_rallies(): void
     {
         $body = '//main';
