@@ -9,6 +9,7 @@ use App\Models\PageBlockRevision;
 use App\Models\Upload;
 use App\Support\AutoWeekFields;
 use App\Support\Boxes;
+use App\Support\Callout;
 use App\Support\Categories;
 use App\Support\CurrentSite;
 use App\Support\HtmlGrid;
@@ -128,6 +129,8 @@ class PageController extends Controller
             'savedUndo' => $block->revisions()->stillUndoable()->count(),
             'base' => hash('sha256', $block->html),
             'rally' => RallyBoxes::boxes($block->html),
+            'canHaveCallout' => Callout::availableOn($page) && Callout::canAdd($block->html),
+            'callout' => Callout::availableOn($page) ? Callout::read($block->html) : null,
             'sections' => PageSections::list($block->html),
             'categories' => $this->categoryLinks($block),
             'hasCategoryGrid' => PageSections::hasCategories($block->html),
@@ -404,6 +407,50 @@ class PageController extends Controller
         return $this->store($request, $page, $block, $html, false, 'Box deleted.');
     }
 
+    /** Campaign pages: add the yellow highlight box under the title, or change its words. */
+    public function saveCallout(Request $request, Page $page, PageBlock $block)
+    {
+        abort_unless($block->page_id === $page->id && Callout::availableOn($page), 404);
+        // Browsers send line breaks as \r\n but count each as one letter
+        $request->merge(['callout_body' => str_replace("\r\n", "\n", (string) $request->input('callout_body'))]);
+        $data = $request->validate([
+            'callout_heading' => ['nullable', 'string', 'max:'.Callout::MAX_HEADING],
+            'callout_body' => ['required', 'string', 'max:'.Callout::MAX_BODY],
+            'base' => ['required', 'string'],
+        ], [
+            'callout_heading.max' => 'The heading of the highlight box can be up to '.Callout::MAX_HEADING.' letters.',
+            'callout_body.required' => 'Type the words for the highlight box.',
+            'callout_body.max' => 'The highlight box can hold up to '.Callout::MAX_BODY.' letters.',
+        ]);
+        if ($stale = $this->stale($block, $data['base'], 'callout')) {
+            return $stale->withInput();
+        }
+        $had = Callout::read($block->html) !== null;
+        try {
+            $html = Callout::set($block->html, (string) ($data['callout_heading'] ?? ''), $data['callout_body']);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['callout' => $e->getMessage()])->withInput();
+        }
+
+        return $this->store($request, $page, $block, $html, false, $had ? 'Highlight box saved.' : 'Highlight box added.');
+    }
+
+    public function removeCallout(Request $request, Page $page, PageBlock $block)
+    {
+        abort_unless($block->page_id === $page->id && Callout::availableOn($page), 404);
+        $data = $request->validate(['base' => ['required', 'string']]);
+        if ($stale = $this->stale($block, $data['base'], 'callout')) {
+            return $stale;
+        }
+        try {
+            $html = Callout::remove($block->html);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['callout' => $e->getMessage()]);
+        }
+
+        return $this->store($request, $page, $block, $html, false, 'Highlight box removed.');
+    }
+
     /** A new card at the end of this grid, and the page that card opens. */
     public function addBox(Request $request, Page $page, PageBlock $block)
     {
@@ -568,6 +615,9 @@ class PageController extends Controller
     private function store(Request $request, Page $page, PageBlock $block, string $html, bool $code, string $saved = 'Saved.')
     {
         $html = AutoWeekFields::preserve($block->html, $html);
+        if (Callout::availableOn($page)) {
+            $html = Callout::tidy($html);
+        }
         if ($html !== $block->html) {
             PageBlockRevision::record($block, $block->html, $request->user()->id);
             $block->update(['html' => $html, 'edited_at' => now(), 'edited_by' => $request->user()->id]);

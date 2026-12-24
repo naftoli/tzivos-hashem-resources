@@ -339,6 +339,7 @@ a.card{text-decoration:none;color:inherit}
 
 /* ---- generic bits ------------------------------------------------------- */
 .note{background:#FFF8E4;border:1px solid #F0DCA0;border-radius:9px;padding:14px 17px;font-size:15.5px;margin-bottom:22px}
+.titlerow+.note,.metarow+.note{margin-top:16px}
 .note b{font-family:"Saira Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;font-size:12px;display:block;color:#8A6A00;margin-bottom:3px}
 .empty{background:#fff;border:1.5px dashed var(--line);border-radius:11px;padding:34px;text-align:center}
 .empty h3{font-family:"Poppins","Segoe UI",system-ui,sans-serif;font-weight:400;font-size:22px;margin-bottom:7px}
