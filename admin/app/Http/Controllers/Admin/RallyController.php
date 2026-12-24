@@ -7,12 +7,21 @@ use App\Models\Rally;
 use App\Models\RallyLearner;
 use App\Support\IndividualRallies;
 use App\Support\RallyProgress;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Throwable;
 
 /** HQ admin: Rally of the Week, unused and used rallies, and each teacher's progress. */
 class RallyController extends Controller
 {
+    private const LEARNER_TABS = [
+        RallyProgress::LEARNED,
+        RallyProgress::MISSED,
+        RallyProgress::THIS_WEEK,
+        RallyProgress::NOT_SCHEDULED,
+        'all',
+    ];
+
     public function index()
     {
         $rallies = $this->rallies();
@@ -79,6 +88,7 @@ class RallyController extends Controller
             $rows[] = [
                 'learner' => $learner,
                 'progress' => RallyProgress::summary($rallies, $learnt),
+                'groups' => $this->groups($rallies, $learnt),
             ];
         }
 
@@ -89,25 +99,41 @@ class RallyController extends Controller
         ]);
     }
 
-    public function learner(RallyLearner $learner)
+    public function learner(Request $request, RallyLearner $learner)
     {
         $rallies = $this->rallies() ?? collect();
         $learnt = array_fill_keys($learner->checks()->pluck('rally_id')->all(), true);
-        $groups = [
-            'learned' => [],
-            'this_week' => [],
-            'missed' => [],
-            'not_scheduled' => [],
-        ];
-        foreach ($rallies as $rally) {
-            $groups[RallyProgress::status($rally, isset($learnt[$rally->id]))][] = $rally;
+        $tab = $request->query('tab');
+        if (! in_array($tab, self::LEARNER_TABS, true)) {
+            $tab = RallyProgress::LEARNED;
         }
 
         return view('admin.rallies.learner', [
             'learner' => $learner,
             'progress' => RallyProgress::summary($rallies, $learnt),
-            'groups' => $groups,
+            'groups' => $this->groups($rallies, $learnt),
+            'tab' => $tab,
         ]);
+    }
+
+    /**
+     * @param  Collection<int, Rally>  $rallies
+     * @param  array<int, true>  $learnt
+     * @return array<string, list<Rally>>
+     */
+    private function groups(Collection $rallies, array $learnt): array
+    {
+        $groups = [
+            RallyProgress::LEARNED => [],
+            RallyProgress::MISSED => [],
+            RallyProgress::THIS_WEEK => [],
+            RallyProgress::NOT_SCHEDULED => [],
+        ];
+        foreach ($rallies as $rally) {
+            $groups[RallyProgress::status($rally, isset($learnt[$rally->id]))][] = $rally;
+        }
+
+        return $groups;
     }
 
     /** @return Collection<int, Rally>|null */
