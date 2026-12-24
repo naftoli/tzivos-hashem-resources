@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '@/components/LanguageProvider';
 import { phpUrl } from '@/lib/phpUrl';
 import { openPdfViewer, pdfDownloadName } from '@/lib/pdfViewer';
+import { rallyLinkParts, type RallyLinkKind } from '@/lib/rallies';
 import { fetchRallyArticle } from '@/lib/siteApi';
 import type { RallyItem, RallyLink } from '@/lib/siteApiParse';
 
@@ -11,10 +12,26 @@ interface Playing {
   label: string;
 }
 
-export function RallyLinks({ rally }: { rally: RallyItem }) {
+interface RallyLinksProps {
+  rally: RallyItem;
+  /** Large tiles for the Rally of the Week page, which shows the page count in its own header. */
+  tiles?: boolean;
+}
+
+export function RallyLinks({ rally, tiles = false }: RallyLinksProps) {
   const { t } = useLanguage();
   const [playing, setPlaying] = useState<Playing | null>(null);
   const [article, setArticle] = useState<{ key: string; html: string } | null>(null);
+  const playerRef = useRef<HTMLDivElement>(null);
+  const articleRef = useRef<HTMLDivElement>(null);
+
+  // The tiles fill the screen, so what they open below would otherwise start out of view.
+  useEffect(() => {
+    if (tiles && playing) playerRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [tiles, playing]);
+  useEffect(() => {
+    if (tiles && article) articleRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [tiles, article]);
 
   async function openArticle(link: RallyLink) {
     if (!link.article) return;
@@ -26,10 +43,12 @@ export function RallyLinks({ rally }: { rally: RallyItem }) {
     if (html) setArticle({ key: link.article, html });
   }
 
+  const face = (link: RallyLink) => (tiles ? <TileFace label={link.label} /> : link.label);
+
   return (
-    <div className="rally-sicha">
-      {rally.pages != null && <p className="pages">Pages: {rally.pages}</p>}
-      <div className="rally-links">
+    <div className={tiles ? 'rally-media' : 'rally-sicha'}>
+      {!tiles && rally.pages != null && <p className="pages">Pages: {rally.pages}</p>}
+      <div className={tiles ? 'rally-tiles' : 'rally-links'}>
         {rally.links.map((link) => {
           if (link.file) {
             return (
@@ -43,14 +62,14 @@ export function RallyLinks({ rally }: { rally: RallyItem }) {
                   })
                 }
               >
-                {link.label}
+                {face(link)}
               </button>
             );
           }
           if (link.article) {
             return (
               <button key={link.label} type="button" aria-pressed={article?.key === link.article} onClick={() => void openArticle(link)}>
-                {link.label}
+                {face(link)}
               </button>
             );
           }
@@ -63,23 +82,48 @@ export function RallyLinks({ rally }: { rally: RallyItem }) {
                 aria-pressed={playing?.key === key}
                 onClick={() => setPlaying({ key, url: link.embed || '', label: link.label })}
               >
-                {link.label}
+                {face(link)}
               </button>
             );
           }
           if (link.href) {
             return (
               <a key={link.label} href={link.href} target="_blank" rel="noopener noreferrer">
-                {link.label}
+                {face(link)}
               </a>
             );
           }
-          return <span key={link.label}>{link.label}</span>;
+          return <span key={link.label}>{face(link)}</span>;
         })}
       </div>
-      {playing && <RallyPlayer url={playing.url} label={playing.label} />}
-      {article && <div className="rally-article" dangerouslySetInnerHTML={{ __html: article.html }} />}
+      <div ref={playerRef}>{playing && <RallyPlayer url={playing.url} label={playing.label} />}</div>
+      <div ref={articleRef}>
+        {article && <div className="rally-article" dangerouslySetInnerHTML={{ __html: article.html }} />}
+      </div>
     </div>
+  );
+}
+
+const TILE_ICON: Record<RallyLinkKind, string> = {
+  text: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6',
+  audio: 'M4 15v-3a8 8 0 0 1 16 0v3M4 15a2 2 0 0 1 2-2h1v7H6a2 2 0 0 1-2-2zM20 15a2 2 0 0 0-2-2h-1v7h1a2 2 0 0 0 2-2z',
+  video: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM10 9v6l5-3z',
+};
+
+function TileFace({ label }: { label: string }) {
+  const { kind, name, detail } = rallyLinkParts(label);
+  return (
+    <>
+      <i className={`rally-tile-icon ${kind}`}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d={TILE_ICON[kind]} />
+        </svg>
+      </i>
+      <b>
+        <bdi>{name}</bdi>
+        {detail && <small>{detail}</small>}
+      </b>
+    </>
   );
 }
 
