@@ -18,6 +18,7 @@
 
     @foreach ([
         'learned' => 'Learned',
+        'this_week' => 'This week',
         'missed' => 'Missed',
         'not_scheduled' => 'Not scheduled yet',
     ] as $key => $label)

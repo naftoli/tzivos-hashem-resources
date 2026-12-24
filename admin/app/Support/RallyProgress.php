@@ -7,10 +7,13 @@ use App\Models\RallyLearner;
 use App\Models\User;
 use Illuminate\Support\Collection;
 
-/** Learned / missed / not scheduled yet, for one teacher and for HQ. */
+/** Learned / this week / missed / not scheduled yet, for one teacher and for HQ. */
 class RallyProgress
 {
     public const LEARNED = 'learned';
+
+    /** The Rally of the Week, until it is learned or another rally replaces it. */
+    public const THIS_WEEK = 'this_week';
 
     public const MISSED = 'missed';
 
@@ -26,6 +29,9 @@ class RallyProgress
         if ($learnt) {
             return self::LEARNED;
         }
+        if ($rally->is_current) {
+            return self::THIS_WEEK;
+        }
 
         return self::scheduled($rally) ? self::MISSED : self::NOT_SCHEDULED;
     }
@@ -33,13 +39,14 @@ class RallyProgress
     /**
      * @param  Collection<int, Rally>  $rallies
      * @param  array<int, true>  $learnt
-     * @return array{scheduled_learned: int, scheduled_total: int, total_learned: int, total: int, learned: int, missed: int, not_scheduled: int}
+     * @return array{scheduled_learned: int, scheduled_total: int, total_learned: int, total: int, learned: int, this_week: int, missed: int, not_scheduled: int}
      */
     public static function summary(Collection $rallies, array $learnt): array
     {
         $scheduledLearned = 0;
         $scheduledTotal = 0;
         $learned = 0;
+        $thisWeek = 0;
         $missed = 0;
         $notScheduled = 0;
         foreach ($rallies as $rally) {
@@ -53,6 +60,8 @@ class RallyProgress
             }
             if ($status === self::LEARNED) {
                 $learned++;
+            } elseif ($status === self::THIS_WEEK) {
+                $thisWeek++;
             } elseif ($status === self::MISSED) {
                 $missed++;
             } else {
@@ -66,6 +75,7 @@ class RallyProgress
             'total_learned' => $learned,
             'total' => $rallies->count(),
             'learned' => $learned,
+            'this_week' => $thisWeek,
             'missed' => $missed,
             'not_scheduled' => $notScheduled,
         ];

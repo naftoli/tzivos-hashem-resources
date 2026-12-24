@@ -18,6 +18,7 @@
                         <th>Email</th>
                         <th>Scheduled weeks done</th>
                         <th>Total rallies learned</th>
+                        <th class="num">This week</th>
                         <th class="num">Missed</th>
                         <th class="num">Not scheduled yet</th>
                     </tr>
@@ -31,11 +32,12 @@
                             <td>{{ $learner->email }}</td>
                             <td>{{ $progress['scheduled_learned'] }} / {{ $progress['scheduled_total'] }}</td>
                             <td>{{ $progress['total_learned'] }} / {{ $progress['total'] }}</td>
+                            <td class="num">{{ $progress['this_week'] }}</td>
                             <td class="num">{{ $progress['missed'] }}</td>
                             <td class="num">{{ $progress['not_scheduled'] }}</td>
                         </tr>
                     @empty
-                        <tr><td class="empty" colspan="6">No teachers yet.</td></tr>
+                        <tr><td class="empty" colspan="7">No teachers yet.</td></tr>
                     @endforelse
                 </tbody>
             </table>

@@ -95,6 +95,7 @@ class RallyController extends Controller
         $learnt = array_fill_keys($learner->checks()->pluck('rally_id')->all(), true);
         $groups = [
             'learned' => [],
+            'this_week' => [],
             'missed' => [],
             'not_scheduled' => [],
         ];
