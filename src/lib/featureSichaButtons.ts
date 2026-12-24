@@ -14,7 +14,8 @@ function pairButtons(pair: FeatureSichaPair): string {
   const english = eHref
     ? `<a class="os-item" href="${eHref}" target="_blank" rel="noopener"><span class="os-ic">📖</span><span><b>${ENGLISH_NAME}</b><span>${escapeHtml(pair.eVolume || pair.eFile)}</span></span></a>`
     : '';
-  const library = `<button type="button" class="os-item feature-sicha-lib" data-go="${pair.pageId}"><span class="os-ic">📚</span><span><b>${escapeHtml(pair.yid)} · ${escapeHtml(pair.eid)}</b><span>Open this sicha in the library</span></span></button>`;
+  const volumes = [pair.yVolume, pair.eVolume].filter(Boolean).join(' · ');
+  const library = `<button type="button" class="os-item feature-sicha-lib" data-go="${pair.pageId}"><span class="os-ic">📚</span><span><b>Open this sicha in the library</b><span>${escapeHtml(volumes)}</span></span></button>`;
   return yiddish + english + library;
 }
 

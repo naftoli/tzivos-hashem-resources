@@ -25,6 +25,10 @@ assert.match(buttonSource, /Der Rebbe Ret Tzu Kinder/);
 assert.match(buttonSource, /The Rebbe Speaks to Children/);
 assert.match(buttonSource, /דער רבי רעדט צו קינדער/);
 
+// The Y001 / E001 codes are for lookup only and never shown
+const pageSource = readFileSync(resolve('src/components/pages/SichosLibraryPage.tsx'), 'utf8');
+assert.doesNotMatch(pageSource, /\.(yid|eid)\b/);
+
 assert.equal(SICHOS_CATALOG.books.length, 6);
 assert.equal(SICHOS_CATALOG.sichos.length, 614);
 assert.equal(isSichosPage('sichos'), true);

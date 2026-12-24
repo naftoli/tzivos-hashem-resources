@@ -58,7 +58,7 @@ function Crumb({
   );
 }
 
-function Bilingual({ yi, en }: { yi: string; en: string }) {
+function Bilingual({ yi, en }: { yi: string; en?: string }) {
   return (
     <>
       {yi ? (
@@ -66,21 +66,39 @@ function Bilingual({ yi, en }: { yi: string; en: string }) {
           {yi}
         </b>
       ) : null}
-      {en ? <span>{en}</span> : null}
+      {en ? <b>{en}</b> : null}
     </>
+  );
+}
+
+function BilingualHead({ eyebrow, yi, en, note }: { eyebrow?: string; yi: string; en?: string; note?: string }) {
+  return (
+    <div className="sec-h sichos-head">
+      {eyebrow ? <div className="eyebrow">{eyebrow}</div> : null}
+      <h2>
+        {yi ? (
+          <span dir="rtl" lang="yi">
+            {yi}
+          </span>
+        ) : null}
+        {en ? <span>{en}</span> : null}
+      </h2>
+      {note ? <p>{note}</p> : null}
+    </div>
   );
 }
 
 function CardGrid({
   items,
 }: {
-  items: Array<{ id: string; yi: string; en: string; extra?: string }>;
+  items: Array<{ id: string; label?: string; yi: string; en?: string; extra?: string }>;
 }) {
   const navigate = useNavigate();
   return (
     <div className="sichgrid">
       {items.map((item) => (
         <button key={item.id} type="button" className="sicha" onClick={() => navigate(`/${item.id}`)}>
+          {item.label ? <span>{item.label}</span> : null}
           <Bilingual yi={item.yi} en={item.en} />
           {item.extra ? <span>{item.extra}</span> : null}
         </button>
@@ -95,7 +113,7 @@ function BooksLevel() {
       <Crumb back="cHiskashrus" parts={[{ label: 'Der Rebbe Ret Tzu Kinder' }]} />
       <div className="sec">
         <div className="wrap">
-          <div className="sec-h">
+          <div className="sec-h sichos-head">
             <div className="eyebrow">Hiskashrus · Sichos</div>
             <h2>Der Rebbe Ret Tzu Kinder</h2>
             <p>The Rebbe Speaks to Children. Open a book, then a section, topic, and sicha.</p>
@@ -103,8 +121,8 @@ function BooksLevel() {
           <CardGrid
             items={SICHOS_CATALOG.books.map((book) => ({
               id: book.id,
+              label: `Book ${book.number}`,
               yi: book.topicYi,
-              en: `Book ${book.number}`,
               extra: `${book.sections.length} sections`,
             }))}
           />
@@ -126,13 +144,7 @@ function SectionsLevel({ book }: { book: SichosBook }) {
       />
       <div className="sec">
         <div className="wrap">
-          <div className="sec-h">
-            <div className="eyebrow">Book {book.number}</div>
-            <h2 dir="rtl" lang="yi">
-              {book.topicYi}
-            </h2>
-            <p>Book sections</p>
-          </div>
+          <BilingualHead eyebrow={`Book ${book.number}`} yi={book.topicYi} note="Book sections" />
           <CardGrid
             items={book.sections.map((section) => ({
               id: section.id,
@@ -159,13 +171,7 @@ function GeneralsLevel({ book, section }: { book: SichosBook; section: SichosSec
       />
       <div className="sec">
         <div className="wrap">
-          <div className="sec-h">
-            <div className="eyebrow" dir="rtl" lang="yi">
-              {section.yi}
-            </div>
-            <h2>{section.en || section.yi}</h2>
-            <p>General topics</p>
-          </div>
+          <BilingualHead yi={section.yi} en={section.en} note="General topics" />
           <CardGrid
             items={section.generals.map((general) => ({
               id: general.id,
@@ -201,13 +207,7 @@ function SpecificsLevel({
       />
       <div className="sec">
         <div className="wrap">
-          <div className="sec-h">
-            <div className="eyebrow" dir="rtl" lang="yi">
-              {general.yi}
-            </div>
-            <h2>{general.en || general.yi}</h2>
-            <p>Specific topics</p>
-          </div>
+          <BilingualHead yi={general.yi} en={general.en} note="Specific topics" />
           <CardGrid
             items={general.specifics.map((specific) => ({
               id: specific.id,
@@ -252,23 +252,55 @@ function SpecificLevel({
       />
       <div className="sec">
         <div className="wrap">
-          <div className="sec-h">
-            <div className="eyebrow" dir="rtl" lang="yi">
-              {specific.yi}
-            </div>
-            <h2>{specific.en || specific.yi}</h2>
-          </div>
+          <BilingualHead yi={specific.yi} en={specific.en} />
           <CardGrid
             items={items.map((item) => ({
               id: item.pageId,
-              yi: item.ySpecific || item.yid,
-              en: item.eSpecific || item.eid,
+              yi: item.ySpecific,
+              en: item.eSpecific,
               extra: item.yVolume,
             }))}
           />
         </div>
       </div>
     </section>
+  );
+}
+
+function SichaLanguageCard({
+  rtl = false,
+  heading,
+  overview,
+  href,
+  title,
+  source,
+}: {
+  rtl?: boolean;
+  heading: string;
+  overview: string;
+  href: string;
+  title: string;
+  source: string;
+}) {
+  if (!overview && !href) return null;
+  return (
+    <div className="sicha-overview" {...(rtl ? { dir: 'rtl', lang: 'yi' } : {})}>
+      {href ? (
+        <a className="os-item" href={sichosPdfHref(href)} target="_blank" rel="noopener">
+          <span className="os-ic">📖</span>
+          <span>
+            <b>{title}</b>
+            <span dir="ltr">{source}</span>
+          </span>
+        </a>
+      ) : null}
+      {overview ? (
+        <>
+          <h3>{heading}</h3>
+          <p>{overview}</p>
+        </>
+      ) : null}
+    </div>
   );
 }
 
@@ -285,76 +317,41 @@ function SichaDetail({
   general: SichosGeneral;
   specific: SichosSpecific;
 }) {
+  // A topic with one sicha opens the sicha directly, so its own page is not a level to go back to.
+  const onlySicha = specific.sichos.length === 1;
   const hasText = Boolean(item.yText.trim() || item.eText.trim());
   return (
     <section className="page on" data-page={item.pageId}>
       <Crumb
-        back={specific.id}
+        back={onlySicha ? general.id : specific.id}
         parts={[
           { id: 'sichos', label: 'Der Rebbe Ret Tzu Kinder' },
           { id: book.id, label: bookLabel(book) },
           { id: section.id, label: section.en || section.yi },
           { id: general.id, label: general.en || general.yi },
-          { id: specific.id, label: specific.en || specific.yi },
-          { label: item.eid || item.yid },
+          { id: onlySicha ? undefined : specific.id, label: specific.en || specific.yi },
+          ...(onlySicha ? [] : [{ label: item.eVolume || item.yVolume }]),
         ]}
       />
       <div className="sec">
         <div className="wrap">
-          <div className="sec-h">
-            <div className="eyebrow">
-              {item.yid} · {item.eid}
-            </div>
-            {item.ySpecific ? (
-              <h2 dir="rtl" lang="yi">
-                {item.ySpecific}
-              </h2>
-            ) : (
-              <h2>{item.eSpecific || item.yid}</h2>
-            )}
-            {item.ySpecific && item.eSpecific ? <p className="sicha-en-title">{item.eSpecific}</p> : null}
-          </div>
+          <BilingualHead yi={item.ySpecific} en={item.eSpecific} />
 
-          <div className="ordersub">
-            <div className="os-h">PDF</div>
-            <div className="os-list">
-              {item.yHref ? (
-                <a className="os-item" href={sichosPdfHref(item.yHref)} target="_blank" rel="noopener">
-                  <span className="os-ic">📖</span>
-                  <span>
-                    <b>
-                      <span dir="rtl" lang="yi">
-                        דער רבי רעדט צו קינדער
-                      </span>
-                    </b>
-                    <span>Der Rebbe Ret Tzu Kinder · {item.yVolume}</span>
-                  </span>
-                </a>
-              ) : null}
-              {item.eHref ? (
-                <a className="os-item" href={sichosPdfHref(item.eHref)} target="_blank" rel="noopener">
-                  <span className="os-ic">📖</span>
-                  <span>
-                    <b>The Rebbe Speaks to Children</b>
-                    <span>{item.eVolume}</span>
-                  </span>
-                </a>
-              ) : null}
-            </div>
-          </div>
-
-          {item.eOverview ? (
-            <div className="sicha-overview">
-              <h3>Overview — English</h3>
-              <p>{item.eOverview}</p>
-            </div>
-          ) : null}
-          {item.yOverview ? (
-            <div className="sicha-overview" dir="rtl" lang="yi">
-              <h3>Overview — Yiddish</h3>
-              <p>{item.yOverview}</p>
-            </div>
-          ) : null}
+          <SichaLanguageCard
+            heading="Overview — English"
+            overview={item.eOverview}
+            href={item.eHref}
+            title="The Rebbe Speaks to Children"
+            source={item.eVolume}
+          />
+          <SichaLanguageCard
+            rtl
+            heading="Overview — Yiddish"
+            overview={item.yOverview}
+            href={item.yHref}
+            title="דער רבי רעדט צו קינדער"
+            source={`Der Rebbe Ret Tzu Kinder · ${item.yVolume}`}
+          />
 
           {hasText ? (
             <div className="sicha-fulltext">

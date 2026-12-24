@@ -40,6 +40,7 @@ for (const pageId of Object.keys(pages)) {
     assert.equal(existsSync(resolve('public/sichos', file)) || SERVER_ONLY.has(file), true, `${pageId}: no PDF ${file}`);
     assert.match(href, /\/sichos\/[^/]+\.pdf$/);
   }
+  assert.doesNotMatch(root.textContent ?? '', /\b[YE]\d{3}\b/, `${pageId}: shows an internal sicha code`);
   const pairs = featureSichosFor(pageId);
   if (!pairs.length) continue;
   mapped++;
