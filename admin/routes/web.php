@@ -132,6 +132,8 @@ Route::middleware('auth')->group(function () {
             Route::post('/admin/pages/{page}/blocks/{block}/undo', [PageController::class, 'undo'])->name('admin.pages.block.undo');
             Route::post('/admin/pages/{page}/blocks/{block}/rally-boxes', [PageController::class, 'addRallyBox'])->name('admin.pages.block.rally.add');
             Route::delete('/admin/pages/{page}/blocks/{block}/rally-boxes/{n}', [PageController::class, 'deleteRallyBox'])->whereNumber('n')->name('admin.pages.block.rally.delete');
+            Route::put('/admin/pages/{page}/blocks/{block}/highlight', [PageController::class, 'saveCallout'])->name('admin.pages.block.callout.save');
+            Route::delete('/admin/pages/{page}/blocks/{block}/highlight', [PageController::class, 'removeCallout'])->name('admin.pages.block.callout.remove');
             Route::post('/admin/pages/{page}/blocks/{block}/boxes', [PageController::class, 'addBox'])->name('admin.pages.block.boxes.add');
             Route::post('/admin/pages/{page}/blocks/{block}/boxes/{key}', [PageController::class, 'updateBox'])->where('key', 'box_[a-z0-9]+')->name('admin.pages.block.boxes.update');
             Route::delete('/admin/pages/{page}/blocks/{block}/boxes/{key}', [PageController::class, 'deleteBox'])->where('key', 'box_[a-z0-9]+')->name('admin.pages.block.boxes.delete');

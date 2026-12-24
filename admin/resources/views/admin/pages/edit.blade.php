@@ -36,6 +36,15 @@
         .rally .add label { display: block; font-size: 12px; color: #7e8299; margin-bottom: 4px; }
         .rally .add input[type=text] { height: 38px; padding: 0 10px; border: 1px solid #e4e6ef; border-radius: 6px; font: inherit; }
         .rally .add .chk { display: flex; align-items: center; gap: 6px; height: 38px; margin: 0; color: #3f4254; font-size: 13px; }
+        .callout summary { display: inline-flex; list-style: none; color: var(--blue); }
+        .callout summary::-webkit-details-marker { display: none; }
+        .callout details { margin: 10px 0 0; border: 0; padding: 0; }
+        .callout .box { max-width: 760px; margin: 12px 0; background: #FFF8E4; border: 1px solid #F0DCA0; border-radius: 9px; padding: 14px 17px; }
+        .callout .box label { display: block; font-size: 12px; font-weight: 600; color: #8A6A00; margin-bottom: 4px; }
+        .callout .box input, .callout .box textarea { width: 100%; min-height: 0; padding: 8px 10px; border: 1px solid #F0DCA0; border-radius: 6px; background: #fff; font: inherit; }
+        .callout .box input { margin-bottom: 12px; }
+        .callout .box textarea { display: block; min-height: 84px; resize: vertical; }
+        .callout .acts { display: flex; gap: 10px; }
         textarea { width: 100%; min-height: 60vh; padding: 12px; border: 1px solid #e4e6ef; border-radius: 8px; background: #f9fafc; font: 13px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
     </style>
     <div class="crumbs"><a href="{{ route('admin.pages') }}">Site pages</a> › <a href="{{ route('admin.pages.show', $page) }}">{{ \App\Support\SitePages::label($page) }}</a>@foreach ($boxTrail as $step) › <a href="{{ $step['url'] }}">{{ $step['name'] }}</a>@endforeach › {{ $isBox ? ($block->heading() ?: 'Box') : $block->block_key }}</div>
@@ -87,6 +96,42 @@
         <div class="card-body">
             <div class="help" id="helpWords">Click on any words below and type to change them. Only the words change; the layout stays the same. Click a card or button (not its words), or press <b>Open</b>, to open that page. The <b>Back</b> button and the names in the trail go to those pages. @if ($canAddBoxes) The <b>+ Add box</b> card at the end of the page adds a card. Click a card you added (not its words) to open it. @endif When you're done, press <b>Save</b>.</div>
             <div class="help" id="helpMove" hidden><span data-only="free"><b>Move freely:</b> hold the mouse down on any line of text or box and drag it a little, or as far as you like, in any direction. Or click it and use the arrow keys (1 pixel per press, hold <b>Shift</b> for 10). To move the bigger box it sits in, press <b>Pick the box around it</b>. <b>Reset position</b> puts it back exactly where it was.</span><span data-only="swap" hidden><b>Swap places:</b> click a box, button or piece of text (red outline marks what can swap). Then use <b>Earlier</b> / <b>Later</b>, or drag it onto a neighbor to swap them.</span> Nothing is added or removed. <b>Undo</b> / <b>Redo</b> go one step at a time. When you're done, press <b>Save</b>.</div>
+
+            @if ($canHaveCallout)
+                <div class="rally callout" id="calloutBox">
+                    <h3>Highlight box</h3>
+                    <div class="meta">The yellow box under this page's title. Saving or removing it here happens right away (you don't need to press Save above), and it can be undone for 24 hours.</div>
+                    @if ($callout === null)
+                    <details @if (old('callout_body') !== null || old('callout_heading') !== null || $errors->hasAny(['callout', 'callout_heading', 'callout_body'])) open @endif>
+                        <summary class="btn light">+ Add a highlight box</summary>
+                    @endif
+                    <form id="calloutForm" method="POST" action="{{ route('admin.pages.block.callout.save', [$page, $block]) }}">
+                        @csrf
+                        @method('PUT')
+                        <input type="hidden" name="base" value="{{ $base }}">
+                        <div class="box">
+                            <label for="calloutHeading">Heading (optional)</label>
+                            <input type="text" id="calloutHeading" name="callout_heading" dir="auto" maxlength="{{ \App\Support\Callout::MAX_HEADING }}" value="{{ old('callout_heading', $callout['heading'] ?? '') }}" placeholder="e.g. The tefillah curriculum">
+                            <label for="calloutBody">Words</label>
+                            <textarea id="calloutBody" name="callout_body" dir="auto" maxlength="{{ \App\Support\Callout::MAX_BODY }}" required>{{ old('callout_body', $callout['body'] ?? '') }}</textarea>
+                        </div>
+                    </form>
+                    <div class="acts">
+                        <button type="submit" class="btn" form="calloutForm">{{ $callout === null ? 'Add highlight box' : 'Save highlight box' }}</button>
+                        @if ($callout !== null)
+                            <form method="POST" action="{{ route('admin.pages.block.callout.remove', [$page, $block]) }}" onsubmit="return confirm('Remove the highlight box from this page?')" style="margin:0">
+                                @csrf
+                                @method('DELETE')
+                                <input type="hidden" name="base" value="{{ $base }}">
+                                <button type="submit" class="btn light">Remove</button>
+                            </form>
+                        @endif
+                    </div>
+                    @if ($callout === null)
+                    </details>
+                    @endif
+                </div>
+            @endif
 
             @if ($rally !== null)
                 <div class="rally" id="rallyBoxes">

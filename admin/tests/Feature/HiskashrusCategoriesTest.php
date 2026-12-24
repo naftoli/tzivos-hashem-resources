@@ -33,7 +33,7 @@ class HiskashrusCategoriesTest extends TestCase
     public function test_the_migration_sorts_the_stored_page_once_and_loses_no_card(): void
     {
         $block = $this->store($this->page(self::BEFORE));
-        $migration = require database_path('migrations/2026_12_24_000033_sort_hiskashrus_into_categories.php');
+        $migration = require database_path('migrations/2026_12_24_000034_sort_hiskashrus_into_categories.php');
 
         $migration->up();
         $html = $block->fresh()->html;
