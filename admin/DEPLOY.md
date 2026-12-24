@@ -208,9 +208,12 @@ Do these after the steps in section 6:
    (`npm run build`) and copy the new `dist/` folder, including `assets/build/pdfjs/` and `pdfjs/`.
 3. The admin deploy must include the folder `admin/rally-files/` (the sicha PDFs) and
    `database/data/rally-articles/` (the English articles, and `rally-articles.json`).
-   Copy both folders again when articles are added. One English sicha is a PDF in
-   `rally-files/` and opens in the viewer. The PDFs are not in `public/`.
+   Copy both folders again when articles are added. The PDFs in `rally-files/` are not in `public/`.
    The site's viewer asks for them. A plain link cannot download them.
+   **English** opens a PDF of the article from `public/rally-english/`, at
+   `/resources/site/public/rally-english/`, next to `public/sichos/`. Update the checkout before
+   copying a new `dist/`, so those PDFs are on the server. After adding or correcting an article, run
+   `node scripts/buildRallyEnglishPdfs.mjs` in the top folder and commit the PDFs.
 4. Copy the new public site build into `site/dist/`. Copy the whole `dist/` folder, including
    `assets/build/` and the PDF decoder files in `assets/build/pdfjs/` and `pdfjs/`.
    Rally sicha PDFs are scanned JBIG2 images. The viewer draws a blank white page if

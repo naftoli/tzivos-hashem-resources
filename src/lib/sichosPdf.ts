@@ -46,24 +46,37 @@ export function encodeSichaFileName(fileName: string): string {
   return encodeURI(fileName).replace(/%2C/gi, ',');
 }
 
-export function sichosPdfBase(
-  options: {
-    baseUrl?: string;
-    dev?: boolean;
-    hostname?: string;
-  } = {},
-): string {
+interface PdfBaseOptions {
+  baseUrl?: string;
+  dev?: boolean;
+  hostname?: string;
+}
+
+/** Where the site serves one folder of `public/`. */
+function publicFolderBase(folder: string, options: PdfBaseOptions): string {
   const env = viteEnv();
   const dev = options.dev ?? env.dev;
   const baseUrl = options.baseUrl ?? env.baseUrl;
   const hostname = options.hostname ?? (typeof location !== 'undefined' ? location.hostname : '');
-  if (dev) return '/sichos/';
+  if (dev) return `/${folder}/`;
   const local = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '';
   if (local) {
     const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
-    return `${base}sichos/`;
+    return `${base}${folder}/`;
   }
-  return '/resources/site/public/sichos/';
+  return `/resources/site/public/${folder}/`;
+}
+
+export function sichosPdfBase(options: PdfBaseOptions = {}): string {
+  return publicFolderBase('sichos', options);
+}
+
+/**
+ * A rally's English PDF, from its article key (`sie-2518358`). The files are in
+ * `public/rally-english/`, made by `scripts/buildRallyEnglishPdfs.mjs`.
+ */
+export function rallyEnglishPdfHref(article: string, options: PdfBaseOptions = {}): string {
+  return `${publicFolderBase('rally-english', options)}${encodeURIComponent(article)}.pdf`;
 }
 
 /** Absolute URL for a sichos PDF, from a file name or any existing sichos href. */
