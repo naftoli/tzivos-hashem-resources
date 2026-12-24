@@ -357,8 +357,8 @@ class RallyChecklistTest extends TestCase
         $progress->assertSee('Scheduled weeks done')->assertSee('Total rallies learned');
 
         $learner = RallyLearner::query()->where('email', 'ada@example.org')->firstOrFail();
-        $detail = $this->actingAs($admin)->get(route('admin.rallies.learner', $learner))->assertOk();
-        $detail->assertSeeInOrder(['Learned', 'This week', 'Missed', 'Not scheduled yet']);
+        $detail = $this->actingAs($admin)->get(route('admin.rallies.learner', ['learner' => $learner, 'tab' => 'all']))->assertOk();
+        $detail->assertSeeInOrder(['Learned', 'Missed', 'This week', 'Not scheduled yet']);
         $detail->assertSee($second->title)->assertSee($first->title)->assertSee($ahead->title);
         $this->assertSame(2, RallyCheck::query()->where('rally_learner_id', $learner->id)->count());
     }

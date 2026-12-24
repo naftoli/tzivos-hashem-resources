@@ -3,6 +3,26 @@
 @section('title', ($learner->name ?: $learner->email).' | Rallies | Resources Admin')
 @section('page-title', 'Rallies')
 
+@push('head')
+    <style>
+        .rally-group { margin: 26px 0 4px; font-size: 14px; font-weight: 600; color: #181c32; }
+        .rally-group:first-child { margin-top: 12px; }
+        .rally-group span { color: var(--muted); font-size: 12px; font-weight: 500; margin-left: 6px; }
+        .rally-tabs { min-height: 64px; }
+        @media (max-width: 900px) {
+            .rally-tabs { min-height: 0; flex-wrap: wrap; gap: 4px 20px; }
+            .rally-tabs a { min-height: 40px; }
+        }
+    </style>
+@endpush
+
+@php($labels = [
+    'learned' => 'Learned',
+    'missed' => 'Missed',
+    'this_week' => 'This week',
+    'not_scheduled' => 'Not scheduled yet',
+])
+
 @section('content')
     <div class="card">
         <div class="card-head">
@@ -16,39 +36,23 @@
         </div>
     </div>
 
-    @foreach ([
-        'learned' => 'Learned',
-        'this_week' => 'This week',
-        'missed' => 'Missed',
-        'not_scheduled' => 'Not scheduled yet',
-    ] as $key => $label)
-        <div class="card">
-            <div class="card-head">
-                <h2>{{ $label }}</h2>
-                <span class="sub">{{ count($groups[$key]) }}</span>
-            </div>
-            <div class="card-body" style="padding-top:6px">
-                <table class="tbl">
-                    <thead>
-                        <tr>
-                            <th>Rally</th>
-                            <th>Date</th>
-                            <th>Year</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($groups[$key] as $rally)
-                            <tr class="row">
-                                <td class="primary" dir="rtl">{{ $rally->title }}</td>
-                                <td dir="rtl">{{ $rally->hebrew_date }}</td>
-                                <td dir="rtl">{{ $rally->hebrew_year }}</td>
-                            </tr>
-                        @empty
-                            <tr><td class="empty" colspan="3">None.</td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
+    <div class="card">
+        <div class="card-head">
+            <nav class="tabs rally-tabs" aria-label="Rallies to show">
+                @foreach ($labels + ['all' => 'All'] as $key => $label)
+                    <a href="{{ route('admin.rallies.learner', ['learner' => $learner, 'tab' => $key]) }}" @if ($tab === $key) class="on" aria-current="page" @endif>{{ $label }} ({{ $key === 'all' ? $progress['total'] : count($groups[$key]) }})</a>
+                @endforeach
+            </nav>
         </div>
-    @endforeach
+        <div class="card-body" style="padding-top:6px">
+            @if ($tab === 'all')
+                @foreach ($labels as $key => $label)
+                    <h3 class="rally-group">{{ $label }}<span>{{ count($groups[$key]) }}</span></h3>
+                    @include('admin.rallies._list', ['rallies' => $groups[$key]])
+                @endforeach
+            @else
+                @include('admin.rallies._list', ['rallies' => $groups[$tab]])
+            @endif
+        </div>
+    </div>
 @endsection
