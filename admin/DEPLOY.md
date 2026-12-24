@@ -217,7 +217,7 @@ Do these after the steps in section 6:
    `jbig2.wasm` is missing. After the copy, open
    `https://tzivoshashem.com/resources/site/dist/assets/build/pdfjs/jbig2.wasm`
    (or `.../dist/pdfjs/jbig2.wasm`) and confirm it downloads instead of giving 404.
-5. An HQ admin opens **Rallies**, picks one unused rally as the Rally of the Week, and can review each person's Learned / Missed / Not scheduled yet progress. Everyone then sees that one rally on the homepage, including a signed-out visitor. Opening **Rallies** also flattens the old grouped weeks if `php artisan migrate --force` has not run yet, so that screen does not give a 500.
+5. An HQ admin opens **Rallies**, picks one unused rally as the Rally of the Week, and can review each person's Learned / This week / Missed / Not scheduled yet progress. Everyone then sees that one rally on the homepage, including a signed-out visitor. Opening **Rallies** also flattens the old grouped weeks if `php artisan migrate --force` has not run yet, so that screen does not give a 500.
 
 ## 8. Empty Yoma Depagra cards, file previews, and Date / Campaign sharing
 

@@ -293,9 +293,10 @@ class RallyChecklistTest extends TestCase
         $shown = $this->asPerson('ada@example.org', 'Teacher')->getJson('/api/content/rallies')->assertOk()->json();
         $this->assertSame($second->id, $shown['current_id']);
         $this->assertTrue($this->byTitle($shown, $second->title)['current']);
-        $this->assertSame('missed', $this->byTitle($shown, $second->title)['status']);
+        $this->assertSame('this_week', $this->byTitle($shown, $second->title)['status']);
         $this->assertSame(1, $shown['progress']['scheduled_total']);
-        $this->assertSame(1, $shown['progress']['missed']);
+        $this->assertSame(1, $shown['progress']['this_week']);
+        $this->assertSame(0, $shown['progress']['missed']);
 
         $this->actingAs($admin)->post(route('admin.rallies.current', $first))->assertRedirect(route('admin.rallies'));
         $this->assertTrue($first->fresh()->is_current);
@@ -337,19 +338,27 @@ class RallyChecklistTest extends TestCase
         $this->assertSame(2, $ada['progress']['total_learned']);
         $this->assertSame(127, $ada['progress']['total']);
         $this->assertSame(2, $ada['progress']['learned']);
+        $this->assertSame(0, $ada['progress']['this_week']);
         $this->assertSame(1, $ada['progress']['missed']);
         $this->assertSame(124, $ada['progress']['not_scheduled']);
         $this->assertSame('missed', $this->byTitle($ada, $first->title)['status']);
         $this->assertSame('learned', $this->byTitle($ada, $second->title)['status']);
         $this->assertSame('learned', $this->byTitle($ada, $ahead->title)['status']);
 
+        $pnina = $this->asPerson('pnina@example.org', 'Principal')->getJson('/api/content/rallies')->assertOk()->json();
+        $this->assertSame(1, $pnina['progress']['learned']);
+        $this->assertSame(1, $pnina['progress']['this_week']);
+        $this->assertSame(0, $pnina['progress']['missed']);
+        $this->assertSame('this_week', $this->byTitle($pnina, $second->title)['status']);
+
         $progress = $this->actingAs($admin)->get(route('admin.rallies.progress'))->assertOk();
+        $progress->assertSeeInOrder(['This week', 'Missed', 'Not scheduled yet']);
         $progress->assertSee('ada@example.org')->assertSee('pnina@example.org')->assertSee('teach@example.org');
         $progress->assertSee('Scheduled weeks done')->assertSee('Total rallies learned');
 
         $learner = RallyLearner::query()->where('email', 'ada@example.org')->firstOrFail();
         $detail = $this->actingAs($admin)->get(route('admin.rallies.learner', $learner))->assertOk();
-        $detail->assertSee('Learned')->assertSee('Missed')->assertSee('Not scheduled yet');
+        $detail->assertSeeInOrder(['Learned', 'This week', 'Missed', 'Not scheduled yet']);
         $detail->assertSee($second->title)->assertSee($first->title)->assertSee($ahead->title);
         $this->assertSame(2, RallyCheck::query()->where('rally_learner_id', $learner->id)->count());
     }

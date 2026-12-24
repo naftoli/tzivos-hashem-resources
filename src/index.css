@@ -776,6 +776,7 @@ html.pdfv-on{overflow:hidden}
 .rally-home .date{font-family:"Frank Ruhl Libre","Times New Roman",serif;font-size:18px;color:var(--muted);margin-top:4px;text-align:left}
 .rally-home .week{margin-top:8px;color:var(--navy);font-weight:600}
 .rally-plain{padding:28px 0 0}
+.rally-all{margin:0 0 16px}
 .rally-list{display:flex;flex-direction:column;gap:14px}
 .rally-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:var(--shadow)}
 .rally-card.current{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
@@ -805,5 +806,6 @@ video.rally-frame{display:block;object-fit:contain}
 .rally-filters button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 .rally-status{display:inline-block;margin-top:8px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700}
 .rally-status.learned{background:#e5f6ec;color:#1f7a3a}
+.rally-status.this_week{background:#fff3cd;color:#7a5600}
 .rally-status.missed{background:#fde8e8;color:#b42318}
 .rally-status.not_scheduled{background:#eef1f6;color:#5b6475}

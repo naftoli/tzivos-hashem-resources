@@ -56,7 +56,7 @@ export interface RallyLink {
   article: string | null;
 }
 
-export type RallyStatus = 'learned' | 'missed' | 'not_scheduled';
+export type RallyStatus = 'learned' | 'this_week' | 'missed' | 'not_scheduled';
 
 export interface RallyItem {
   id: number;
@@ -77,6 +77,7 @@ export interface RallyProgress {
   total_learned: number;
   total: number;
   learned: number;
+  this_week: number;
   missed: number;
   not_scheduled: number;
 }
@@ -117,10 +118,11 @@ function linksFrom(value: unknown): RallyLink[] | null {
   return links;
 }
 
-function statusFrom(value: unknown, learnt: boolean, used: boolean): RallyStatus {
-  if (value === 'learned' || value === 'missed' || value === 'not_scheduled') return value;
-  if (learnt) return 'learned';
-  return used ? 'missed' : 'not_scheduled';
+/** The Rally of the Week is still open, so it is "this week" and not "missed" until another rally replaces it. */
+export function rallyStatus(rally: Pick<RallyItem, 'learnt' | 'current' | 'used'>): RallyStatus {
+  if (rally.learnt) return 'learned';
+  if (rally.current) return 'this_week';
+  return rally.used ? 'missed' : 'not_scheduled';
 }
 
 function rallyFrom(value: unknown): RallyItem | null {
@@ -138,16 +140,17 @@ function rallyFrom(value: unknown): RallyItem | null {
   }
   if (!links) return null;
   const learnt = row.learnt === true;
-  const used = row.used === true || row.current === true;
+  const current = row.current === true;
+  const used = row.used === true || current;
   return {
     id: row.id,
     title,
     date: typeof row.date === 'string' ? row.date : '',
     year: typeof row.year === 'string' ? row.year : '',
-    current: row.current === true,
+    current,
     used,
     learnt,
-    status: statusFrom(row.status, learnt, used),
+    status: rallyStatus({ learnt, current, used }),
     pages,
     links,
   };
@@ -158,15 +161,19 @@ function count(value: unknown): number {
 }
 
 function progressFrom(value: unknown, rallies: RallyItem[]): RallyProgress {
+  const thisWeek = rallies.filter((rally) => rally.status === 'this_week').length;
   if (value && typeof value === 'object') {
     const row = value as Record<string, unknown>;
+    // An admin deployed before "This week" sends no this_week and counts that rally as missed.
+    const countedAsMissed = typeof row.this_week === 'number' ? 0 : thisWeek;
     return {
       scheduled_learned: count(row.scheduled_learned),
       scheduled_total: count(row.scheduled_total),
       total_learned: count(row.total_learned),
       total: count(row.total) || rallies.length,
       learned: count(row.learned),
-      missed: count(row.missed),
+      this_week: typeof row.this_week === 'number' ? count(row.this_week) : thisWeek,
+      missed: Math.max(0, count(row.missed) - countedAsMissed),
       not_scheduled: count(row.not_scheduled),
     };
   }
@@ -180,6 +187,7 @@ function progressFrom(value: unknown, rallies: RallyItem[]): RallyProgress {
     total_learned: learned,
     total: rallies.length,
     learned,
+    this_week: thisWeek,
     missed,
     not_scheduled: notScheduled,
   };
