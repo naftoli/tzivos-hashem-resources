@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Crumb } from '@/components/Crumb';
 import { RALLY_STATUS_LABEL, RallyCard } from '@/components/RallyCard';
 import type { RallyStatus } from '@/lib/siteApiParse';
+import { groupRallies, type RallySort } from '@/lib/rallies';
 import { useRallies } from '@/lib/useRallies';
 
 type Filter = 'all' | RallyStatus;
@@ -14,9 +15,16 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: 'not_scheduled', label: RALLY_STATUS_LABEL.not_scheduled },
 ];
 
+const SORTS: { id: RallySort; label: string }[] = [
+  { id: 'date', label: 'Sort by Date' },
+  { id: 'year', label: 'By Year' },
+  { id: 'yom_tov', label: 'By Yom Tov' },
+];
+
 export function RallyChecklistPage() {
   const { rallies, progress, busyId, canMark, toggle } = useRallies();
   const [filter, setFilter] = useState<Filter>('all');
+  const [sort, setSort] = useState<RallySort>('date');
 
   useEffect(() => {
     document.title = 'Tzivos Hashem · Rallies';
@@ -29,6 +37,7 @@ export function RallyChecklistPage() {
     if (filter === 'this_week') return rallies.filter((rally) => rally.current);
     return rallies.filter((rally) => rally.status === filter);
   }, [rallies, filter]);
+  const groups = useMemo(() => groupRallies(shown, sort), [shown, sort]);
 
   return (
     <section className="page on" data-page="rally-week">
@@ -47,25 +56,45 @@ export function RallyChecklistPage() {
               </p>
             </div>
           )}
-          {rallies != null && rallies.length > 0 && canMark && (
-            <div className="rally-filters">
-              {FILTERS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={filter === item.id ? 'on' : ''}
-                  onClick={() => setFilter(item.id)}
-                >
-                  {item.label}
-                </button>
-              ))}
+          {rallies != null && rallies.length > 0 && (
+            <div className="rally-controls">
+              {canMark && (
+                <div className="rally-filters">
+                  {FILTERS.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={filter === item.id ? 'on' : ''}
+                      onClick={() => setFilter(item.id)}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="rally-sort">
+                {SORTS.map((item) => (
+                  <button key={item.id} type="button" aria-pressed={sort === item.id} onClick={() => setSort(item.id)}>
+                    {item.label}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
-          <div className="rally-list">
-            {shown.map((rally) => (
-              <RallyCard key={rally.id} rally={rally} canMark={canMark} busy={busyId === rally.id} onToggle={toggle} />
-            ))}
-          </div>
+          {groups.map((group) => (
+            <div key={group.heading} className="rally-group">
+              {group.heading && (
+                <h2>
+                  <bdi>{group.heading}</bdi>
+                </h2>
+              )}
+              <div className="rally-list">
+                {group.rallies.map((rally) => (
+                  <RallyCard key={rally.id} rally={rally} canMark={canMark} busy={busyId === rally.id} onToggle={toggle} />
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </section>

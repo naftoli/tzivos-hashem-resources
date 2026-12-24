@@ -800,7 +800,14 @@ video.rally-frame{display:block;object-fit:contain}
 .rally-progress{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px;box-shadow:var(--shadow)}
 .rally-progress p{margin:0 0 6px}
 .rally-progress p:last-child{margin:0}
-.rally-filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.rally-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;margin:0 0 20px}
+.rally-filters{display:flex;flex-wrap:wrap;gap:8px}
+.rally-sort{display:flex;background:#fff;border:1px solid var(--line);border-radius:8px;padding:3px}
+.rally-sort button{border:0;background:none;border-radius:6px;padding:7px 16px;font:inherit;font-weight:600;color:var(--navy);cursor:pointer;white-space:nowrap}
+.rally-sort button:hover{background:var(--paper)}
+.rally-sort button[aria-pressed="true"]{background:var(--blue);color:#fff}
+.rally-group + .rally-group{margin-top:36px}
+.rally-group h2{font-family:"Frank Ruhl Libre","Poppins","Segoe UI",serif;font-size:30px;color:var(--navy);margin:0 0 12px;padding-bottom:8px;border-bottom:2px solid var(--gold)}
 .rally-filters button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font:inherit;cursor:pointer}
 .rally-filters button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 .rally-status{display:inline-block;margin-top:8px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700}
@@ -842,6 +849,8 @@ video.rally-frame{display:block;object-fit:contain}
 .rally-media .rally-article > *{max-width:760px}
 @media(max-width:900px){.rally-tiles > *{flex-basis:45%}}
 @media(max-width:600px){
+  .rally-sort{width:100%}
+  .rally-sort button{flex:1 1 auto;padding:10px 6px}
   .rally-hero .wrap{padding-top:34px;padding-bottom:34px}
   .rally-hero .acts > *{flex:1 1 100%}
   .rally-hero + .sec{padding:28px 0}
