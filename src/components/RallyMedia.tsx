@@ -75,12 +75,13 @@ export function RallyLinks({ rally, tiles = false }: RallyLinksProps) {
           }
           if (link.embed) {
             const key = `${rally.id}:${link.label}`;
+            const open = playing?.key === key;
             return (
               <button
                 key={link.label}
                 type="button"
-                aria-pressed={playing?.key === key}
-                onClick={() => setPlaying({ key, url: link.embed || '', label: link.label })}
+                aria-pressed={open}
+                onClick={() => setPlaying(open ? null : { key, url: link.embed || '', label: link.label })}
               >
                 {face(link)}
               </button>
