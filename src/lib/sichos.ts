@@ -74,6 +74,17 @@ for (const item of SICHOS_CATALOG.sichos) {
   BY_ID.set(item.pageId, item);
 }
 
+const OVERVIEW_BY_FILE = new Map<string, string>();
+for (const item of SICHOS_CATALOG.sichos) {
+  if (item.yFile) OVERVIEW_BY_FILE.set(item.yFile, item.yOverview.trim());
+  if (item.eFile) OVERVIEW_BY_FILE.set(item.eFile, item.eOverview.trim());
+}
+
+/** The overview in the language of this PDF, or '' when the sicha has none. */
+export function overviewForFile(fileName: string): string {
+  return OVERVIEW_BY_FILE.get(fileName) ?? '';
+}
+
 export function sichaById(id: string): SichosItem | undefined {
   return BY_ID.get(id) ?? BY_ID.get(id.toUpperCase()) ?? BY_ID.get(id.toLowerCase());
 }

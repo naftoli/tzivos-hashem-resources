@@ -5,18 +5,20 @@ const YIDDISH_NAME = 'Der Rebbe Ret Tzu Kinder';
 const ENGLISH_NAME = 'The Rebbe Speaks to Children';
 const YIDDISH_LABEL = '<span dir="rtl" lang="yi">דער רבי רעדט צו קינדער</span>';
 
-function pairButtons(pair: FeatureSichaPair): string {
-  const yHref = pair.yHref ? sichosPdfHref(pair.yHref) : '';
-  const eHref = pair.eHref ? sichosPdfHref(pair.eHref) : '';
-  const yiddish = yHref
-    ? `<a class="os-item" href="${yHref}" target="_blank" rel="noopener"><span class="os-ic">📖</span><span><b>${YIDDISH_LABEL}</b><span>${YIDDISH_NAME} · ${escapeHtml(pair.yVolume || pair.yFile)}</span></span></a>`
-    : '';
-  const english = eHref
-    ? `<a class="os-item" href="${eHref}" target="_blank" rel="noopener"><span class="os-ic">📖</span><span><b>${ENGLISH_NAME}</b><span>${escapeHtml(pair.eVolume || pair.eFile)}</span></span></a>`
-    : '';
-  const volumes = [pair.yVolume, pair.eVolume].filter(Boolean).join(' · ');
-  const library = `<button type="button" class="os-item feature-sicha-lib" data-go="${pair.pageId}"><span class="os-ic">📚</span><span><b>Open this sicha in the library</b><span>${escapeHtml(volumes)}</span></span></button>`;
-  return yiddish + english + library;
+/** One language of a sicha: its PDF button. `addSichaOverviews` puts the overview under it. */
+function sichaCardHtml(fileOrHref: string): string {
+  const file = sichosFileNameFromHref(fileOrHref);
+  const yiddish = isYiddishFile(file);
+  const source = `${yiddish ? `${YIDDISH_NAME} · DRRTK` : 'TRSTC'} ${pagesOf(file)}`;
+  return (
+    `<div class="sicha-overview"${yiddish ? ' dir="rtl" lang="yi"' : ''}>` +
+    `<a class="os-item" href="${sichosPdfHref(file)}" target="_blank" rel="noopener"><span class="os-ic">📖</span>` +
+    `<span><b>${yiddish ? YIDDISH_LABEL : ENGLISH_NAME}</b><span dir="ltr">${escapeHtml(source)}</span></span></a></div>`
+  );
+}
+
+function pairCards(pair: FeatureSichaPair): string {
+  return [pair.eHref, pair.yHref].filter(Boolean).map(sichaCardHtml).join('');
 }
 
 function escapeHtml(value: string): string {
@@ -27,11 +29,11 @@ function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
-/** Bottom-of-page Yiddish and English sicha buttons for a mapped feature spread. */
+/** Bottom-of-page English and Yiddish sicha cards for a mapped feature spread. */
 export function featureSichaButtonsHtml(pageId: string): string {
   const pairs = featureSichosFor(pageId).filter((p) => !p.missing);
   if (!pairs.length) return '';
-  const items = pairs.map(pairButtons).join('');
+  const items = pairs.map(pairCards).join('');
   return (
     `<div class="ordersub feature-sichos" data-feature-sichos="${pageId}">` +
     `<div class="os-h">${YIDDISH_NAME} · ${ENGLISH_NAME}</div>` +
@@ -125,18 +127,58 @@ function removeOldChildrenSichos(container: HTMLElement): void {
   });
 }
 
-/** Put the matched sicha buttons at the bottom of a feature page. */
+/** Turn the page's own children's sicha buttons into the same cards, where they already are. */
+function cardOwnButtons(container: HTMLElement): void {
+  sichaLinks(container).forEach((link) => {
+    const file = linkedFile(link);
+    if (!isChildrenSichaFile(file) || link.closest('.sicha-overview')) return;
+    if (link.classList.contains('os-item')) {
+      link.insertAdjacentHTML('beforebegin', sichaCardHtml(file));
+      link.remove();
+      return;
+    }
+    // Small buttons sit in a row that is too narrow for a card, so the card goes under the row.
+    const row = link.closest('.imgbtns');
+    if (!row) return;
+    (row.closest('.sichrow') ?? row.parentElement ?? container).insertAdjacentHTML('beforeend', sichaCardHtml(file));
+    link.remove();
+    if (!row.querySelector('a, button')) row.remove();
+  });
+}
+
+/** Put the matched sicha cards at the bottom of a feature page. */
 export function applyFeatureSichaButtons(container: HTMLElement, pageId: string): void {
   container.querySelectorAll('.feature-sichos').forEach((node) => node.remove());
   rewriteSichaPdfHrefs(container);
   relabelMislabeledSichaButtons(container);
   const pairs = featureSichosFor(pageId).filter((p) => !p.missing);
-  if (!pairs.length || pageAlreadyRight(container, pairs)) return;
-  removeOldChildrenSichos(container);
-  const wrap =
-    container.querySelector('.sec .wrap') ??
-    container.querySelector('.wrap') ??
-    container.querySelector('.page') ??
-    container;
-  wrap.insertAdjacentHTML('beforeend', featureSichaButtonsHtml(pageId));
+  if (pairs.length && !pageAlreadyRight(container, pairs)) {
+    removeOldChildrenSichos(container);
+    const wrap =
+      container.querySelector('.sec .wrap') ??
+      container.querySelector('.wrap') ??
+      container.querySelector('.page') ??
+      container;
+    wrap.insertAdjacentHTML('beforeend', featureSichaButtonsHtml(pageId));
+  }
+  cardOwnButtons(container);
+}
+
+/**
+ * Fill each sicha card with the overview of its own PDF and language. The library catalog is about 1 MB,
+ * so it loads only for a page that has a card. Until then, or if it fails to load, the PDF buttons stand alone.
+ */
+export async function addSichaOverviews(container: HTMLElement): Promise<void> {
+  if (!container.querySelector('.sicha-overview')) return;
+  const catalog = await import('./sichos.ts').catch(() => null);
+  if (!catalog) return;
+  container.querySelectorAll('.sicha-overview').forEach((card) => {
+    const link = card.querySelector('a.os-item');
+    if (!link || card.querySelector('h3')) return;
+    const file = linkedFile(link);
+    const overview = catalog.overviewForFile(file);
+    if (!overview) return;
+    const heading = `Overview — ${isYiddishFile(file) ? 'Yiddish' : 'English'}`;
+    card.insertAdjacentHTML('beforeend', `<h3>${heading}</h3><p>${escapeHtml(overview)}</p>`);
+  });
 }
