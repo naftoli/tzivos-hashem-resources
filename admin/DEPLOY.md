@@ -247,3 +247,7 @@ Do all of these, in this order. They can be repeated safely.
 ## 11. Promotions ladder with 14 ranks
 
 In `admin/`, run `php artisan migrate --force`. It takes the five rows above the children's ladder off the stored Promotions page and adds 5★ General. Other edits to that page stay. Then rebuild the public site and copy the new `dist/` folder as in section 10, step 4.
+
+## 12. Hiskashrus categories
+
+On the admin, run `php artisan migrate --force`. If the Hiskashrus page is stored there, that copy is what the site shows, so without this step the new categories do not appear. It moves the cards already on the page into Sicha - Parsha and adds Sicha - Yom Tov. No card is removed, and the Yom Tov page is not changed. Then rebuild the public site (`npm run build`) and copy the new `dist/` folder. Until the new `dist/` is there, a Yom Tov card opens the Yom Tov page on its first tab.
