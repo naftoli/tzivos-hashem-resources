@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { parseHTML } from 'linkedom';
 import { addSichaOverviews, applyFeatureSichaButtons } from '../src/lib/featureSichaButtons.ts';
 import { FEATURE_SICHOS, featureSichosFor } from '../src/lib/featureSichosMap.ts';
+import { featureFromPage, featuresOfSicha, laterFeatureIds } from '../src/lib/sichaFeatures.ts';
 import { overviewForFile, sichaById, SICHOS_CATALOG } from '../src/lib/sichos.ts';
 import { isChildrenSichaFile, sichosFileNameFromHref } from '../src/lib/sichosPdf.ts';
 
@@ -32,6 +33,7 @@ const SERVER_ONLY = new Set(JSON.parse(readFileSync(resolve('admin/database/data
 
 let mapped = 0;
 let sichaCards = 0;
+const pagesOfSicha: Record<string, string[]> = {};
 for (const pageId of Object.keys(pages)) {
   const root = show(pageId);
   const found = links(root);
@@ -59,6 +61,8 @@ for (const pageId of Object.keys(pages)) {
     assert.equal(card.querySelector('h3')?.textContent, `Overview — ${yiddish ? 'Yiddish' : 'English'}`);
     assert.equal(card.querySelector('p')?.textContent, (yiddish ? item.yOverview : item.eOverview).trim());
     sichaCards++;
+    const onPages = (pagesOfSicha[item.pageId] ??= []);
+    if (!onPages.includes(pageId)) onPages.push(pageId);
   }
   assert.doesNotMatch(root.textContent ?? '', /\b[YE]\d{3}\b/, `${pageId}: shows an internal sicha code`);
   const pairs = featureSichosFor(pageId);
@@ -100,6 +104,22 @@ const mixed = show(
     '<a class="os-item" href="sichos/Hayom%20Yom.pdf"><b>Hayom Yom</b></a></div></div></div>',
 );
 assert.deepEqual(links(mixed).map((l) => l.text.slice(0, 9)), ['Hayom Yom', '📖The Reb', '📖דער רבי'].map((s) => s.slice(0, 9)));
+
+// Every sicha's library page links back to exactly the feature pages that show it
+for (const { pageId } of SICHOS_CATALOG.sichos) {
+  const features = featuresOfSicha(pageId);
+  assert.deepEqual(features.map((f) => f.id).sort(), (pagesOfSicha[pageId] ?? []).sort(), `${pageId}: wrong feature links`);
+  for (const feature of features) {
+    assert.deepEqual(feature, { ...featureFromPage(feature.id, show(feature.id)), context: feature.context });
+    assert.match(feature.context, /^.+ · .+ · Hachayol #\d+$/);
+    assert.doesNotMatch(feature.title + feature.context, /\b[YE]\d{3}\b|[<>]|&\w+;/);
+  }
+}
+assert.deepEqual(featuresOfSicha('sichos-y377').map((f) => f.id), ['i669orders', 'hk206589chayeisara', 'hk306629chayeisara']);
+assert.deepEqual(featuresOfSicha('sichos-y001'), []);
+assert.deepEqual(laterFeatureIds('sichos-y410'), ['i682orders']);
+assert.deepEqual(laterFeatureIds('sichos-y377'), []);
+assert.deepEqual(featureFromPage('i669orders', show('i669orders')), featuresOfSicha('sichos-y377')[0]);
 
 // A page's small sicha buttons become cards too, and the row they were in goes away
 const small = show('hk306629chayeisara');

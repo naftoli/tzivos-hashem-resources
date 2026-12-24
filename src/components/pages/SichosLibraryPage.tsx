@@ -1,4 +1,8 @@
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { setCtxFrom } from '@/lib/navState';
+import { featureFromPage, featuresOfSicha, laterFeatureIds, type SichaFeature } from '@/lib/sichaFeatures';
+import { fetchRemotePageHtml } from '@/lib/siteApi';
 import {
   bookByPage,
   bookLabel,
@@ -304,6 +308,55 @@ function SichaLanguageCard({
   );
 }
 
+/** Links to the feature pages that have this sicha. Nothing when there are none. */
+function SichaFeatures({ sichaPageId }: { sichaPageId: string }) {
+  const navigate = useNavigate();
+  const [later, setLater] = useState<SichaFeature[]>([]);
+
+  useEffect(() => {
+    let alive = true;
+    setLater([]);
+    Promise.all(
+      laterFeatureIds(sichaPageId).map(async (id) => {
+        const html = await fetchRemotePageHtml(id);
+        return html ? featureFromPage(id, new DOMParser().parseFromString(html, 'text/html')) : null;
+      }),
+    ).then((found) => {
+      if (alive) setLater(found.filter((feature): feature is SichaFeature => feature !== null));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [sichaPageId]);
+
+  const features = [...featuresOfSicha(sichaPageId), ...later];
+  if (!features.length) return null;
+  return (
+    <div className="ordersub sicha-features">
+      <div className="os-h">Where this sicha is featured</div>
+      <div className="os-list">
+        {features.map((feature) => (
+          <button
+            key={feature.id}
+            type="button"
+            className="os-item"
+            onClick={() => {
+              setCtxFrom('campaign');
+              navigate(`/${feature.id}`);
+            }}
+          >
+            <span className="os-ic">📄</span>
+            <span>
+              <b>{feature.title}</b>
+              <span>{feature.context}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function SichaDetail({
   item,
   book,
@@ -352,6 +405,8 @@ function SichaDetail({
             title="דער רבי רעדט צו קינדער"
             source={`Der Rebbe Ret Tzu Kinder · ${item.yVolume}`}
           />
+
+          <SichaFeatures sichaPageId={item.pageId} />
 
           {hasText ? (
             <div className="sicha-fulltext">
