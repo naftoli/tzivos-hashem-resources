@@ -74,13 +74,14 @@ function Bilingual({ yi, en }: { yi: string; en: string }) {
 function CardGrid({
   items,
 }: {
-  items: Array<{ id: string; yi: string; en: string; extra?: string }>;
+  items: Array<{ id: string; label?: string; yi: string; en: string; extra?: string }>;
 }) {
   const navigate = useNavigate();
   return (
     <div className="sichgrid">
       {items.map((item) => (
         <button key={item.id} type="button" className="sicha" onClick={() => navigate(`/${item.id}`)}>
+          {item.label ? <span>{item.label}</span> : null}
           <Bilingual yi={item.yi} en={item.en} />
           {item.extra ? <span>{item.extra}</span> : null}
         </button>
@@ -103,9 +104,9 @@ function BooksLevel() {
           <CardGrid
             items={SICHOS_CATALOG.books.map((book) => ({
               id: book.id,
+              label: `Book ${book.number}`,
               yi: book.topicYi,
-              en: `Book ${book.number}`,
-              extra: `${book.sections.length} sections`,
+              en: `${book.sections.length} sections`,
             }))}
           />
         </div>
