@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Crumb } from '@/components/Crumb';
-import { RallyCard } from '@/components/RallyCard';
+import { RALLY_STATUS_LABEL } from '@/components/RallyCard';
+import { RallyLinks } from '@/components/RallyMedia';
 import { useRallies } from '@/lib/useRallies';
 
 /** Only the current rally, opened from the homepage. Every rally is on the Rallies page. */
@@ -20,16 +21,45 @@ export function RallyOfTheWeekPage() {
   return (
     <section className="page on" data-page="rally-of-the-week">
       <Crumb trail={['Rally of the Week']} backToPrevious />
+      <div className="hero rally-hero">
+        <div className="wrap">
+          <div className="eyebrow">Rally of the Week</div>
+          {current && (
+            <>
+              <h1 dir="rtl">{current.title}</h1>
+              <div className="hebbig" dir="rtl">
+                {current.date}
+                {current.year ? ` · ${current.year}` : ''}
+              </div>
+              {(canMark || current.pages != null) && (
+                <div className="rally-hero-facts">
+                  {canMark && <span className={`rally-status ${current.status}`}>{RALLY_STATUS_LABEL[current.status]}</span>}
+                  {current.pages != null && <span>Pages: {current.pages}</span>}
+                </div>
+              )}
+            </>
+          )}
+          <div className="acts">
+            {current && canMark && (
+              <label className={`rally-learnt${current.learnt ? ' on' : ''}`}>
+                <input
+                  type="checkbox"
+                  checked={current.learnt}
+                  disabled={busyId === current.id}
+                  onChange={() => void toggle(current)}
+                />
+                Learnt
+              </label>
+            )}
+            <button type="button" className="btn btn-o" onClick={() => navigate('/rally-week')}>
+              All Rallies
+            </button>
+          </div>
+        </div>
+      </div>
       <div className="sec">
         <div className="wrap">
-          <button type="button" className="btn btn-s rally-all" onClick={() => navigate('/rally-week')}>
-            All Rallies
-          </button>
-          {current ? (
-            <RallyCard rally={current} canMark={canMark} busy={busyId === current.id} onToggle={toggle} />
-          ) : (
-            <p className="loading-note">Loading…</p>
-          )}
+          {current ? <RallyLinks rally={current} tiles /> : <p className="loading-note">Loading…</p>}
         </div>
       </div>
     </section>

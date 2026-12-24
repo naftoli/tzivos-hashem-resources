@@ -76,10 +76,6 @@ export interface RallyProgress {
   scheduled_total: number;
   total_learned: number;
   total: number;
-  learned: number;
-  this_week: number;
-  missed: number;
-  not_scheduled: number;
 }
 
 export interface RallyList {
@@ -161,35 +157,21 @@ function count(value: unknown): number {
 }
 
 function progressFrom(value: unknown, rallies: RallyItem[]): RallyProgress {
-  const thisWeek = rallies.filter((rally) => rally.status === 'this_week').length;
   if (value && typeof value === 'object') {
     const row = value as Record<string, unknown>;
-    // An admin deployed before "This week" sends no this_week and counts that rally as missed.
-    const countedAsMissed = typeof row.this_week === 'number' ? 0 : thisWeek;
     return {
       scheduled_learned: count(row.scheduled_learned),
       scheduled_total: count(row.scheduled_total),
       total_learned: count(row.total_learned),
       total: count(row.total) || rallies.length,
-      learned: count(row.learned),
-      this_week: typeof row.this_week === 'number' ? count(row.this_week) : thisWeek,
-      missed: Math.max(0, count(row.missed) - countedAsMissed),
-      not_scheduled: count(row.not_scheduled),
     };
   }
-  const learned = rallies.filter((rally) => rally.status === 'learned').length;
-  const missed = rallies.filter((rally) => rally.status === 'missed').length;
-  const notScheduled = rallies.filter((rally) => rally.status === 'not_scheduled').length;
   const scheduled = rallies.filter((rally) => rally.used);
   return {
     scheduled_learned: scheduled.filter((rally) => rally.learnt).length,
     scheduled_total: scheduled.length,
-    total_learned: learned,
+    total_learned: rallies.filter((rally) => rally.learnt).length,
     total: rallies.length,
-    learned,
-    this_week: thisWeek,
-    missed,
-    not_scheduled: notScheduled,
   };
 }
 
