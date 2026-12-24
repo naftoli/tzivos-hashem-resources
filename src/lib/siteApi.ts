@@ -75,14 +75,6 @@ export async function fetchRallies(): Promise<RallyList | null> {
   return data == null ? null : ralliesFrom(data);
 }
 
-/** English article text stored from the source page, or null when it cannot be read. */
-export async function fetchRallyArticle(key: string): Promise<string | null> {
-  const data = await readJson(`rallyarticle=${encodeURIComponent(key)}`);
-  if (!data || typeof data !== 'object') return null;
-  const html = (data as { html?: unknown }).html;
-  return typeof html === 'string' && html !== '' ? html : null;
-}
-
 /** Save this person's check. The admin keeps it with their email. */
 export async function setRallyLearnt(id: number, learnt: boolean): Promise<boolean> {
   const ctrl = new AbortController();

@@ -3,7 +3,7 @@ import { useLanguage } from '@/components/LanguageProvider';
 import { phpUrl } from '@/lib/phpUrl';
 import { openPdfViewer, pdfDownloadName } from '@/lib/pdfViewer';
 import { rallyLinkParts, type RallyLinkKind } from '@/lib/rallies';
-import { fetchRallyArticle } from '@/lib/siteApi';
+import { rallyEnglishPdfHref } from '@/lib/sichosPdf';
 import type { RallyItem, RallyLink } from '@/lib/siteApiParse';
 
 interface Playing {
@@ -21,27 +21,12 @@ interface RallyLinksProps {
 export function RallyLinks({ rally, tiles = false }: RallyLinksProps) {
   const { t } = useLanguage();
   const [playing, setPlaying] = useState<Playing | null>(null);
-  const [article, setArticle] = useState<{ key: string; html: string } | null>(null);
   const playerRef = useRef<HTMLDivElement>(null);
-  const articleRef = useRef<HTMLDivElement>(null);
 
-  // The tiles fill the screen, so what they open below would otherwise start out of view.
+  // The tiles fill the screen, so the player below would otherwise start out of view.
   useEffect(() => {
     if (tiles && playing) playerRef.current?.scrollIntoView({ block: 'nearest' });
   }, [tiles, playing]);
-  useEffect(() => {
-    if (tiles && article) articleRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [tiles, article]);
-
-  async function openArticle(link: RallyLink) {
-    if (!link.article) return;
-    if (article?.key === link.article) {
-      setArticle(null);
-      return;
-    }
-    const html = await fetchRallyArticle(link.article);
-    if (html) setArticle({ key: link.article, html });
-  }
 
   const face = (link: RallyLink) => (tiles ? <TileFace label={link.label} /> : link.label);
 
@@ -50,25 +35,23 @@ export function RallyLinks({ rally, tiles = false }: RallyLinksProps) {
       {!tiles && rally.pages != null && <p className="pages">Pages: {rally.pages}</p>}
       <div className={tiles ? 'rally-tiles' : 'rally-links'}>
         {rally.links.map((link) => {
-          if (link.file) {
+          const pdf = link.file
+            ? `${phpUrl('siteApi.php')}?rallyfile=${link.file}`
+            : link.article
+              ? rallyEnglishPdfHref(link.article)
+              : null;
+          if (pdf) {
             return (
               <button
                 key={link.label}
                 type="button"
                 onClick={() =>
-                  void openPdfViewer(`${phpUrl('siteApi.php')}?rallyfile=${link.file}`, rally.title, {
+                  void openPdfViewer(pdf, rally.title, {
                     fileName: pdfDownloadName(rally.title, link.label),
                     t,
                   })
                 }
               >
-                {face(link)}
-              </button>
-            );
-          }
-          if (link.article) {
-            return (
-              <button key={link.label} type="button" aria-pressed={article?.key === link.article} onClick={() => void openArticle(link)}>
                 {face(link)}
               </button>
             );
@@ -98,9 +81,6 @@ export function RallyLinks({ rally, tiles = false }: RallyLinksProps) {
         })}
       </div>
       <div ref={playerRef}>{playing && <RallyPlayer url={playing.url} label={playing.label} />}</div>
-      <div ref={articleRef}>
-        {article && <div className="rally-article" dangerouslySetInnerHTML={{ __html: article.html }} />}
-      </div>
     </div>
   );
 }
