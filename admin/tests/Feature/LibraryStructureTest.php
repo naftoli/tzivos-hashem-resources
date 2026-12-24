@@ -53,8 +53,11 @@ class LibraryStructureTest extends TestCase
         $this->assertSame($home, LibraryTopics::remove($topic, 6));
 
         $nested = Campaigns::addSub($hisk, 'Another series', '', 'camp_abc12345');
-        $this->assertSame($hisk, Campaigns::removeSub($nested, count(Campaigns::subs($nested)) - 1));
-        $this->assertSame(array_column(Campaigns::subs($hisk), 'name'), array_slice(array_column(Campaigns::subs($nested), 'name'), 0, count(Campaigns::subs($hisk))));
+        $names = array_column(Campaigns::subs($nested), 'name');
+        $at = array_search('Another series', $names, true);
+        $this->assertSame($hisk, Campaigns::removeSub($nested, $at));
+        unset($names[$at]);
+        $this->assertSame(array_column(Campaigns::subs($hisk), 'name'), array_values($names));
 
         $onBiur = Campaigns::addSub($biur, 'Nested', '', 'camp_abc12345');
         $this->assertStringContainsString('<div class="subgrid"><button class="sc" data-go="camp_abc12345"><b>Nested</b></button></div>', $onBiur);
