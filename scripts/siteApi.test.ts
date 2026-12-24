@@ -66,21 +66,15 @@ assert.equal(rallies?.rallies[0].links[1].href, 'https://www.sie.org/a');
 assert.equal(rallies?.rallies[0].links[2].embed, null);
 // This admin answer predates "This week": it still calls the current rally missed.
 assert.equal(rallies?.rallies[0].status, 'this_week');
-assert.equal(rallies?.progress.this_week, 1);
-assert.equal(rallies?.progress.missed, 0);
+assert.deepEqual(rallies?.progress, { scheduled_learned: 0, scheduled_total: 1, total_learned: 0, total: 1 });
 
 const row = (id: number, current: boolean, used: boolean, learnt: boolean) => ({ id, title: `r${id}`, current, used, learnt, links: [] });
-const breakdown = (list: ReturnType<typeof ralliesFrom>) => {
-  const { learned, this_week, missed, not_scheduled } = list!.progress;
-  return { learned, this_week, missed, not_scheduled };
-};
 const open = [row(1, false, true, false), row(2, true, true, false), row(3, false, false, false)];
 assert.deepEqual(ralliesFrom({ rallies: open })?.rallies.map((r) => r.status), ['missed', 'this_week', 'not_scheduled']);
-assert.deepEqual(breakdown(ralliesFrom({ rallies: open })), { learned: 0, this_week: 1, missed: 1, not_scheduled: 1 });
+assert.deepEqual(ralliesFrom({ rallies: open })?.progress, { scheduled_learned: 0, scheduled_total: 2, total_learned: 0, total: 3 });
 const done = [open[0], row(2, true, true, true), open[2]];
-assert.deepEqual(breakdown(ralliesFrom({ rallies: done })), { learned: 1, this_week: 0, missed: 1, not_scheduled: 1 });
-const sent = { learned: 0, this_week: 1, missed: 1, not_scheduled: 1 };
-assert.deepEqual(breakdown(ralliesFrom({ rallies: open, progress: sent })), sent);
+assert.deepEqual(ralliesFrom({ rallies: done })?.rallies.map((r) => r.status), ['missed', 'learned', 'not_scheduled']);
+assert.deepEqual(ralliesFrom({ rallies: done })?.progress, { scheduled_learned: 1, scheduled_total: 2, total_learned: 1, total: 3 });
 assert.equal(ralliesFrom({ rallies: [{ id: 'nope' }] }), null);
 assert.equal(ralliesFrom(null), null);
 

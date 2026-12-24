@@ -45,10 +45,6 @@ export function RallyChecklistPage() {
               <p>
                 {progress.total_learned} of {progress.total} total rallies learned
               </p>
-              <p>
-                Learned {progress.learned} · This week {progress.this_week} · Missed {progress.missed} · Not scheduled yet{' '}
-                {progress.not_scheduled}
-              </p>
             </div>
           )}
           {rallies != null && rallies.length > 0 && canMark && (
