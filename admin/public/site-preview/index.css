@@ -472,11 +472,8 @@ html.on-mivtza .caltitle .calmiv{display:inline-block}
 .ladder .r{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;padding:7px 10px;border-radius:7px}
 .ladder .r .i{font-family:"Saira Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;font-size:12px;color:var(--muted);text-align:right}
 .ladder .r b{font-weight:600}
-.ladder .r.cmd{background:#EFF3FC}
-.ladder .r.top{background:var(--navy);color:#fff}
-.ladder .r.top .i{color:#C9D6EF}
 .ladder .div{font-family:"Saira Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;font-size:11.5px;letter-spacing:.18em;text-transform:uppercase;
-  color:var(--muted);padding:9px 10px 3px;border-top:1px dashed var(--line);margin-top:5px}
+  color:var(--muted);padding:9px 10px 3px}
 
 /* run of show */
 .ros{display:grid;gap:13px;counter-reset:s}

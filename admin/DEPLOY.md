@@ -243,3 +243,7 @@ Do all of these, in this order. They can be repeated safely.
 3. Compare the live `siteApi.php` with `admin/deploy/siteApi.php` and copy the changes, keeping the sign-in block and the config on the server. Without this, PDF pictures on cards still show, but each one counts as an opened file in **Stats**.
 4. Run `npm ci && npm run build`, and copy the whole new `dist/` folder. **The build empties `dist/` first.** The Hachayol and Yoma Depagra PDFs (`pdfs/...`, `yomadepagra/...`) are not in git. If they are inside `dist/` on the server, move them to `public/` before building there (each build copies `public/` into `dist/`), or build somewhere else and copy the new files over without deleting the old ones.
 5. In `admin/`, run `php artisan sichos:check`. It lists every sicha PDF the site links to that is not in `public/sichos/`. If the PDFs are somewhere else, give that folder: `php artisan sichos:check /path/to/public/sichos`. The PDFs in `admin/database/data/sichosServerOnly.json` are linked but are not in git, so they must already be on the server. Do not delete `public/sichos/` when updating.
+
+## 11. Promotions ladder with 14 ranks
+
+In `admin/`, run `php artisan migrate --force`. It takes the five rows above the children's ladder off the stored Promotions page and adds 5★ General. Other edits to that page stay. Then rebuild the public site and copy the new `dist/` folder as in section 10, step 4.
