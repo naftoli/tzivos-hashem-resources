@@ -30,6 +30,7 @@ export interface FeatureSichosMap {
 
 export const FEATURE_SICHOS = featureJson as FeatureSichosMap;
 
+/** A Hiskashrus copy of a Yom Tov issue (`hkyt…`) has the sichos of the page it was copied from (`yt…`). */
 export function featureSichosFor(pageId: string): FeatureSichaPair[] {
-  return FEATURE_SICHOS.pages[pageId] ?? [];
+  return FEATURE_SICHOS.pages[pageId] ?? FEATURE_SICHOS.pages[pageId.replace(/^hk(?=yt\d)/, '')] ?? [];
 }

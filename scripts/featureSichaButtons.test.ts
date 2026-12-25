@@ -13,6 +13,9 @@ for (const slug of ['date', 'campaign']) {
   Object.assign(pages, JSON.parse(readFileSync(resolve(`src/data/pages/${slug}.json`), 'utf8')));
 }
 
+/** Hiskashrus has its own copy of some Yom Tov issues (`hkyt…`), with the same sichos. */
+const isCopy = (id: string) => /^hkyt\d/.test(id);
+
 function show(pageId: string, html = pages[pageId]): HTMLElement {
   const { document } = parseHTML(`<html><body><div id="root">${html}</div></body></html>`);
   const root = document.getElementById('root') as unknown as HTMLElement;
@@ -62,7 +65,7 @@ for (const pageId of Object.keys(pages)) {
     assert.equal(card.querySelector('p')?.textContent, (yiddish ? item.yOverview : item.eOverview).trim());
     sichaCards++;
     const onPages = (pagesOfSicha[item.pageId] ??= []);
-    if (!onPages.includes(pageId)) onPages.push(pageId);
+    if (!isCopy(pageId) && !onPages.includes(pageId)) onPages.push(pageId);
   }
   assert.doesNotMatch(root.textContent ?? '', /\b[YE]\d{3}\b/, `${pageId}: shows an internal sicha code`);
   const pairs = featureSichosFor(pageId);
@@ -82,7 +85,8 @@ for (const file of SERVER_ONLY) assert.equal(existsSync(resolve('public/sichos',
 
 const future = Object.keys(FEATURE_SICHOS.pages).filter((id) => !(id in pages));
 assert.ok(future.every((id) => /^i\d+orders$/.test(id)), 'only Hachayols that are not in yet may be mapped ahead');
-assert.equal(mapped, Object.keys(FEATURE_SICHOS.pages).length - future.length);
+const copies = Object.keys(pages).filter((id) => isCopy(id) && FEATURE_SICHOS.pages[id.slice(2)]);
+assert.equal(mapped, Object.keys(FEATURE_SICHOS.pages).length - future.length + copies.length);
 assert.deepEqual(featureSichosFor('i682orders').map((p) => p.yid), ['Y410']);
 
 // The sheet's sichos replace the ones the page was printed with
@@ -105,7 +109,7 @@ const mixed = show(
 );
 assert.deepEqual(links(mixed).map((l) => l.text.slice(0, 9)), ['Hayom Yom', '📖The Reb', '📖דער רבי'].map((s) => s.slice(0, 9)));
 
-// Every sicha's library page links back to exactly the feature pages that show it
+// Every sicha's library page links back to exactly the feature pages that show it, without the Hiskashrus copies
 for (const { pageId } of SICHOS_CATALOG.sichos) {
   const features = featuresOfSicha(pageId);
   assert.deepEqual(features.map((f) => f.id).sort(), (pagesOfSicha[pageId] ?? []).sort(), `${pageId}: wrong feature links`);

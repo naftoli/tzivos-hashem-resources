@@ -28,6 +28,7 @@ class SiteSearch
         $scopes = FileScopes::load($site->id);
         $listed = PageBlock::query()->where('site_id', $site->id)->orderBy('position')->get(['block_key', 'html']);
         $onSite = null;
+        $found = [];
         foreach ($listed as $block) {
             if (StaffPages::is($block->block_key)) {
                 $onSite = StaffPages::reachable($site->id, $listed);
@@ -45,6 +46,11 @@ class SiteSearch
             if (! $inTitle && ! $inText) {
                 continue;
             }
+            // A Hiskashrus copy of a Yom Tov page that is already in the results
+            if (isset($found[HiskashrusYomTov::originalOf($block->block_key) ?? ''])) {
+                continue;
+            }
+            $found[$block->block_key] = true;
             $results[] = ['rank' => $inTitle ? 0 : 1, 't' => $title, 'g' => $block->block_key, 'k' => 'Page', 'href' => null];
             if (count($results) >= 40) {
                 break;

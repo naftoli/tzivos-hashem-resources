@@ -250,10 +250,19 @@ In `admin/`, run `php artisan migrate --force`. It takes the five rows above the
 
 ## 12. Hiskashrus categories
 
-On the admin, run `php artisan migrate --force`. If the Hiskashrus page is stored there, that copy is what the site shows, so without this step the new categories do not appear. It moves the cards already on the page into Sicha - Parsha and adds Sicha - Yom Tov. No card is removed, and the Yom Tov page is not changed. Then rebuild the public site (`npm run build`) and copy the new `dist/` folder. Until the new `dist/` is there, a Yom Tov card opens the Yom Tov page on its first tab.
+On the admin, run `php artisan migrate --force`. If the Hiskashrus page is stored there, that copy is what the site shows, so without this step the new categories do not appear. It moves the cards already on the page into Sicha - Parsha and adds Sicha - Yom Tov. No card is removed, and the Yom Tov page is not changed. The Yom Tov cards open the pages in section 14, so follow the order there.
 
 ## 13. Search on Der Rebbe Ret Tzu Kinder
 
 Nothing to run on the admin. Update the checkout, including the `.htaccess` in the top folder (it now sends JSON compressed). Rebuild the public site and copy the new `dist/` folder as in section 10, step 4. The search text is one file in it, `assets/build/drrtkSearchIndex-….json`, so copy all of `assets/build/`.
 
 The search finds the text of the PDFs as they were when `src/data/drrtkSearchIndex.json` was made. After adding or replacing a `DRRTK` or `TRSTC` PDF in `public/sichos/`, run `pip install -r scripts/requirements-drrtk-search.txt` once, then `npm run build:drrtk-search`, commit the new JSON file, and rebuild.
+
+## 14. Yom Tov series on Hiskashrus
+
+Fly With Me, Living with the Yom Tov, Sender's Adventures, and Esty's Entries have their own pages under Hiskashrus, with their own copy of each issue. The Yom Tov page is not changed. **Copy the new `dist/` first:** the old one does not know these pages, so a card would open "Page not found".
+
+1. Rebuild the public site and copy the new `dist/` folder as in section 10, step 4. Until step 2, the cards keep opening the tabs of the Yom Tov page.
+2. In `admin/`, run `php artisan migrate --force`. It points the four cards at the new pages and copies the stored Yom Tov issues, with the changes staff made to them and any file that was hidden or limited to some levels. A card staff renamed keeps its name, and one staff removed stays off. It can be repeated safely.
+
+After that, a change to the text or the file settings of an issue counts only for the page it was made on, so make it on both when both should have it. An uploaded file that is limited on either page does not open from the other. Files uploaded to a Yom Tov issue also show on its Hiskashrus copy. Pictures and PDFs are not stored twice.

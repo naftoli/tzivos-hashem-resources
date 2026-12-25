@@ -55,6 +55,8 @@ for (const b of BRANCHES) {
     branch[id] = b;
     const m = ALTCRUMB_RE.exec(html);
     if (m) altCrumb[id] = m[1];
+    // The Hiskashrus copy of a Yom Tov issue. The sicha already lists the original.
+    if (/^hkyt\d/.test(id)) continue;
     for (const sicha of new Set(sichosOnPage(id, html))) {
       (sichaFeatures[sicha] ??= []).push({
         id,

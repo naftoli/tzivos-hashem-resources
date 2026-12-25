@@ -249,7 +249,7 @@ class UploadFiles
     {
         $query = $withTrashed ? Upload::withTrashed() : Upload::query();
 
-        $keys = \App\Support\DateCampaignPages::group($block->block_key);
+        $keys = \App\Support\DateCampaignPages::uploadKeys($block->block_key);
 
         return $query->where('site_id', $block->site_id)->whereKey($id)
             ->where(function ($q) use ($block, $keys) {

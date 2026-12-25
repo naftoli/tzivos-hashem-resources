@@ -92,7 +92,7 @@ class HiskashrusCategoriesTest extends TestCase
         Campaigns::removeSub($html, count($names));
     }
 
-    public function test_library_lists_every_card_and_offers_ticks_only_on_cards_with_their_own_page(): void
+    public function test_library_lists_every_card_with_its_ticks(): void
     {
         $this->store($this->sitePage());
         $user = User::factory()->create(['email' => 'hq-hisk@example.org', 'role' => 'hq_admin']);
@@ -102,7 +102,8 @@ class HiskashrusCategoriesTest extends TestCase
             $shown->assertSee('<b>'.e($name).'</b>', false);
         }
         $shown->assertSee('name="go" value="hkT4"', false);
-        $shown->assertDontSee('name="go" value="cYomTov?tab=', false);
+        $shown->assertSee('name="go" value="hkT5"', false);
+        $shown->assertDontSee('cYomTov?tab=', false);
     }
 
     private function store(string $html): PageBlock
