@@ -90,7 +90,7 @@ class SichosLibrary
     public static function featureSichosFor(string $pageId): array
     {
         $pages = self::features()['pages'] ?? [];
-        $rows = is_array($pages) ? ($pages[$pageId] ?? []) : [];
+        $rows = is_array($pages) ? ($pages[$pageId] ?? $pages[HiskashrusYomTov::originalOf($pageId) ?? ''] ?? []) : [];
 
         return is_array($rows) ? array_values($rows) : [];
     }

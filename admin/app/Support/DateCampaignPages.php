@@ -57,6 +57,19 @@ class DateCampaignPages
         return array_values(array_unique(array_merge([$date], self::DATE_TO_CAMPAIGN[$date])));
     }
 
+    /**
+     * Pages whose uploaded files show on this page: its Date / Campaign match, or the
+     * Yom Tov page a Hiskashrus page was copied from.
+     *
+     * @return list<string>
+     */
+    public static function uploadKeys(string $key): array
+    {
+        $original = HiskashrusYomTov::originalOf($key);
+
+        return $original === null ? self::group($key) : [$key, $original];
+    }
+
     public static function dateKey(string $key): ?string
     {
         if (isset(self::DATE_TO_CAMPAIGN[$key])) {

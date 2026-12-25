@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 /**
- * Hiskashrus sorted into Sicha - Parsha and Sicha - Yom Tov. The Yom Tov cards
- * open the tabs already on the Yom Tov campaign, so nothing is stored twice.
+ * Hiskashrus sorted into Sicha - Parsha and Sicha - Yom Tov. The pages the
+ * Yom Tov cards open come from HiskashrusYomTov.
  */
 class HiskashrusCategories
 {
@@ -18,14 +18,6 @@ class HiskashrusCategories
 
     /** The Parsha Podcast 1, The Parsha Podcast 2, Orders from our General. */
     private const PARSHA_CARDS = ['hkT2', 'hkT3', 'hkT4'];
-
-    /** "Living with the Yom Tov" is the tab named Yom Tov Seasons on the Yom Tov page. */
-    private const YOM_TOV_CARDS = [
-        'cYomTov?tab=ytg3' => 'Fly With Me',
-        'cYomTov?tab=ytg2' => 'Living with the Yom Tov',
-        'cYomTov?tab=ytg5' => "Sender's Adventures",
-        'cYomTov?tab=ytg4' => "Esty's Entries",
-    ];
 
     /**
      * Moves the Parsha cards as they are, including any text staff changed. A
@@ -45,8 +37,8 @@ class HiskashrusCategories
             $parsha .= $card;
         }
         $yomTov = '';
-        foreach (self::YOM_TOV_CARDS as $go => $name) {
-            $yomTov .= HtmlGrid::namedButton('sc', $go, $name, '');
+        foreach (HiskashrusYomTov::SERIES as $go => $series) {
+            $yomTov .= HtmlGrid::namedButton('sc', $go, $series['name'], '');
         }
         $grids = HtmlGrid::grids($html, 'subgrid', 'sc');
         $end = $grids[count($grids) - 1]['end'];

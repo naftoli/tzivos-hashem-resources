@@ -116,7 +116,7 @@ class PageFileLinker
         $picUrls = [];
         $btns = '';
         $media = '';
-        $keys = DateCampaignPages::group($block->block_key);
+        $keys = DateCampaignPages::uploadKeys($block->block_key);
         $onCards = $this->onCards($html, $uploads);
         foreach ($uploads->sortBy('id') as $upload) {
             if (! $upload->isApproved() || ! $upload->visibleToRole($role)) {
