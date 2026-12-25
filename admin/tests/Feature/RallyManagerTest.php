@@ -172,7 +172,7 @@ class RallyManagerTest extends TestCase
 
         foreach ([
             'account', 'account.password', 'account.password.update', 'account.request-admin',
-            'admin.library', 'admin.library.topics.add', 'admin.pages', 'admin.pages.show', 'admin.pages.block', 'admin.pages.block.update', 'admin.pages.search',
+            'admin.library', 'admin.library.topics.add', 'admin.pages', 'admin.pages.show', 'admin.pages.block', 'admin.pages.block.update', 'admin.pages.block.boxes.files.add', 'admin.pages.block.boxes.files.update', 'admin.pages.search',
             'admin.languages', 'admin.uploads', 'admin.uploads.store', 'admin.uploads.destroy', 'admin.files', 'admin.files.update', 'admin.hachayols', 'admin.niggunim',
             'admin.roles', 'admin.roles.store', 'admin.roles.update', 'admin.roles.destroy', 'admin.login-logs', 'admin.mashpia-roles', 'admin.admin-requests',
             'admin.sites', 'admin.sites.search', 'admin.sites.switch', 'admin.login-settings', 'admin.stats', 'admin.stats.csv', 'api.content.page',

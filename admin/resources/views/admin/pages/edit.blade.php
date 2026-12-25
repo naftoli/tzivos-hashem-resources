@@ -36,6 +36,17 @@
         .rally .add label { display: block; font-size: 12px; color: #7e8299; margin-bottom: 4px; }
         .rally .add input[type=text] { height: 38px; padding: 0 10px; border: 1px solid #e4e6ef; border-radius: 6px; font: inherit; }
         .rally .add .chk { display: flex; align-items: center; gap: 6px; height: 38px; margin: 0; color: #3f4254; font-size: 13px; }
+        .rally .add > div, .rally .add input { max-width: 100%; }
+        .rally .boxfile { flex-wrap: wrap; }
+        .rally .boxfile form { margin-left: 0; }
+        .boxfile-main { flex: 1; min-width: 200px; }
+        .boxfile-main > span { margin-left: 8px; }
+        .boxfile-who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 4px; }
+        .boxfile-edit { padding: 6px 0 18px; max-width: 900px; }
+        .newfile { border: 0; margin: 14px 0 0; padding: 0; min-width: 0; max-width: 900px; }
+        .addfile { margin-top: 14px; }
+        .newfile:not([hidden]) + .addfile { margin-top: 0; }
+        @media (max-width: 640px) { .boxfile-main { flex-basis: 100%; } }
         .callout summary { display: inline-flex; list-style: none; color: var(--blue); }
         .callout summary::-webkit-details-marker { display: none; }
         .callout details { margin: 10px 0 0; border: 0; padding: 0; }
@@ -228,9 +239,23 @@
                 @if ($boxFiles !== [])
                     <div class="rows">
                         @foreach ($boxFiles as $file)
-                            <div class="row">
-                                <b>{{ $file['title'] }}</b>
-                                <span>{{ $file['description'] }}</span>
+                            @php $isLastForm = (int) old('box_file') === $file['id']; @endphp
+                            <div class="row boxfile">
+                                <div class="boxfile-main">
+                                    <b>{{ $file['title'] }}</b>
+                                    <span>{{ $file['description'] }}</span>
+                                    <div class="boxfile-who">
+                                        @if ($file['upload'])
+                                            <span class="pill {{ $file['upload']->file_type ? 'purple' : 'grey' }}" title="File type">{{ $file['upload']->typeLabel() }}</span>
+                                            @include('admin.uploads._viewers', ['upload' => $file['upload']])
+                                        @else
+                                            <span class="pill grey">Deleted file</span>
+                                        @endif
+                                    </div>
+                                </div>
+                                @if ($file['upload'])
+                                    <button type="button" class="btn light" data-edit-file aria-expanded="{{ $isLastForm ? 'true' : 'false' }}" aria-controls="boxFile{{ $file['id'] }}">Edit</button>
+                                @endif
                                 <form method="POST" action="{{ route('admin.pages.block.boxes.files.remove', [$page, $block, $file['id']]) }}" onsubmit="return confirm('Remove “{{ $file['title'] }}” from this box?')">
                                     @csrf
                                     @method('DELETE')
@@ -238,28 +263,65 @@
                                     <button type="submit" class="btn light">Remove</button>
                                 </form>
                             </div>
+                            @if ($file['upload'])
+                                <form class="boxfile-edit" id="boxFile{{ $file['id'] }}" method="POST" action="{{ route('admin.pages.block.boxes.files.update', [$page, $block, $file['id']]) }}" @if (! $isLastForm) hidden @endif>
+                                    @csrf
+                                    @method('PUT')
+                                    <input type="hidden" name="box_file" value="{{ $file['id'] }}">
+                                    @include('admin.uploads._type', ['upload' => $file['upload'], 'typeId' => 'fileType'.$file['id'], 'useOld' => $isLastForm])
+                                    @include('admin.uploads._access', ['perms' => $file['perms'], 'useOld' => $isLastForm])
+                                    @if ($file['upload']->pageBlock && ! $file['upload']->pageBlock->is($block))
+                                        <p class="meta">This file is also on {{ $file['upload']->pageLabel() }}. The change counts there too.</p>
+                                    @endif
+                                    <button type="submit" class="btn">Save</button>
+                                </form>
+                            @endif
                         @endforeach
                     </div>
                 @endif
-                <form class="add" method="POST" action="{{ route('admin.pages.block.boxes.files.add', [$page, $block]) }}" enctype="multipart/form-data">
+                <form method="POST" action="{{ route('admin.pages.block.boxes.files.add', [$page, $block]) }}" enctype="multipart/form-data">
                     @csrf
                     <input type="hidden" name="base" value="{{ $base }}">
-                    <div><label for="fileTitle">Title</label><input type="text" id="fileTitle" name="title" maxlength="120" value="{{ old('title') }}" placeholder="Shown on the card"></div>
-                    <div><label for="fileLine">Line under the title</label><input type="text" id="fileLine" name="description" maxlength="200" value="{{ old('description') }}" placeholder="Optional" size="28"></div>
-                    <div><label for="fileUpload">Upload a file</label><input type="file" id="fileUpload" name="file"></div>
-                    @if ($boxUploads->isNotEmpty())
-                        <div><label for="fileExisting">Or attach one already on the site</label>
-                            <select id="fileExisting" name="upload" style="height:38px;padding:0 10px;border:1px solid #e4e6ef;border-radius:6px;font:inherit;background:#fff;max-width:280px">
-                                <option value="">Choose a file</option>
-                                @foreach ($boxUploads as $upload)
-                                    <option value="{{ $upload->id }}">{{ $upload->original_name }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                    @endif
-                    <button type="submit" class="btn">Add file</button>
+                    <div class="add">
+                        <div><label for="fileTitle">Title</label><input type="text" id="fileTitle" name="title" maxlength="120" value="{{ old('title') }}" placeholder="Shown on the card"></div>
+                        <div><label for="fileLine">Line under the title</label><input type="text" id="fileLine" name="description" maxlength="200" value="{{ old('description') }}" placeholder="Optional" size="28"></div>
+                        <div><label for="fileUpload">Upload a file</label><input type="file" id="fileUpload" name="file"></div>
+                        @if ($boxUploads->isNotEmpty())
+                            <div><label for="fileExisting">Or attach one already on the site</label>
+                                <select id="fileExisting" name="upload" style="height:38px;padding:0 10px;border:1px solid #e4e6ef;border-radius:6px;font:inherit;background:#fff;max-width:280px">
+                                    <option value="">Choose a file</option>
+                                    @foreach ($boxUploads as $upload)
+                                        <option value="{{ $upload->id }}">{{ $upload->original_name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endif
+                    </div>
+                    <fieldset class="newfile" id="newFileOnly">
+                        @include('admin.uploads._type', ['upload' => null, 'useOld' => old('box_file') === null])
+                        @include('admin.uploads._access', ['useOld' => old('box_file') === null])
+                    </fieldset>
+                    <button type="submit" class="btn addfile">Add file</button>
                 </form>
             </div>
+            @push('scripts')
+            <script>
+            (function () {
+                document.querySelectorAll('[data-edit-file]').forEach(btn => btn.addEventListener('click', () => {
+                    const panel = document.getElementById(btn.getAttribute('aria-controls'));
+                    panel.hidden = !panel.hidden;
+                    btn.setAttribute('aria-expanded', String(!panel.hidden));
+                }));
+                // A file already on the site keeps its own type and who can see it, so those boxes are only for a new one
+                const file = document.getElementById('fileUpload'), existing = document.getElementById('fileExisting'), only = document.getElementById('newFileOnly');
+                if (!existing) return;
+                const sync = () => { only.hidden = only.disabled = existing.value !== ''; };
+                file.addEventListener('change', () => { if (file.files.length) existing.value = ''; sync(); });
+                existing.addEventListener('change', () => { if (existing.value) file.value = ''; sync(); });
+                sync();
+            })();
+            </script>
+            @endpush
             @endif
 
             <div id="previewWrap"><iframe id="preview" sandbox="allow-same-origin" title="Preview of {{ $block->block_key }}"></iframe></div>

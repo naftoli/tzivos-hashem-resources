@@ -176,6 +176,8 @@ class BoxesTest extends TestCase
             'title' => 'Handout',
             'description' => 'For the table',
             'file' => UploadedFile::fake()->create('shabbos-menu.pdf', 8, 'application/pdf'),
+            'file_type' => 'feature',
+            'perm' => ['teacher' => ['on' => '1']],
         ])->assertSessionHas('status', 'File added.');
         $upload = Upload::query()->where('page_block_id', $parent->id)->firstOrFail();
         $withFile = $this->person()->getJson('/api/content/pages/'.$parent->block_key)->assertOk()->json('html');
