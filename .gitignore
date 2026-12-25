@@ -8,3 +8,4 @@ dist/
 audio/
 pdfs/
 video/
+__pycache__/
