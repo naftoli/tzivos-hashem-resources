@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   bookTitle,
-  foldText,
   markMatches,
   MIN_QUERY_LETTERS,
   passagePdfHref,
@@ -12,6 +11,7 @@ import {
   type SearchHit,
 } from '@/lib/drrtkSearch';
 import { loadPassages } from '@/lib/drrtkSearchIndex';
+import { foldText } from '@/lib/wholeWords';
 
 const TYPING_PAUSE_MS = 140;
 const CARDS_AT_A_TIME = 20;

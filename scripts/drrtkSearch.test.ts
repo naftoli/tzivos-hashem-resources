@@ -3,7 +3,6 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   bookTitle,
-  foldText,
   markMatches,
   passagePdfHref,
   readPassages,
@@ -11,6 +10,7 @@ import {
   summarize,
   type DrrtkIndexFile,
 } from '../src/lib/drrtkSearch.ts';
+import { foldText } from '../src/lib/wholeWords.ts';
 
 const index = JSON.parse(readFileSync(resolve('src/data/drrtkSearchIndex.json'), 'utf8')) as DrrtkIndexFile;
 const passages = readPassages(index);
@@ -44,6 +44,9 @@ assert.equal(foldText("משיח'ן"), 'משיחן');
 assert.equal(foldText('בר-מצוה'), foldText('בר מצוה'));
 assert.equal(foldText('  Don’t — STOP! '), 'dont stop');
 assert.equal(foldText('ﬁ'), 'fi');
+// The apostrophe of a possessive ends the word, the one inside a word does not
+assert.equal(foldText('the Rebbe’s "sicha"'), 'the rebbe s sicha');
+assert.equal(foldText('חב"ד'), 'חבד');
 
 // The matches are marked in the text as printed
 assert.deepEqual(markMatches('דעם "יצר", וואָס', ['יצר']), [
@@ -63,6 +66,54 @@ assert.deepEqual(
   markMatches('a “Commander-in-Chief,” he', [foldText('commander in chief')]).filter((part) => part.match),
   [{ text: 'Commander-in-Chief', match: true }],
 );
+
+// Only whole words are marked, and a passage with only part of the word is not found
+const texts = [
+  'He was in danger, and the stranger was dangerous.',
+  'Danger! "Anger" is like a fire: anger. (ANGER)',
+  'The manager put his coat on a hanger.',
+  'Control your anger-pangs; anger’s end is near a stranger.',
+  'דער אידישער קינד',
+  'אַ אִיד, און נאָך "איד" און אידן',
+  'שלום־עליכם',
+  "דעם רבי'נס שמחה",
+];
+const sample = readPassages({ files: ['TRSTC vol. 1, p. 1.pdf'], origins: [], passages: texts.map((text) => [0, 1, 1, text, -1]) });
+const foundIn = (query: string) => searchPassages(sample, query).hits.map((hit) => hit.passage.id);
+const marked = (id: number, query: string) =>
+  markMatches(texts[id], searchPassages(sample, query).terms)
+    .filter((part) => part.match)
+    .map((part) => part.text);
+for (const query of ['anger', 'Anger', '"anger"', 'anger.', '(anger)']) assert.deepEqual(foundIn(query), [1, 3], query);
+assert.deepEqual(foundIn('danger'), [0, 1]);
+assert.deepEqual(foundIn('ange'), []);
+assert.deepEqual(marked(1, 'anger'), ['Anger', 'anger', 'ANGER']);
+assert.deepEqual(marked(3, 'anger'), ['anger', 'anger']);
+assert.deepEqual(marked(0, 'anger'), []);
+assert.deepEqual(foundIn('איד'), [5]);
+assert.deepEqual(marked(5, 'איד'), ['אִיד', 'איד']);
+assert.deepEqual(foundIn('אידן'), [5]);
+assert.deepEqual(foundIn('עליכם'), [6]);
+assert.deepEqual(foundIn('רבי'), []);
+
+// A phrase, and separate words, are whole words too
+assert.deepEqual(foundIn('like a fire'), [1]);
+assert.deepEqual(foundIn('like a fir'), []);
+assert.deepEqual(foundIn('stranger anger'), [3]);
+assert.deepEqual(marked(3, 'stranger anger'), ['anger', 'anger', 'stranger']);
+assert.deepEqual(foundIn('anger manager'), []);
+
+// The same in the books, which have `danger` and `stranger` but not `anger`
+assert.equal(find('anger').hits.length, 0);
+assert.ok(find('danger').hits.length > 0);
+for (const word of ['king', 'איד']) {
+  const { hits } = find(word);
+  assert.ok(hits.length > 0, word);
+  for (const { passage } of hits) {
+    const parts = markMatches(passage.text, [word]).filter((part) => part.match);
+    assert.ok(parts.length > 0 && parts.every((part) => foldText(part.text) === word), passage.text);
+  }
+}
 
 // יצר is on pages 5, 9 and 10 of the first Yiddish volume
 const yetzer = find('יצר').hits;
@@ -97,8 +148,8 @@ assert.equal(bookTitle('en', 2), 'The Rebbe Speaks to Children Vol. 2');
 const overPage = passages.find((p) => p.file === 'DRRTK vol 1 - p 8-10.pdf' && p.breaks[0]?.[1] === 9);
 assert.ok(overPage);
 const pageOf = (query: string) => find(query).hits.find((hit) => hit.passage === overPage)?.page;
-assert.equal(pageOf(overPage.text.slice(0, 40)), 8);
-assert.equal(pageOf(overPage.text.slice(overPage.breaks[0][0] + 1)), 9);
+assert.equal(pageOf(overPage.text.slice(0, overPage.text.indexOf(' ', 40))), 8);
+assert.equal(pageOf(overPage.text.slice(overPage.breaks[0][0])), 9);
 
 // Words that are nowhere next to each other
 const apart = find('hara yetzer torah');
