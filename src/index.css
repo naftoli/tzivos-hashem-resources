@@ -607,6 +607,43 @@ footer.f .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1
 .sichos-head h2{font-weight:600;font-size:clamp(22px,2.8vw,30px);line-height:1.3}
 .sichos-head h2 span{display:block;text-wrap:balance}
 .sichos-head h2 span + span{margin-top:8px}
+/* Passage search on the Der Rebbe Ret Tzu Kinder page */
+.dsearch-bar{display:flex;align-items:center;gap:12px;max-width:820px;margin:0 auto 26px;padding:0 10px 0 20px;height:56px;
+  background:#fff;border:1px solid var(--line);border-radius:28px;box-shadow:var(--shadow)}
+.dsearch-bar:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px rgba(27,79,216,.16)}
+.dsearch-bar svg{flex:0 0 auto;width:22px;height:22px;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round}
+.dsearch-bar input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;color:var(--ink);font:inherit;font-size:18px;
+  -webkit-appearance:none;appearance:none}
+.dsearch-bar input::-webkit-search-cancel-button{display:none}
+.dsearch-bar input::placeholder{color:#66718A;opacity:1}
+.dsearch-bar button{flex:0 0 auto;display:grid;place-items:center;width:38px;height:38px;border:0;border-radius:50%;background:none;cursor:pointer}
+.dsearch-bar button:hover{background:var(--paper)}
+.dsearch-bar button svg{width:18px;height:18px}
+.dsearch-results{max-width:820px;margin:-10px auto 0}
+.dsearch-status{margin:0 4px 14px;font-weight:600;color:var(--navy)}
+.dsearch-status span{font-weight:400;color:var(--muted)}
+.dsearch-retry{border:0;background:none;padding:0;font:inherit;color:var(--blue);text-decoration:underline;cursor:pointer}
+.dsearch-pills{display:flex;flex-wrap:wrap;gap:8px 22px;margin:0 0 16px}
+.dsearch-pills div{display:flex;flex-wrap:wrap;gap:6px}
+.dsearch-pills button{padding:5px 13px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--navy);font:inherit;font-size:14px;line-height:1.4;cursor:pointer}
+.dsearch-pills button:hover{border-color:var(--navy)}
+.dsearch-pills button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.dsearch-list{list-style:none;display:grid;gap:14px}
+.dsearch-card{padding:20px 24px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);text-align:start;overflow-wrap:break-word}
+.dsearch-card p{margin:0 0 10px;font-size:17px;line-height:1.65}
+.dsearch-card[dir=rtl] p{font-family:"Frank Ruhl Libre","Times New Roman",serif;font-size:20px;line-height:1.6}
+.dsearch-card strong{font-weight:800;color:#000}
+.dsearch-card a{font-weight:700;color:var(--navy);text-decoration:none}
+.dsearch-card a:hover{text-decoration:underline}
+.dsearch-card small{display:block;margin-top:4px;font-size:14px;line-height:1.5;color:#66718A}
+.dsearch-more{display:block;margin:20px auto 0;padding:10px 26px;border:0;border-radius:999px;background:var(--navy);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.dsearch-more:hover{background:var(--blue)}
+.dsearch :is(.dsearch-more,.dsearch-pills button,.dsearch-bar button,.dsearch-card a,.dsearch-retry):focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+@media (max-width:640px){
+  .dsearch-bar{height:50px;padding-left:16px}
+  .dsearch-bar input{font-size:16px}
+  .dsearch-card{padding:16px 18px}
+}
 .sicha-overview,.sicha-fulltext{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:16px 0}
 .os-list .sicha-overview{margin:0}
 .sicha-overview h3,.sicha-fulltext h3{font-family:"Frank Ruhl Libre","Times New Roman",serif;font-size:20px;margin:0 0 8px}

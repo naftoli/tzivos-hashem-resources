@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { SichosSearch } from '@/components/SichosSearch';
 import { setCtxFrom } from '@/lib/navState';
 import { featureFromPage, featuresOfSicha, laterFeatureIds, type SichaFeature } from '@/lib/sichaFeatures';
 import { fetchRemotePageHtml } from '@/lib/siteApi';
@@ -122,14 +123,16 @@ function BooksLevel() {
             <h2>Der Rebbe Ret Tzu Kinder</h2>
             <p>The Rebbe Speaks to Children. Open a book, then a section, topic, and sicha.</p>
           </div>
-          <CardGrid
-            items={SICHOS_CATALOG.books.map((book) => ({
-              id: book.id,
-              label: `Book ${book.number}`,
-              yi: book.topicYi,
-              extra: `${book.sections.length} sections`,
-            }))}
-          />
+          <SichosSearch>
+            <CardGrid
+              items={SICHOS_CATALOG.books.map((book) => ({
+                id: book.id,
+                label: `Book ${book.number}`,
+                yi: book.topicYi,
+                extra: `${book.sections.length} sections`,
+              }))}
+            />
+          </SichosSearch>
         </div>
       </div>
     </section>

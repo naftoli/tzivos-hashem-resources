@@ -10,8 +10,9 @@
     "prebuild": "node scripts/genPageMeta.mjs",
     "build": "vite build",
     "preview": "vite preview",
+    "build:drrtk-search": "python3 scripts/build-drrtk-search-index.py",
     "lint": "tsc --noEmit",
-    "test": "node --experimental-strip-types scripts/tefCover.test.ts && node --experimental-strip-types scripts/languages.test.ts && node --experimental-strip-types scripts/siteApi.test.ts && node --experimental-strip-types scripts/pdfViewer.test.ts && node --experimental-strip-types scripts/rallyPdf.test.ts && node --experimental-strip-types scripts/rallyEnglishPdf.test.ts && node --experimental-strip-types scripts/rallies.test.ts && node --experimental-strip-types scripts/dateCampaign.test.ts && node --experimental-strip-types scripts/sichos.test.ts && node --experimental-strip-types scripts/filePreview.test.ts && node --experimental-strip-types scripts/featureSichaButtons.test.ts && node --experimental-strip-types scripts/hiskashrus.test.ts"
+    "test": "node --experimental-strip-types scripts/tefCover.test.ts && node --experimental-strip-types scripts/languages.test.ts && node --experimental-strip-types scripts/siteApi.test.ts && node --experimental-strip-types scripts/pdfViewer.test.ts && node --experimental-strip-types scripts/rallyPdf.test.ts && node --experimental-strip-types scripts/rallyEnglishPdf.test.ts && node --experimental-strip-types scripts/rallies.test.ts && node --experimental-strip-types scripts/dateCampaign.test.ts && node --experimental-strip-types scripts/sichos.test.ts && node --experimental-strip-types scripts/filePreview.test.ts && node --experimental-strip-types scripts/featureSichaButtons.test.ts && node --experimental-strip-types scripts/hiskashrus.test.ts && node --experimental-strip-types scripts/drrtkSearch.test.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.14",
