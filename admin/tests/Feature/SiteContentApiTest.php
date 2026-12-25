@@ -110,6 +110,38 @@ class SiteContentApiTest extends TestCase
         $this->assertSame('/resources/siteApi.php?file='.$open->id, $file['href']);
     }
 
+    public function test_search_finds_whole_words_only(): void
+    {
+        $this->block('danger', '<h1>Danger</h1><p>A stranger, a manager and a dangerous hanger</p>');
+        $this->block('title', '<h1>Anger</h1>');
+        $this->block('text', '<h1>A story</h1><p>He let go of his "anger".</p><b>Mission</b><span>Share</span><p>The Rebbe’s letter, don’t wait</p><p>Tzi<i>v</i>os</p>');
+        $this->block('yid', '<h1>אַ איד</h1>');
+        $this->block('yidn', '<h1>אידן און אידישקייט</h1><p>חב"ד</p>');
+        $this->file('Anger_Chart.pdf', 'teacher');
+        $this->file('Dangers.pdf', 'teacher');
+        $this->asPerson('ada@example.org', 'Teacher');
+        $find = fn (string $q) => array_map(
+            fn ($hit) => $hit['g'] ?: $hit['t'],
+            $this->getJson('/api/content/search?q='.rawurlencode($q))->assertOk()->json('results'),
+        );
+
+        foreach (['anger', 'Anger', 'ANGER'] as $q) {
+            $this->assertSame(['title', 'text', 'Anger_Chart.pdf'], $find($q), $q);
+        }
+        $this->assertSame(['danger'], $find('danger'));
+        $this->assertSame(['text'], $find('his "anger"'));
+        // words that only a tag keeps apart, and one word with a tag in it
+        foreach (['story', 'mission', 'share', 'mission share', 'the', 'rebbe', 'tzivos', "don\u{2019}t"] as $q) {
+            $this->assertSame(['text'], $find($q), $q);
+        }
+        $this->assertSame(['yid'], $find('איד'));
+        $this->assertSame(['yidn'], $find('אידן'));
+        $this->assertSame(['yidn'], $find('חב"ד'));
+        foreach (['ange', 'range', 'stor', 'his ange', 'don', 'אידיש', 'חב'] as $q) {
+            $this->assertSame([], $find($q), $q);
+        }
+    }
+
     public function test_identity_headers_without_the_token_are_rejected(): void
     {
         $this->block('home', '<h1>Home</h1>');
