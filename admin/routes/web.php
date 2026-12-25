@@ -142,6 +142,7 @@ Route::middleware('auth')->group(function () {
             Route::delete('/admin/pages/{page}/blocks/{block}/boxes/{key}', [PageController::class, 'deleteBox'])->where('key', 'box_[a-z0-9]+')->name('admin.pages.block.boxes.delete');
             Route::post('/admin/pages/{page}/blocks/{block}/box-notes', [PageController::class, 'saveBoxNotes'])->name('admin.pages.block.boxes.notes');
             Route::post('/admin/pages/{page}/blocks/{block}/box-files', [PageController::class, 'addBoxFile'])->name('admin.pages.block.boxes.files.add');
+            Route::put('/admin/pages/{page}/blocks/{block}/box-files/{upload}', [PageController::class, 'updateBoxFile'])->whereNumber('upload')->name('admin.pages.block.boxes.files.update');
             Route::delete('/admin/pages/{page}/blocks/{block}/box-files/{upload}', [PageController::class, 'removeBoxFile'])->whereNumber('upload')->name('admin.pages.block.boxes.files.remove');
             Route::post('/admin/pages/{page}/blocks/{block}/sections', [PageController::class, 'addSection'])->name('admin.pages.block.sections.add');
             Route::delete('/admin/pages/{page}/blocks/{block}/sections/{id}', [PageController::class, 'removeSection'])->where('id', 'sec_[a-z0-9]+')->name('admin.pages.block.sections.remove');

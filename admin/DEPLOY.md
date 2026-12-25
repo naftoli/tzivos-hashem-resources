@@ -294,3 +294,12 @@ A new admin level, **Rally manager** (saved as `rally_manager`), for people who 
 It is only ever set by hand: no Mashpia role can be mapped to it, and a Mashpia sign-in does not change it. They have no account page, so an HQ admin sets or changes their password on User roles (**Edit**). The public Resources site is not rebuilt, and it does not use this level: there, the person keeps the level of their Mashpia role.
 
 To take the update back out, first give every Rally manager another level. The older code does not know this one and turns them away at sign-in.
+
+## 17. File type and who can see it, for files in a page's box
+
+When staff add a file inside a box (Site pages › open the box › **Inside this box**), the form now has the same **File type** and **Who can see it** as Upload files. Each file already in the box shows both, and **Edit** changes them there. The change counts on the Resources site right away.
+
+1. Update the checkout. **No migration is needed for this:** nothing stored changes, so files added before this update stay "Feature" and open to everyone until someone edits them.
+2. In `admin/`, run `php artisan route:cache` and `php artisan view:cache`. Don't skip `route:cache`: with the old saved routes the box screen does not open once a box has a file in it.
+
+A new file in a box now starts with only HQ admin checked, the same as on Upload files. Before, every level could see it. The public Resources site is not rebuilt.

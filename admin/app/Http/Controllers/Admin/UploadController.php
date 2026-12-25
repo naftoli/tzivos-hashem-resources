@@ -272,7 +272,7 @@ class UploadController extends Controller
     }
 
     /** Turn the form's "Who can see it" section into permission rows (one per level that can see it) */
-    private function permissionRows(Request $request): array
+    public function permissionRows(Request $request): array
     {
         $in = (array) $request->input('perm', []);
         $rows = [];

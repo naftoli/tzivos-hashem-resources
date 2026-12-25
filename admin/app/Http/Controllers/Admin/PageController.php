@@ -139,7 +139,8 @@ class PageController extends Controller
             'isBox' => Boxes::isKey($block->block_key),
             'boxLinks' => Boxes::editorLinks($block),
             'boxTrail' => Boxes::trail($block),
-            'boxFiles' => Boxes::isKey($block->block_key) ? Boxes::files($block->html) : [],
+            'boxFiles' => Boxes::isKey($block->block_key) ? $this->boxFiles($block) : [],
+            'perms' => app(UploadController::class)->formDefaults(null),   // a new file in a box: who can see it
             'boxNotes' => Boxes::isKey($block->block_key) ? Boxes::notes($block->html) : '',
             'boxUploads' => Boxes::isKey($block->block_key) ? $this->boxUploads($block) : [],
             'boxAddUrl' => route('admin.pages.block.boxes.add', [$page, $block]),
@@ -544,7 +545,10 @@ class PageController extends Controller
         return $this->store($request, $page, $block, $html, false, 'Notes saved.');
     }
 
-    /** Upload a file, or attach one already on the site, with a title and a line under it. */
+    /**
+     * Upload a file, or attach one already on the site, with a title and a line under it.
+     * A new file gets the file type and "Who can see it" from the form. One already on the site keeps its own.
+     */
     public function addBoxFile(Request $request, Page $page, PageBlock $block)
     {
         abort_unless($block->page_id === $page->id && Boxes::isKey($block->block_key), 404);
@@ -554,7 +558,7 @@ class PageController extends Controller
             'upload' => ['nullable', 'integer'],
             'file' => ['nullable', 'file', 'max:'.UploadFiles::MAX_KB],
             'base' => ['required', 'string'],
-        ]);
+        ] + ($request->file('file') ? ['file_type' => UploadFiles::fileType()] : []), UploadFiles::fileTypeMessages());
         if ($stale = $this->stale($block, $data['base'], 'boxes')) {
             return $stale;
         }
@@ -573,11 +577,12 @@ class PageController extends Controller
                 return back()->withErrors(['upload' => 'That file is not on the site.'])->withInput();
             }
         }
+        $rows = $upload ? app(UploadController::class)->permissionRows($request) : [];
         $stored = $existing;
         try {
-            $html = DB::transaction(function () use ($request, $block, $upload, $stored, $data) {
+            $html = DB::transaction(function () use ($request, $block, $upload, $stored, $data, $rows) {
                 if ($upload) {
-                    $stored = UploadFiles::keepOnBlock($upload, $block, $request->user(), UploadFiles::everyone(), 'feature');
+                    $stored = UploadFiles::keepOnBlock($upload, $block, $request->user(), $rows, $data['file_type']);
                 }
                 $name = pathinfo($stored->original_name, PATHINFO_FILENAME) ?: $stored->original_name;
                 $title = HtmlGrid::clean((string) ($data['title'] ?? ''), 120);
@@ -590,6 +595,25 @@ class PageController extends Controller
         }
 
         return $this->store($request, $page, $block, $html, false, 'File added.');
+    }
+
+    /** Change the file type and who can see a file that is already in this box. The card's words stay as they are. */
+    public function updateBoxFile(Request $request, Page $page, PageBlock $block, int $upload)
+    {
+        abort_unless($block->page_id === $page->id && Boxes::isKey($block->block_key), 404);
+        abort_unless(in_array($upload, array_column(Boxes::files($block->html), 'id'), true), 404);
+        $file = Upload::query()->where('site_id', $block->site_id)->findOrFail($upload);
+        // Older uploads have no type yet: they may stay "Not set" until someone picks one
+        $request->validate(['file_type' => UploadFiles::fileType($file->file_type !== null)], UploadFiles::fileTypeMessages());
+        $rows = app(UploadController::class)->permissionRows($request);
+
+        DB::transaction(function () use ($request, $file, $rows) {
+            $file->update(['file_type' => $request->input('file_type') ?: null]);
+            $file->permissions()->delete();
+            $file->permissions()->createMany($rows);
+        });
+
+        return redirect()->route('admin.pages.block', [$page, $block])->with('status', "Saved {$file->original_name}.");
     }
 
     public function removeBoxFile(Request $request, Page $page, PageBlock $block, int $upload)
@@ -628,6 +652,26 @@ class PageController extends Controller
         }
 
         return redirect()->route('admin.pages.block', [$page, $block] + ($code ? ['code' => 1] : []))->with('status', $msg);
+    }
+
+    /**
+     * The files in this box, each with its upload (null when it was deleted) and the values for its "Who can see it" form.
+     *
+     * @return list<array{id:int, title:string, description:string, upload:?Upload, perms:array<string, mixed>}>
+     */
+    private function boxFiles(PageBlock $block): array
+    {
+        $files = Boxes::files($block->html);
+        $uploads = Upload::with(['permissions', 'pageBlock.page'])
+            ->where('site_id', $block->site_id)
+            ->whereKey(array_column($files, 'id'))
+            ->get()->keyBy('id');
+
+        return array_map(function (array $file) use ($uploads) {
+            $upload = $uploads->get($file['id']);
+
+            return $file + ['upload' => $upload, 'perms' => $upload ? app(UploadController::class)->formDefaults($upload) : []];
+        }, $files);
     }
 
     /** @return Collection<int, Upload> */
