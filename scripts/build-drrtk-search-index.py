@@ -474,7 +474,8 @@ def add_drop_cap(lines: list[Line], glyphs: list[Glyph], yiddish: bool, words: C
         whole = (cap + word).lower()
         # The page has no space after a one-letter word set as a drop cap.
         alone = cap.lower() in ("a", "אַ") and not words[whole] and words[word]
-        rest = first.text.lstrip() if cap.endswith("'") else first.text
+        # מ'האָט is one word; the space after the apostrophe is there for the drop cap.
+        rest = first.text.replace("' ", "'", 1) if cap == "מ" and first.text.startswith("' ") else first.text
         first.text = cap + (" " if alone else "") + rest
         first.cap = "first"
         for l in beside[1:]:
