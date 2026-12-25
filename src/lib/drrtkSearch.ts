@@ -3,6 +3,7 @@
  * The passages come from the PDFs: `scripts/build-drrtk-search-index.py` writes `src/data/drrtkSearchIndex.json`.
  */
 import { sichosPdfHref } from './sichosPdf.ts';
+import { foldText, indexOfWords } from './wholeWords.ts';
 
 export type BookLang = 'yi' | 'en';
 
@@ -51,42 +52,6 @@ export interface TextPart {
 
 export const MIN_QUERY_LETTERS = 2;
 
-const LIGATURES: Record<string, string> = { װ: 'וו', ױ: 'וי', ײ: 'יי' };
-const FOLDED: string[] = [];
-
-/** Vowel points and quotes are left out, other punctuation is a space, capitals are small letters. */
-function foldChar(char: string): string {
-  let out = '';
-  for (const c of char.normalize('NFKD')) {
-    if (/[\p{M}\p{Cf}"'`´“”„‟‘’‚‛׳״]/u.test(c)) continue;
-    out += /[\p{L}\p{N}]/u.test(c) ? (LIGATURES[c] ?? c.toLowerCase()) : ' ';
-  }
-  return out.trim() || (out ? ' ' : '');
-}
-
-/** The text as it is compared. `map` gets, for every letter of the result, where it is in the text. */
-export function foldText(text: string, map?: number[]): string {
-  let out = '';
-  let space = -1;
-  for (let i = 0; i < text.length; i += 1) {
-    const code = text.charCodeAt(i);
-    const folded = (FOLDED[code] ??= foldChar(text[i]));
-    if (!folded) continue;
-    if (folded === ' ') {
-      if (out && space < 0) space = i;
-      continue;
-    }
-    if (space >= 0) {
-      out += ' ';
-      map?.push(space);
-      space = -1;
-    }
-    out += folded;
-    if (map) for (let j = 0; j < folded.length; j += 1) map.push(i);
-  }
-  return out;
-}
-
 /** The volume and language of a file. The file names are those of the two sets of PDFs. */
 function bookOf(file: string): { lang: BookLang; volume: number } {
   return { lang: file.startsWith('DRRTK') ? 'yi' : 'en', volume: Number(/vol\.? (\d+)/.exec(file)?.[1]) };
@@ -113,19 +78,19 @@ function toHit(passage: Passage, terms: string[]): SearchHit {
   if (passage.breaks.length) {
     const map: number[] = [];
     const folded = foldText(passage.text, map);
-    const first = map[Math.min(...terms.map((term) => folded.indexOf(term)))];
+    const first = map[Math.min(...terms.map((term) => indexOfWords(folded, term)))];
     const last = passage.breaks.filter(([offset]) => offset <= first).pop();
     if (last) return { passage, page: last[1], sheet: last[2] };
   }
   return { passage, page: passage.page, sheet: passage.sheet };
 }
 
-/** Passages with the phrase, in the order of the books. Part of a word is enough. */
+/** Passages with the phrase, in the order of the books. Only whole words count. */
 export function searchPassages(passages: Passage[], query: string): SearchResult {
   const phrase = foldText(query);
   if (phrase.replace(/ /g, '').length < MIN_QUERY_LETTERS) return { terms: [], asPhrase: true, hits: [] };
   const found = (terms: string[]) =>
-    passages.filter((p) => terms.every((term) => p.folded.includes(term))).map((p) => toHit(p, terms));
+    passages.filter((p) => terms.every((term) => indexOfWords(p.folded, term) >= 0)).map((p) => toHit(p, terms));
 
   const hits = found([phrase]);
   const words = [...new Set(phrase.split(' '))].filter((word) => word.length >= MIN_QUERY_LETTERS);
@@ -139,7 +104,7 @@ export function markMatches(text: string, terms: string[]): TextPart[] {
   const folded = foldText(text, map);
   const marked = new Array<boolean>(text.length).fill(false);
   for (const term of terms) {
-    for (let at = folded.indexOf(term); term && at >= 0; at = folded.indexOf(term, at + term.length)) {
+    for (let at = indexOfWords(folded, term); at >= 0; at = indexOfWords(folded, term, at + term.length)) {
       let end = map[at + term.length - 1] + 1;
       while (end < text.length && /\p{M}/u.test(text[end])) end += 1;
       marked.fill(true, map[at], end);
