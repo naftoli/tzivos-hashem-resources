@@ -31,3 +31,10 @@ RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond "%{DOCUMENT_ROOT}/resources/site/dist/$1" -f [OR]
 RewriteCond "%{DOCUMENT_ROOT}/public/resources/site/dist/$1" -f
 RewriteRule ^(.+)$ dist/$1 [L]
+
+# The search index of Der Rebbe Ret Tzu Kinder is 5 MB of text, and 1.3 MB compressed.
+<IfModule mod_filter.c>
+  <IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE application/json
+  </IfModule>
+</IfModule>

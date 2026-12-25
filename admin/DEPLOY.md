@@ -251,3 +251,9 @@ In `admin/`, run `php artisan migrate --force`. It takes the five rows above the
 ## 12. Hiskashrus categories
 
 On the admin, run `php artisan migrate --force`. If the Hiskashrus page is stored there, that copy is what the site shows, so without this step the new categories do not appear. It moves the cards already on the page into Sicha - Parsha and adds Sicha - Yom Tov. No card is removed, and the Yom Tov page is not changed. Then rebuild the public site (`npm run build`) and copy the new `dist/` folder. Until the new `dist/` is there, a Yom Tov card opens the Yom Tov page on its first tab.
+
+## 13. Search on Der Rebbe Ret Tzu Kinder
+
+Nothing to run on the admin. Update the checkout, including the `.htaccess` in the top folder (it now sends JSON compressed). Rebuild the public site and copy the new `dist/` folder as in section 10, step 4. The search text is one file in it, `assets/build/drrtkSearchIndex-….json`, so copy all of `assets/build/`.
+
+The search finds the text of the PDFs as they were when `src/data/drrtkSearchIndex.json` was made. After adding or replacing a `DRRTK` or `TRSTC` PDF in `public/sichos/`, run `pip install -r scripts/requirements-drrtk-search.txt` once, then `npm run build:drrtk-search`, commit the new JSON file, and rebuild.
