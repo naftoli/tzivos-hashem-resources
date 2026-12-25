@@ -21,8 +21,8 @@ class RoleController extends Controller
     {
         return view('admin.roles', [
             'users' => User::query()->onAdminSite()->orderBy('name')->orderBy('email')->get(),
-            'roles' => User::ROLES,
-            'createRoles' => array_intersect_key(User::ROLES, array_flip(User::ADMIN_SITE_ROLES)),
+            'roles' => User::assignableRoles(),
+            'createRoles' => User::adminSiteRoles(),
         ]);
     }
 
@@ -52,7 +52,7 @@ class RoleController extends Controller
     public function update(Request $request, User $user)
     {
         $data = $request->validate([
-            'role' => ['required', Rule::in(array_keys(User::ROLES))],
+            'role' => ['required', Rule::in(array_keys(User::assignableRoles()))],
         ]);
         if ($stop = $this->levelStop($request->user(), $user, $data['role'])) {
             return $stop;
@@ -79,7 +79,7 @@ class RoleController extends Controller
             return back()->withErrors(['role' => "Nothing was changed: only {$user->email} or the Owner who made them an Owner can edit this Owner account."]);
         }
         $data = $request->validate(UserProfile::rules(false) + [
-            'role' => ['nullable', Rule::in(array_keys(User::ROLES))],
+            'role' => ['nullable', Rule::in(array_keys(User::assignableRoles()))],
         ]);
         $person = UserProfile::attributes($data);
         if ($person['email'] !== strtolower($user->email)) {

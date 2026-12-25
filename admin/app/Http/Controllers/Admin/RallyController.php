@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Throwable;
 
-/** HQ admin: Rally of the Week, unused and used rallies, and each teacher's progress. */
+/** HQ admin and Rally manager: Rally of the Week, unused and used rallies, and each teacher's progress. */
 class RallyController extends Controller
 {
     private const LEARNER_TABS = [

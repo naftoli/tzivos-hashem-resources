@@ -220,7 +220,7 @@ Do these after the steps in section 6:
    `jbig2.wasm` is missing. After the copy, open
    `https://tzivoshashem.com/resources/site/dist/assets/build/pdfjs/jbig2.wasm`
    (or `.../dist/pdfjs/jbig2.wasm`) and confirm it downloads instead of giving 404.
-5. An HQ admin opens **Rallies**, picks one unused rally as the Rally of the Week, and can review each person's Learned / This week / Missed / Not scheduled yet progress. Everyone then sees that one rally on the homepage, including a signed-out visitor. Opening **Rallies** also flattens the old grouped weeks if `php artisan migrate --force` has not run yet, so that screen does not give a 500.
+5. An HQ admin or a Rally manager (section 16) opens **Rallies**, picks one unused rally as the Rally of the Week, and can review each person's Learned / This week / Missed / Not scheduled yet progress. Everyone then sees that one rally on the homepage, including a signed-out visitor. Opening **Rallies** also flattens the old grouped weeks if `php artisan migrate --force` has not run yet, so that screen does not give a 500.
 
 ## 8. Empty Yoma Depagra cards, file previews, and Date / Campaign sharing
 
@@ -282,3 +282,15 @@ The Parshafier 1 (38 issues) and The Parshafier 2 (40 issues) are the first two 
    It downloads each PDF from the Dropbox link in the team's spreadsheet and saves it under the exact name the site links to (`scripts/parshafier-pdfs.json` has the list). It skips the ones already there, never touches any other file, and lists a file that has another size instead of replacing it. `--check` downloads nothing; it should end with `78 already there` and `0 to look at`. If the server cannot run Node, run the script on another computer with an empty folder and upload the 78 files into `hisk/` without renaming them.
 3. In `admin/`, run `php artisan migrate --force`. It adds the two cards at the start of Sicha - Parsha on the stored Hiskashrus page, and adds the two series pages and the 78 issues. Everything staff changed on Hiskashrus stays as it is. **Do this after step 1:** the old `dist/` does not know these pages, so a card would open "Page not found".
 4. Open Campaign › Hiskashrus › The Parshafier 1, open an issue, and click **Print PDF**.
+
+## 16. Rally manager level
+
+A new admin level, **Rally manager** (saved as `rally_manager`), for people who only handle rallies. They sign in, land on **Rallies**, and can use that screen, **Teacher progress**, each teacher's page, and **Sign out**. Every other admin address answers 403, and nothing else is in their menu.
+
+1. Update the checkout. **No migration is needed for this:** `users.role` is plain text, so it already accepts the new level, and nobody's level changes. Running `php artisan migrate --force` as on every update is safe.
+2. In `admin/`, run `php artisan config:cache`, `php artisan route:cache` and `php artisan view:cache`. Don't skip `route:cache`: with the old saved routes a Rally manager cannot open Rallies.
+3. An HQ admin opens **User roles** and picks **Rally manager** when creating an account, or in **Change role** for someone already listed. For someone who only uses the Resources site, change the level on **Resources logins**.
+
+It is only ever set by hand: no Mashpia role can be mapped to it, and a Mashpia sign-in does not change it. They have no account page, so an HQ admin sets or changes their password on User roles (**Edit**). The public Resources site is not rebuilt, and it does not use this level: there, the person keeps the level of their Mashpia role.
+
+To take the update back out, first give every Rally manager another level. The older code does not know this one and turns them away at sign-in.

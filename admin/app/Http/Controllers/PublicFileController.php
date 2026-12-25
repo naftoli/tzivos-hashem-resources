@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\LimitRallyManager;
 use App\Models\Upload;
 use App\Services\FileGrant;
 use Illuminate\Http\Request;
@@ -63,6 +64,9 @@ class PublicFileController extends Controller
             return redirect()->guest(route('login'));
         }
         $user = $request->user();
+        if ($user->isRallyManager()) {
+            return response()->view('errors.access-denied', ['message' => LimitRallyManager::MESSAGE], 403);
+        }
         if (! $upload->isApproved()) {
             $mayPreview = $user->isHQAdmin() || (int) $upload->uploaded_by === (int) $user->id;
             if (! $mayPreview) {
