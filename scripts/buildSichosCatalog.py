@@ -176,6 +176,13 @@ def page_print_names(html: str) -> list[str]:
     return names
 
 
+# Rows the sheet has wrong, checked against the PDFs and approved: (feature, spread, cell) -> (spread, cell).
+FEATURE_CORRECTIONS = {
+    ("Parshafier 1", "503 Noach", "Y370"): ("503 Noach", "Y369"),
+    ("Parshafier 2", "06 573 Behar", "Y440"): ("06 574 Bechukosai", "Y440"),
+}
+
+
 def series_ok(feature: str, page_id: str, html: str) -> bool:
     if feature == "Orders From Our General":
         return page_id.endswith("orders")
@@ -183,6 +190,10 @@ def series_ok(feature: str, page_id: str, html: str) -> bool:
         return page_id.startswith("hk20")
     if feature == "Parsha Podcast 2":
         return page_id.startswith("hk30")
+    if feature == "Parshafier 1":
+        return page_id.startswith("hk906")
+    if feature == "Parshafier 2":
+        return page_id.startswith("hk1006")
     if feature == "Yom Tov Living":
         return page_id.startswith("yt") and "Yom Tov Seasons" in html
     if feature == "Fly With Me":
@@ -221,6 +232,17 @@ def match_page(feature: str, spread: str, file_name: str, pages: dict[str, str])
     if feature == "Orders From Our General" and issue:
         # The admin makes i682orders when Hachayol #682 is added, so the page need not be in src/data yet.
         return f"i{int(issue)}orders"
+
+    if feature.startswith("Parshafier"):
+        # An issue has one Parshafier, and the sheet spells the parshiyos differently from the printed name.
+        return next(
+            (
+                pid
+                for pid, html in pages.items()
+                if series_ok(feature, pid, html) and any(issue in tokens(p) for p in page_print_names(html))
+            ),
+            None,
+        )
 
     hits = []
     for pid, html in pages.items():
@@ -371,6 +393,9 @@ def build_features(feature_rows: list[list[str]], catalog: dict, pages: dict[str
         cell = (row[3] if len(row) > 3 else "").strip()
         if not feature:
             continue
+        if (feature, spread, cell) in FEATURE_CORRECTIONS:
+            spread, cell = FEATURE_CORRECTIONS[(feature, spread, cell)]
+            file_name = f"{spread}.pdf"
         ids = [i.upper() for i in parse_ids(cell)]
         y_ids = []
         for i in ids:
