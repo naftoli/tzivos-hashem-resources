@@ -40,10 +40,15 @@ class SiteViewerResolver
         $name = trim((string) $request->header('X-Resources-Name'));
         $user = User::whereRaw('lower(email) = ?', [$email])->first();
         if ($user) {
-            // A saved account wins, including a role an HQ admin set by hand.
+            // A saved account wins, including a role an HQ admin set by hand. An admin-only role is not a level
+            // on the Resources site, so that person keeps the level of their Mashpia role there.
+            $role = array_key_exists($user->role, User::ADMIN_ONLY_ROLES)
+                ? ($this->roles->resolve($mashpiaRole !== '' ? $mashpiaRole : $user->mashpia_role)['admin_role'] ?: MashpiaRoleMapper::UNKNOWN_LEVEL)
+                : $user->role;
+
             return new SiteViewer(
                 $email,
-                $user->role,
+                $role,
                 $user->id,
                 $mashpiaRole !== '' ? $mashpiaRole : $user->mashpia_role,
                 $name !== '' ? $name : $user->name,

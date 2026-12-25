@@ -23,7 +23,12 @@
     $siteNow ??= \App\Support\CurrentSite::get();
     $showSwitcher = $u->canEditPages() || $u->canUpload();
     $nav = [];
-    $nav['General'][] = ['Dashboard', route('dashboard'), 'dashboard', $is('dashboard')];
+    if ($u->isRallyManager()) {
+        $nav['Rallies'][] = ['Rallies', route('admin.rallies'), 'rallies', $is('admin.rallies')];
+        $nav['Rallies'][] = ['Teacher progress', route('admin.rallies.progress'), 'stats', $is('admin.rallies.progress', 'admin.rallies.learner')];
+    } else {
+        $nav['General'][] = ['Dashboard', route('dashboard'), 'dashboard', $is('dashboard')];
+    }
     if ($u->canEditPages()) {
         $nav['Content'][] = ['Site pages', route('admin.pages'), 'pages', $is('admin.pages*', 'admin.biur-tefillah*')];
         $nav['Content'][] = ['Languages', route('admin.languages'), 'languages', $is('admin.languages*')];
@@ -286,11 +291,17 @@
             <div class="spacer"></div>
         @endif
         <div class="me-wrap">
+            @if ($u->isRallyManager())
+            <span class="me" tabindex="0"><span class="me-name">Hi, <b>{{ $u->name }}</b></span><span class="avatar">{{ mb_substr($u->name ?: $u->email, 0, 1) }}</span></span>
+            @else
             <a class="me @if (request()->routeIs('account') || request()->routeIs('account.password')) on @endif" href="{{ route('account') }}" title="My dashboard"><span class="me-name">Hi, <b>{{ $u->name }}</b></span><span class="avatar">{{ mb_substr($u->name ?: $u->email, 0, 1) }}</span></a>
+            @endif
             <div class="me-menu">
                 <div class="me-menu-inner">
+                    @unless ($u->isRallyManager())
                     <a href="{{ route('account') }}">My dashboard</a>
                     <a href="{{ route('account.password') }}">Change password</a>
+                    @endunless
                     <form method="POST" action="{{ route('logout') }}">@csrf<button type="submit">Sign out</button></form>
                 </div>
             </div>

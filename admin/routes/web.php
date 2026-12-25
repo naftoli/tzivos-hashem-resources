@@ -89,7 +89,10 @@ Route::middleware('auth')->group(function () {
             Route::put('/admin/files/visibility', [FileVisibilityController::class, 'update'])->name('admin.files.visibility.update');
             Route::get('/admin/stats', [StatsController::class, 'index'])->name('admin.stats');
             Route::get('/admin/stats.csv', [StatsController::class, 'csv'])->name('admin.stats.csv');
-            // Rally of the Week, the rally list, and each teacher's checks. HQ admin only.
+        });
+
+        // Rally of the Week, the rally list, and each teacher's checks
+        Route::middleware('role:hq_admin,rally_manager')->group(function () {
             Route::get('/admin/rallies', [RallyController::class, 'index'])->name('admin.rallies');
             Route::get('/admin/rallies/progress', [RallyController::class, 'progress'])->name('admin.rallies.progress');
             Route::get('/admin/rallies/progress/{learner}', [RallyController::class, 'learner'])->whereNumber('learner')->name('admin.rallies.learner');
