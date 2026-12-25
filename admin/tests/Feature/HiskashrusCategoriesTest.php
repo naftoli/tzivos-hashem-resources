@@ -78,7 +78,7 @@ class HiskashrusCategoriesTest extends TestCase
         $html = $this->sitePage();
         $names = array_column(Campaigns::subs($html), 'name');
 
-        foreach (['Orders from our General', 'The Parsha Podcast 1', 'The Parsha Podcast 2'] as $name) {
+        foreach (['Orders from our General', 'The Parshafier 1', 'The Parsha Podcast 1', 'The Parshafier 2', 'The Parsha Podcast 2'] as $name) {
             $this->assertStringContainsString(HiskashrusCategories::PARSHA, $html);
             $html = Campaigns::removeSub($html, array_search($name, array_column(Campaigns::subs($html), 'name'), true));
             $names = array_values(array_diff($names, [$name]));

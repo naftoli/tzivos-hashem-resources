@@ -119,7 +119,7 @@ for (const { pageId } of SICHOS_CATALOG.sichos) {
     assert.doesNotMatch(feature.title + feature.context, /\b[YE]\d{3}\b|[<>]|&\w+;/);
   }
 }
-assert.deepEqual(featuresOfSicha('sichos-y377').map((f) => f.id), ['i669orders', 'hk206589chayeisara', 'hk306629chayeisara']);
+assert.deepEqual(featuresOfSicha('sichos-y377').map((f) => f.id), ['i669orders', 'hk206589chayeisara', 'hk306629chayeisara', 'hk906427chayeisara']);
 assert.deepEqual(featuresOfSicha('sichos-y001'), []);
 assert.deepEqual(laterFeatureIds('sichos-y410'), ['i682orders']);
 assert.deepEqual(laterFeatureIds('sichos-y377'), []);
