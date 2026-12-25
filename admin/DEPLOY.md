@@ -266,3 +266,19 @@ Fly With Me, Living with the Yom Tov, Sender's Adventures, and Esty's Entries ha
 2. In `admin/`, run `php artisan migrate --force`. It points the four cards at the new pages and copies the stored Yom Tov issues, with the changes staff made to them and any file that was hidden or limited to some levels. A card staff renamed keeps its name, and one staff removed stays off. It can be repeated safely.
 
 After that, a change to the text or the file settings of an issue counts only for the page it was made on, so make it on both when both should have it. An uploaded file that is limited on either page does not open from the other. Files uploaded to a Yom Tov issue also show on its Hiskashrus copy. Pictures and PDFs are not stored twice.
+
+## 15. The Parshafier 1 and 2 on Hiskashrus
+
+The Parshafier 1 (38 issues) and The Parshafier 2 (40 issues) are the first two cards under Sicha - Parsha. Their pages and pictures are in git. **Their 78 Print PDFs are not (391 MB):** they go into the server's `hisk/` folder, next to the Hiskashrus PDFs that are already there. Do these in this order. They can be repeated safely.
+
+1. Update the checkout, run `npm ci && npm run build`, and copy the new `dist/` folder as in section 10, step 4. Copy the new files over the old ones without deleting: if `hisk/` is inside `dist/` on the server, it must stay.
+2. Put the PDFs in `hisk/`. In the top folder of the checkout, with Node 18 or newer, give the script the folder that already has the other Hiskashrus PDFs (such as `06 578 Shoftim.pdf`):
+
+   ```
+   node scripts/download-parshafier-pdfs.mjs /path/to/site/hisk
+   node scripts/download-parshafier-pdfs.mjs /path/to/site/hisk --check
+   ```
+
+   It downloads each PDF from the Dropbox link in the team's spreadsheet and saves it under the exact name the site links to (`scripts/parshafier-pdfs.json` has the list). It skips the ones already there, never touches any other file, and lists a file that has another size instead of replacing it. `--check` downloads nothing; it should end with `78 already there` and `0 to look at`. If the server cannot run Node, run the script on another computer with an empty folder and upload the 78 files into `hisk/` without renaming them.
+3. In `admin/`, run `php artisan migrate --force`. It adds the two cards at the start of Sicha - Parsha on the stored Hiskashrus page, and adds the two series pages and the 78 issues. Everything staff changed on Hiskashrus stays as it is. **Do this after step 1:** the old `dist/` does not know these pages, so a card would open "Page not found".
+4. Open Campaign › Hiskashrus › The Parshafier 1, open an issue, and click **Print PDF**.

@@ -83,12 +83,12 @@ class HiskashrusCategories
         return [$html, ''];
     }
 
-    private static function category(string $name, string $cards): string
+    public static function category(string $name, string $cards): string
     {
         return self::heading($name).'<div class="subgrid">'.$cards.'</div>';
     }
 
-    private static function heading(string $name): string
+    public static function heading(string $name): string
     {
         return '<div class="sh mt">'.$name.'</div>';
     }
