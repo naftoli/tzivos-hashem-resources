@@ -1,29 +1,5 @@
-{{-- Shared by "Upload" and "Edit": page on the site, and who can see the file. Needs $perms; $upload when editing. --}}
-@php
-    $roleNames = \App\Models\User::ROLES;
-    $old = old('perm');
-    $val = function ($role, ...$path) use ($perms, $old) {
-        $v = $old !== null ? ($old[$role] ?? []) : $perms[$role];
-        foreach ($path as $p) { $v = is_array($v) ? ($v[$p] ?? null) : null; }
-        return $v;
-    };
-    $isOn = fn ($role) => $role === 'hq_admin' || ($old !== null ? ! empty($old[$role]['on']) : $perms[$role]['on']);
-@endphp
-
-<div class="field">
-    <label for="file_type">File type</label>
-    @php $curType = old('file_type', $upload->file_type ?? ''); @endphp
-    <select id="file_type" name="file_type" style="width:320px;max-width:100%" @if (! $upload || $upload->file_type !== null) required @endif>
-        @if (! $upload)
-            <option value="" disabled @selected($curType === '')>Choose a type…</option>
-        @elseif ($upload->file_type === null)
-            <option value="" @selected($curType === '')>Not set</option>
-        @endif
-        @foreach (\App\Models\Upload::TYPES as $t => $tLabel)
-            <option value="{{ $t }}" @selected($curType === $t)>{{ $tLabel }}</option>
-        @endforeach
-    </select>
-</div>
+{{-- Shared by "Upload" and "Edit": file type, page on the site, and who can see the file. Needs $perms; $upload when editing. --}}
+@include('admin.uploads._type')
 
 <div class="field">
     <label for="page_url">Page on the site (paste its web address)</label>
@@ -36,76 +12,7 @@
     <div class="hint">Open the page on the Resources site, copy the address from the top of the browser and paste it here. Or press <b>Open site</b> and click the spot where the file goes.</div>
 </div>
 
-<div class="field">
-    <label>Who can see it</label>
-    <div class="acc">
-        <div class="sched" data-sched>
-            <div class="sched-tools">
-                <span class="acc-l">Each role</span>
-                <button type="button" class="sched-apply" data-apply>Apply to all roles</button>
-            </div>
-            @php $blank = \App\Support\DateWindow::fields(null, 'secular'); @endphp
-            <div class="sched-source" data-apply-source>
-                <span class="sched-check"></span>
-                <span class="sched-role">Same dates</span>
-                @foreach (['start' => 'From', 'end' => 'Until'] as $which => $wLabel)
-                    @include('admin.files._when', [
-                        'which' => $which,
-                        'label' => $wLabel,
-                        'fields' => $blank,
-                        'secularType' => 'date',
-                        'timeAlways' => true,
-                        'names' => [
-                            'kind' => 'apply['.$which.'][kind]',
-                            'at' => 'apply['.$which.'][date]',
-                            'hd' => 'apply['.$which.'][hd]',
-                            'hm' => 'apply['.$which.'][hm]',
-                            'hy' => 'apply['.$which.'][hy]',
-                            'time' => 'apply['.$which.'][time]',
-                        ],
-                    ])
-                @endforeach
-            </div>
-            @foreach ($roleNames as $role => $label)
-                <div class="perm sched-row @if ($isOn($role)) on @endif" data-role="{{ $role }}" data-role-row>
-                    <label class="sched-check">
-                        <input type="checkbox" name="perm[{{ $role }}][on]" value="1" @checked($isOn($role)) @disabled($role === 'hq_admin') aria-label="{{ $label }}">
-                        @if ($role === 'hq_admin')<input type="hidden" name="perm[{{ $role }}][on]" value="1">@endif
-                    </label>
-                    <span class="sched-role">{{ $label }}@if ($role === 'hq_admin')<span class="sched-note">Leave the dates empty to see it at any time</span>@endif</span>
-                    <div class="perm-when">
-                        @foreach (['start' => 'From', 'end' => 'Until'] as $which => $wLabel)
-                            @include('admin.files._when', [
-                                'which' => $which,
-                                'label' => $wLabel,
-                                'secularType' => 'date',
-                                'timeAlways' => true,
-                                'fields' => [
-                                    'kind' => $val($role, $which, 'kind') ?: 'secular',
-                                    'date' => $val($role, $which, 'date') ?? '',
-                                    'secular' => '',
-                                    'time' => $val($role, $which, 'time') ?? '',
-                                    'hd' => $val($role, $which, 'hd'),
-                                    'hm' => $val($role, $which, 'hm'),
-                                    'hy' => $val($role, $which, 'hy'),
-                                ],
-                                'names' => [
-                                    'kind' => 'perm['.$role.']['.$which.'][kind]',
-                                    'at' => 'perm['.$role.']['.$which.'][date]',
-                                    'hd' => 'perm['.$role.']['.$which.'][hd]',
-                                    'hm' => 'perm['.$role.']['.$which.'][hm]',
-                                    'hy' => 'perm['.$role.']['.$which.'][hy]',
-                                    'time' => 'perm['.$role.']['.$which.'][time]',
-                                ],
-                            ])
-                        @endforeach
-                    </div>
-                </div>
-            @endforeach
-        </div>
-        <div class="hint">Roles that aren't checked can't see the file. A checked role with no dates can see it at any time. Each role can have its own From and Until.</div>
-    </div>
-</div>
+@include('admin.uploads._access')
 
 {{-- "Open site": browse the site's pages and click where the file goes --}}
 <div class="picker" id="picker" hidden>
@@ -124,14 +31,9 @@
 
 @push('head')
 <style>
-    .hint { color: #b5b5c3; font-size: 12px; margin-top: 6px; }
     .url-check { margin-top: 6px; font-weight: 500; font-size: 12.5px; min-height: 18px; }
     .url-check.good { color: #1bc5bd; }
     .url-check.bad { color: #f64e60; }
-    @include('admin.files._access_css')
-    .perm-when { display: contents; }
-    .perm:not(.on) .perm-when { display: none; }
-    .sched-row.perm { border-top: 1px solid #f3f4f7; }
     .picker { position: fixed; inset: 0; z-index: 200; background: rgba(30, 30, 45, .55); display: flex; padding: 28px; }
     .picker[hidden] { display: none; }
     .picker-box { background: #fff; border-radius: 10px; flex: 1; display: flex; flex-direction: column; overflow: hidden; }
@@ -161,15 +63,6 @@
     }
     urlIn.addEventListener('input', () => { blockIn.value = ''; clearTimeout(timer); timer = setTimeout(check, 300); });
     check();
-
-    // --- who can see it: hide a role's dates until it is checked ---
-    document.querySelectorAll('.perm').forEach(row => {
-        const box = row.querySelector('input[type=checkbox]');
-        if (!box || box.disabled) return;
-        const show = () => row.classList.toggle('on', box.checked);
-        box.addEventListener('change', show);
-        show();
-    });
 
     // --- "Open site" picker: shows the site's pages from this admin, buttons go to other pages ---
     const picker = document.getElementById('picker'), frame = document.getElementById('pickFrame');
