@@ -58,7 +58,7 @@ class Rally extends Model
     public function makeCurrent(): void
     {
         DB::transaction(function () {
-            static::query()->where('is_current', true)->update(['is_current' => false]);
+            static::query()->where('is_current', true)->whereKeyNot($this->getKey())->update(['is_current' => false]);
             $this->is_current = true;
             if ($this->used_at === null) {
                 $this->used_at = now();
