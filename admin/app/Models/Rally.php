@@ -7,6 +7,7 @@ use App\Support\RallyProgress;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 #[Fillable([
@@ -34,6 +35,17 @@ class Rally extends Model
         return RallyProgress::scheduled($this);
     }
 
+    /** Waiting for its date. goes_live_on is a plain Y-m-d date in the admin time zone. */
+    public function upcoming(): bool
+    {
+        return $this->goes_live_on !== null;
+    }
+
+    public function goesLiveLabel(): string
+    {
+        return $this->goes_live_on === null ? '' : Carbon::parse($this->goes_live_on)->format('D, j M Y');
+    }
+
     public function dateLabel(): string
     {
         return trim($this->hebrew_date.' '.$this->hebrew_year);
@@ -54,14 +66,16 @@ class Rally extends Model
     /**
      * Pick this unused rally as Rally of the Week.
      * It moves to the used archive. The previous current rally stays used.
+     * If it was scheduled for a later date, that date is dropped. $since is when a scheduled rally's date started.
      */
-    public function makeCurrent(): void
+    public function makeCurrent(?Carbon $since = null): void
     {
-        DB::transaction(function () {
+        DB::transaction(function () use ($since) {
             static::query()->where('is_current', true)->whereKeyNot($this->getKey())->update(['is_current' => false]);
             $this->is_current = true;
+            $this->goes_live_on = null;
             if ($this->used_at === null) {
-                $this->used_at = now();
+                $this->used_at = $since ?? now();
                 $this->used_week = ((int) static::query()->max('used_week')) + 1;
             }
             $this->save();

@@ -303,3 +303,19 @@ When staff add a file inside a box (Site pages › open the box › **Inside thi
 2. In `admin/`, run `php artisan route:cache` and `php artisan view:cache`. Don't skip `route:cache`: with the old saved routes the box screen does not open once a box has a file in it.
 
 A new file in a box now starts with only HQ admin checked, the same as on Upload files. Before, every level could see it. The public Resources site is not rebuilt.
+
+## 18. Schedule Rally of the Week
+
+On **Rallies**, each unused rally now has **Schedule Rally of the Week** next to **Pick as Rally of the Week**. An HQ admin or a Rally manager picks a date for it, and can do this for as many weeks ahead as they like. **Scheduled rallies** lists what is coming, with **Change date** and **Remove**.
+
+1. Update the checkout.
+2. In `admin/`, run `php artisan migrate --force`. It adds one empty column, `goes_live_on`, to the `rallies` table. The Rally of the Week does not change.
+3. In `admin/`, run `php artisan route:cache` and `php artisan view:cache`. Don't skip `route:cache`: with the old saved routes the Rallies screen does not open.
+
+The public Resources site is not rebuilt, and `siteApi.php` is not copied again. **No cron job is needed:** the first person to open the site's homepage, a rallies page, or the admin's Rallies screens on that date makes the switch.
+
+- A rally takes over when its date starts (12:00 AM), New York time (`ADMIN_TIMEZONE`, which is `America/New_York` unless `.env` changes it). A page that was already open shows the new rally after it is opened again.
+- **Pick as Rally of the Week** still works right away. That rally stays until the next scheduled date.
+- There is one rally per date, starting from tomorrow.
+
+To take the update back out, put the older code back and run the two cache commands. The column can stay. The older code does not switch rallies by itself, so pick each one by hand.

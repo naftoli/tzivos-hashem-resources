@@ -148,7 +148,7 @@ class RallyManagerTest extends TestCase
 
     public function test_every_other_admin_address_is_blocked(): void
     {
-        $open = ['admin.rallies', 'admin.rallies.progress', 'admin.rallies.learner', 'admin.rallies.destroy', 'admin.rallies.current', 'admin.rallies.restore', 'logout'];
+        $open = ['admin.rallies', 'admin.rallies.progress', 'admin.rallies.learner', 'admin.rallies.destroy', 'admin.rallies.current', 'admin.rallies.restore', 'admin.rallies.schedule', 'admin.rallies.unschedule', 'logout'];
         $toRallies = ['dashboard', 'access.denied', 'login', 'login.mashpia', 'login.mashpia.return', 'password.request'];
         $filesTestedBelow = ['files.show', 'site.picture'];
         $before = User::query()->count();

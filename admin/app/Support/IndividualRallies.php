@@ -116,6 +116,7 @@ class IndividualRallies
     /**
      * Live servers can pull the new code before `php artisan migrate --force`.
      * Flatten the old grouped weeks when needed, and never throw to the caller.
+     * Everything that reads or changes the rallies calls this first, so a scheduled rally whose date has come is current by then.
      */
     public static function ensureReady(): bool
     {
@@ -140,6 +141,7 @@ class IndividualRallies
             self::ensureLearnersTable();
             self::ensureChecksTable();
             RallyPages::patchStoredPages();
+            RallySchedule::applyDue();
 
             return true;
         } catch (Throwable $e) {
@@ -184,6 +186,7 @@ class IndividualRallies
             $table->boolean('is_current')->default(false);
             $table->timestamp('used_at')->nullable();
             $table->unsignedInteger('used_week')->nullable();
+            $table->date('goes_live_on')->nullable()->unique();
             $table->timestamps();
         });
     }
@@ -228,7 +231,7 @@ class IndividualRallies
         if (! Schema::hasTable('rallies')) {
             return;
         }
-        $needed = ['title', 'hebrew_year', 'hebrew_month', 'hebrew_day', 'hebrew_year_num', 'sort_key', 'pages', 'links', 'used_at', 'used_week'];
+        $needed = ['title', 'hebrew_year', 'hebrew_month', 'hebrew_day', 'hebrew_year_num', 'sort_key', 'pages', 'links', 'used_at', 'used_week', 'goes_live_on'];
         $missing = false;
         foreach ($needed as $column) {
             if (! Schema::hasColumn('rallies', $column)) {
@@ -269,6 +272,9 @@ class IndividualRallies
             }
             if (! Schema::hasColumn('rallies', 'used_week')) {
                 $table->unsignedInteger('used_week')->nullable();
+            }
+            if (! Schema::hasColumn('rallies', 'goes_live_on')) {
+                $table->date('goes_live_on')->nullable()->unique();
             }
         });
     }

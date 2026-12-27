@@ -91,7 +91,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/admin/stats.csv', [StatsController::class, 'csv'])->name('admin.stats.csv');
         });
 
-        // Rally of the Week, the rally list, and each teacher's checks
+        // Rally of the Week and its schedule, the rally list, and each teacher's checks
         Route::middleware('role:hq_admin,rally_manager')->group(function () {
             Route::get('/admin/rallies', [RallyController::class, 'index'])->name('admin.rallies');
             Route::get('/admin/rallies/progress', [RallyController::class, 'progress'])->name('admin.rallies.progress');
@@ -99,6 +99,8 @@ Route::middleware('auth')->group(function () {
             Route::delete('/admin/rallies/{rally}', [RallyController::class, 'destroy'])->whereNumber('rally')->name('admin.rallies.destroy');
             Route::post('/admin/rallies/{rally}/current', [RallyController::class, 'current'])->whereNumber('rally')->name('admin.rallies.current');
             Route::post('/admin/rallies/{rally}/restore', [RallyController::class, 'restore'])->whereNumber('rally')->name('admin.rallies.restore');
+            Route::put('/admin/rallies/{rally}/schedule', [RallyController::class, 'schedule'])->whereNumber('rally')->name('admin.rallies.schedule');
+            Route::delete('/admin/rallies/{rally}/schedule', [RallyController::class, 'unschedule'])->whereNumber('rally')->name('admin.rallies.unschedule');
         });
 
         Route::middleware('role:hq_admin,hq_staff')->group(function () {
