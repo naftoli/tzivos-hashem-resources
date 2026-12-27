@@ -344,3 +344,16 @@ The public Resources site is not rebuilt, and `siteApi.php` is not copied again.
 The week names come from the site's own Parsha calendar, which goes from Eikev 5786 (July 2026) to September 2028. After changing `src/data/static/DATETBL.json`, run `node scripts/buildParshaWeeks.mjs` in the top folder and commit `parshaWeeks.json`. A later week without a name still works and shows only its dates.
 
 To take the update back out, first run `php artisan migrate:rollback --step=1` with this code still in place. It turns upcoming weeks back into dates. Put the older code back right after that, because a visit with this code in between makes the change again. Then run the two cache commands. The rallies already used stay used, but the older screen has no week number for the ones added since.
+
+## 20. Missing Hebrew Parsha names
+
+**Do this before Sunday, January 3, 2027.** From that day the homepage would say "Parshas Va'eira" with the Hebrew of Nitzavim–Vayeilech over it. The site's calendar had no Hebrew name for Va'eira, Beha'aloscha, Mattos–Masei, Va'eschanan, Re'eh and Haazinu. Full Year and the month pages had no name on the same Shabbosos.
+
+1. Update the checkout, run `npm ci && npm run build`, and copy the new `dist/` folder as in section 10, step 4. This fixes the homepage.
+2. In `admin/`, run `php artisan migrate --force`. It adds the names to the stored Full Year and month pages, which are the copies the site shows, and makes the days of those weeks open their Parsha like every other week. Everything else on those pages stays as it is. It can be repeated safely.
+
+`admin/database/data/parshaWeeks.json` already had these names and did not change, so the weeks on **Rallies** stay the same. `siteApi.php` is not copied again. The two steps can be done in either order.
+
+To check it before January 3, open Date › Full Year: Shabbos, January 9 says וָאֵרָא. To see the homepage as it will be, set a computer's date to January 3, 2027 and open the site.
+
+The Parsha calendar ends in September 2028. After that the homepage says "This week" with no Hebrew name until `src/data/static/DATETBL.json` is extended.

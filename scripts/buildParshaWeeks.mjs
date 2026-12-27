@@ -9,12 +9,9 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const days = JSON.parse(read('src/data/static/DATETBL.json'));
 const yomTov = JSON.parse(read('src/data/static/DATEYT.json'));
 
-// The Yom Tov names live in hebrewWeek.ts, and every Parsha's Hebrew name is on the Date › Parsha page.
+// The Yom Tov names live in hebrewWeek.ts.
 const yomTovHebrew = Object.fromEntries(
   [...read('src/lib/hebrewWeek.ts').matchAll(/^ {2}(?:'([^']+)'|(\w+)): '([^']+)',$/gm)].map((m) => [m[1] ?? m[2], m[3]]),
-);
-const pageHebrew = Object.fromEntries(
-  [...JSON.parse(read('src/data/pages/date.json')).dParsha.matchAll(/data-go="(dp\w+)"><b>([^<]+)<\/b>/g)].map((m) => [m[1], m[2]]),
 );
 
 const weeks = {};
@@ -24,9 +21,7 @@ for (const [date, day] of Object.entries(days).sort()) {
   at.setUTCDate(at.getUTCDate() - 6);
   const holiday = yomTov[date]?.nm;
   const english = day.pe || holiday;
-  // DATETBL has no Hebrew for names like Va'eira, and points them at the Parsha list instead of their page
-  const page = day.sl && day.sl !== 'dParsha' ? day.sl : `dp${day.pe.replace(/\W/g, '')}`;
-  const hebrew = day.pe ? day.ph || pageHebrew[page] : yomTovHebrew[holiday];
+  const hebrew = day.pe ? day.ph : yomTovHebrew[holiday];
   if (!english || !hebrew) throw new Error(`No name for the week of ${date}`);
   weeks[at.toISOString().slice(0, 10)] = [english, hebrew];
 }

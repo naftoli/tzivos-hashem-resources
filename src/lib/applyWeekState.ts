@@ -37,14 +37,14 @@ export function applyWeekState(root: ParentNode): void {
   const elP = root.querySelector<HTMLElement>('#wkParsha');
   const elDH = root.querySelector<HTMLElement>('#wkDateHeb');
   const elB = root.querySelector<HTMLElement>('#wkBtn');
+  // The page's own HTML names the week it was made in, so these three are always
+  // replaced: a missing name shows as empty, never as that old week's Parsha.
   if (elHeb) {
-    // Yom Tov → its Hebrew name; otherwise the parsha line, left untouched when
-    // there's no Hebrew parsha to show (mirrors the legacy ternary exactly).
-    if (yomTov) elHeb.textContent = yomTov.heb || pe;
-    else if (ph) elHeb.textContent = `פָּרָשַׁת ${ph}`;
+    if (yomTov) elHeb.textContent = yomTov.heb;
+    else elHeb.textContent = ph ? `פָּרָשַׁת ${ph}` : '';
   }
-  if (pe && elP) elP.textContent = yomTov ? pe : `Parshas ${pe}`;
-  if (hdheb && elDH) elDH.textContent = hdheb;
+  if (elP) elP.textContent = yomTov ? pe : pe ? `Parshas ${pe}` : 'This week';
+  if (elDH) elDH.textContent = hdheb;
   if (sl && elP) elP.setAttribute('data-go', sl);
   if (sl && elB) elB.setAttribute('data-go', sl);
 
