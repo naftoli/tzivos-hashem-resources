@@ -2,12 +2,12 @@
 
 namespace App\Models;
 
+use App\Support\ParshaWeeks;
 use App\Support\RallyDates;
 use App\Support\RallyProgress;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 #[Fillable([
@@ -35,15 +35,10 @@ class Rally extends Model
         return RallyProgress::scheduled($this);
     }
 
-    /** Waiting for its date. goes_live_on is a plain Y-m-d date in the admin time zone. */
+    /** Waiting for its week to start. week_of is the Sunday of the rally's week, a plain Y-m-d date in the admin time zone. */
     public function upcoming(): bool
     {
-        return $this->goes_live_on !== null;
-    }
-
-    public function goesLiveLabel(): string
-    {
-        return $this->goes_live_on === null ? '' : Carbon::parse($this->goes_live_on)->format('D, j M Y');
+        return $this->week_of !== null && ! $this->scheduled();
     }
 
     public function dateLabel(): string
@@ -64,30 +59,40 @@ class Rally extends Model
     }
 
     /**
-     * Pick this unused rally as Rally of the Week.
-     * It moves to the used archive. The previous current rally stays used.
-     * If it was scheduled for a later date, that date is dropped. $since is when a scheduled rally's date started.
+     * Give this rally a past week, the current week, or an upcoming week. It leaves the week it had.
+     * This week's rally becomes the Rally of the Week. A past week does not change which rally that is.
      */
-    public function makeCurrent(?Carbon $since = null): void
+    public function assignWeek(string $week): void
     {
-        DB::transaction(function () use ($since) {
-            static::query()->where('is_current', true)->whereKeyNot($this->getKey())->update(['is_current' => false]);
-            $this->is_current = true;
-            $this->goes_live_on = null;
-            if ($this->used_at === null) {
-                $this->used_at = $since ?? now();
-                $this->used_week = ((int) static::query()->max('used_week')) + 1;
+        DB::transaction(function () use ($week) {
+            $now = ParshaWeeks::current();
+            if ($week > $now || $this->week_of === $now) {
+                $this->is_current = false;
             }
+            $this->week_of = $week;
+            $this->used_at = $week > $now ? null : ParshaWeeks::startsAt($week);
             $this->save();
+            if ($week === $now) {
+                $this->makeCurrent();
+            }
         });
     }
 
-    /** Put a rally picked by mistake back on the unused list. */
-    public function restoreUnused(): void
+    /** The Rally of the Week stays up until another one takes over, also when its own week has passed. */
+    public function makeCurrent(): void
+    {
+        static::query()->where('is_current', true)->whereKeyNot($this->getKey())->update(['is_current' => false]);
+        $this->is_current = true;
+        $this->save();
+    }
+
+    /** Back to the available list, whether its week is past, current or upcoming. */
+    public function removeWeek(): void
     {
         $this->is_current = false;
         $this->used_at = null;
         $this->used_week = null;
+        $this->week_of = null;
         $this->save();
     }
 }

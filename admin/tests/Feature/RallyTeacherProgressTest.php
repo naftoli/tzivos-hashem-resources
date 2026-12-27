@@ -6,6 +6,7 @@ use App\Models\Rally;
 use App\Models\RallyCheck;
 use App\Models\RallyLearner;
 use App\Models\User;
+use App\Support\ParshaWeeks;
 use DOMDocument;
 use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -35,8 +36,8 @@ class RallyTeacherProgressTest extends TestCase
         parent::setUp();
         $this->admin = User::factory()->create(['role' => 'hq_admin']);
         [$this->learned, $this->missed, $this->current, $this->ahead] = Rally::query()->orderBy('sort_key')->orderBy('id')->take(4)->get()->all();
-        foreach ([$this->learned, $this->missed, $this->current] as $rally) {
-            $rally->makeCurrent();
+        foreach ([-2 => $this->learned, -1 => $this->missed, 0 => $this->current, 1 => $this->ahead] as $weeks => $rally) {
+            $rally->assignWeek(ParshaWeeks::add(ParshaWeeks::current(), $weeks));
         }
 
         $this->ada = RallyLearner::create(['email' => 'ada@example.org', 'name' => 'Ada Cohen', 'mashpia_role' => 'Teacher', 'role' => 'teacher']);

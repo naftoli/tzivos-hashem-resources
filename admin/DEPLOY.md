@@ -306,6 +306,8 @@ A new file in a box now starts with only HQ admin checked, the same as on Upload
 
 ## 18. Schedule Rally of the Week
 
+Section 19 replaces the dates described here with weeks. When both updates go live together, follow section 19 only: its `migrate` also does this one.
+
 On **Rallies**, each unused rally now has **Schedule Rally of the Week** next to **Pick as Rally of the Week**. An HQ admin or a Rally manager picks a date for it, and can do this for as many weeks ahead as they like. **Scheduled rallies** lists what is coming, with **Change date** and **Remove**.
 
 1. Update the checkout.
@@ -319,3 +321,26 @@ The public Resources site is not rebuilt, and `siteApi.php` is not copied again.
 - There is one rally per date, starting from tomorrow.
 
 To take the update back out, put the older code back and run the two cache commands. The column can stay. The older code does not switch rallies by itself, so pick each one by hand.
+
+## 19. Rallies by week
+
+On **Rallies**, **Schedule Rally of the Week** now asks for a week instead of a date. Weeks run Sunday to Shabbos, New York time, and have the same Parsha names as the Resources site. This replaces the dates in section 18. An HQ admin or a Rally manager can pick a past week, this week, or an upcoming week.
+
+1. Update the checkout. The admin deploy must include the new file `admin/database/data/parshaWeeks.json`.
+2. In `admin/`, run `php artisan migrate --force`. It adds the column `week_of` to the `rallies` table, fills it from what is already saved, and drops `goes_live_on`. It can be repeated safely.
+3. In `admin/`, run `php artisan route:cache` and `php artisan view:cache`. Don't skip `route:cache` if section 18 was not done yet: with the old saved routes the Rallies screen does not open.
+4. Open **Rallies** and look over **Upcoming weeks** and **Past weeks**. There is one rally per week, so:
+   - A rally scheduled for a date in the middle of a week now has that whole week, and starts on its Sunday.
+   - If two rallies were scheduled in the same week, the first one keeps it. The other is back under **Available rallies**.
+   - If two rallies were picked in the same week, the last one keeps it. The other says **No week set** and still counts in Teacher progress. Use **Change week** to give it one, or **Remove**.
+
+The public Resources site is not rebuilt, and `siteApi.php` is not copied again. **No cron job is needed:** the first person to open the site's homepage, a rallies page, or the admin's Rallies screens in the new week makes the switch.
+
+- **This week:** the rally becomes the Rally of the Week right away. **Pick as Rally of the Week** does the same. If this week already has a rally, it asks first, and that rally goes back to **Available rallies**.
+- **Upcoming week:** the rally takes over on Sunday at 12:00 AM New York time. Until then the public site does not show that it is scheduled, and it is never counted as Missed.
+- **Past week:** the rally counts as Learned or Missed in Teacher progress. The Rally of the Week does not change.
+- If a new week has no rally, the last Rally of the Week stays up until another one takes over.
+
+The week names come from the site's own Parsha calendar, which goes from Eikev 5786 (July 2026) to September 2028. After changing `src/data/static/DATETBL.json`, run `node scripts/buildParshaWeeks.mjs` in the top folder and commit `parshaWeeks.json`. A later week without a name still works and shows only its dates.
+
+To take the update back out, first run `php artisan migrate:rollback --step=1` with this code still in place. It turns upcoming weeks back into dates. Put the older code back right after that, because a visit with this code in between makes the change again. Then run the two cache commands. The rallies already used stay used, but the older screen has no week number for the ones added since.

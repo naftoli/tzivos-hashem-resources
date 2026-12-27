@@ -6,6 +6,7 @@ use App\Models\Rally;
 use App\Models\RallyCheck;
 use App\Models\RallyLearner;
 use App\Models\User;
+use App\Support\ParshaWeeks;
 use App\Support\RallyPages;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -278,17 +279,17 @@ class RallyChecklistTest extends TestCase
 
         $this->actingAs($admin)->post(route('admin.rallies.current', $second))->assertRedirect(route('admin.rallies'));
         $this->assertTrue($second->fresh()->is_current);
-        $this->assertNotNull($second->fresh()->used_at);
-        $this->assertSame(1, $second->fresh()->used_week);
+        $this->assertSame(ParshaWeeks::current(), $second->fresh()->week_of);
         $this->assertSame(1, Rally::query()->where('is_current', true)->count());
 
         $page = $this->actingAs($admin)->get(route('admin.rallies'))->assertOk();
         $page->assertSee('Rally of the Week');
         $page->assertSee('Available rallies');
-        $page->assertSee('Already used');
+        $page->assertSee('Past weeks');
         $page->assertSee('Pick as Rally of the Week');
         $page->assertSee($second->title);
-        $page->assertSee('Restore');
+        $page->assertSee('Change week');
+        $page->assertSee('Remove');
 
         $shown = $this->asPerson('ada@example.org', 'Teacher')->getJson('/api/content/rallies')->assertOk()->json();
         $this->assertSame($second->id, $shown['current_id']);
@@ -298,6 +299,7 @@ class RallyChecklistTest extends TestCase
         $this->assertSame(1, $shown['progress']['this_week']);
         $this->assertSame(0, $shown['progress']['missed']);
 
+        $this->travel(1)->weeks();
         $this->actingAs($admin)->post(route('admin.rallies.current', $first))->assertRedirect(route('admin.rallies'));
         $this->assertTrue($first->fresh()->is_current);
         $this->assertFalse($second->fresh()->is_current);
@@ -323,6 +325,7 @@ class RallyChecklistTest extends TestCase
         User::factory()->create(['email' => 'teach@example.org', 'name' => 'Teach One', 'role' => 'teacher']);
 
         $this->actingAs($admin)->post(route('admin.rallies.current', $first));
+        $this->travel(1)->weeks();
         $this->actingAs($admin)->post(route('admin.rallies.current', $second));
 
         $this->asPerson('ada@example.org', 'Teacher', 'Ada Cohen')

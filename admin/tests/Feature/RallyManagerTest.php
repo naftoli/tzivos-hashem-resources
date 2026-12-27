@@ -14,6 +14,7 @@ use App\Services\FileGrant;
 use App\Services\MashpiaRoleMapper;
 use App\Support\AccessForm;
 use App\Support\CurrentSite;
+use App\Support\ParshaWeeks;
 use App\Support\SiteViewer;
 use DOMDocument;
 use DOMXPath;
@@ -88,7 +89,7 @@ class RallyManagerTest extends TestCase
         $this->actingAs($this->manager);
 
         $this->get(route('admin.rallies'))->assertOk()
-            ->assertSee('Available rallies')->assertSee('Already used')->assertSee('Pick as Rally of the Week')->assertSee($first->title);
+            ->assertSee('Available rallies')->assertSee('Past weeks')->assertSee('Pick as Rally of the Week')->assertSee($first->title);
 
         $this->post(route('admin.rallies.current', $first))->assertRedirect(route('admin.rallies'));
         $this->assertTrue($first->fresh()->is_current);
@@ -96,8 +97,8 @@ class RallyManagerTest extends TestCase
         $this->assertTrue($second->fresh()->is_current);
         $this->assertFalse($first->fresh()->is_current);
 
-        $this->post(route('admin.rallies.restore', $first))->assertRedirect(route('admin.rallies'));
-        $this->assertNull($first->fresh()->used_at);
+        $this->post(route('admin.rallies.restore', $second))->assertRedirect(route('admin.rallies'));
+        $this->assertNull($second->fresh()->used_at);
 
         $this->delete(route('admin.rallies.destroy', $third))->assertRedirect(route('admin.rallies'));
         $this->assertNull(Rally::query()->find($third->id));
@@ -106,8 +107,8 @@ class RallyManagerTest extends TestCase
     public function test_they_can_open_teacher_progress_and_each_teachers_rallies(): void
     {
         [$learned, $missed, $current] = Rally::query()->orderBy('sort_key')->orderBy('id')->take(3)->get()->all();
-        foreach ([$learned, $missed, $current] as $rally) {
-            $rally->makeCurrent();
+        foreach ([-2 => $learned, -1 => $missed, 0 => $current] as $weeks => $rally) {
+            $rally->assignWeek(ParshaWeeks::add(ParshaWeeks::current(), $weeks));
         }
         $ada = RallyLearner::create(['email' => 'ada@example.org', 'name' => 'Ada Cohen', 'mashpia_role' => 'Teacher', 'role' => 'teacher']);
         RallyCheck::create(['rally_learner_id' => $ada->id, 'rally_id' => $learned->id]);
