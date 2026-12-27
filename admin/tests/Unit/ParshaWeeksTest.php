@@ -22,7 +22,7 @@ class ParshaWeeksTest extends TestCase
             $names = ParshaWeeks::names(ParshaWeeks::containing($date));
             $this->assertSame($day['pe'] ?: $yomTov[$date]['nm'], $names['english'], $date);
             $this->assertNotSame('', $names['hebrew'], $date);
-            if ($day['ph'] !== '') {
+            if ($day['pe'] !== '') {
                 $this->assertSame($day['ph'], $names['hebrew'], $date);
             }
             $checked++;
@@ -30,12 +30,25 @@ class ParshaWeeksTest extends TestCase
         $this->assertCount($checked, json_decode(file_get_contents(database_path('data/parshaWeeks.json')), true));
     }
 
+    public function test_no_two_names_share_a_hebrew_name(): void
+    {
+        $english = [];
+        foreach (json_decode(file_get_contents(database_path('data/parshaWeeks.json')), true) as $week => [$name, $hebrew]) {
+            $this->assertSame($name, $english[$hebrew] ??= $name, $week);
+        }
+    }
+
     /** @return array<string, array{string, string}> */
     public static function weeks(): array
     {
         return [
             'one Parsha, over New Year' => ['2026-12-27', 'שְׁמוֹת / Shemos · 27 Dec 2026 – 2 Jan 2027'],
-            'no Hebrew in the site\'s table' => ['2027-01-03', 'וָאֵרָא / Va\'eira · 3 – 9 Jan 2027'],
+            'Va\'eira' => ['2027-01-03', 'וָאֵרָא / Va\'eira · 3 – 9 Jan 2027'],
+            'Beha\'aloscha' => ['2027-06-20', 'בְּהַעֲלֹתְךָ / Beha\'aloscha · 20 – 26 Jun 2027'],
+            'Mattos–Masei' => ['2027-07-25', 'מַטּוֹת־מַסְעֵי / Mattos–Masei · 25 – 31 Jul 2027'],
+            'Va\'eschanan' => ['2027-08-08', 'וָאֶתְחַנַּן / Va\'eschanan · 8 – 14 Aug 2027'],
+            'Re\'eh' => ['2027-08-22', 'רְאֵה / Re\'eh · 22 – 28 Aug 2027'],
+            'Haazinu' => ['2027-10-03', 'הַאֲזִינוּ / Haazinu · 3 – 9 Oct 2027'],
             'over two months' => ['2027-01-31', 'מִשְׁפָּטִים / Mishpatim · 31 Jan – 6 Feb 2027'],
             'separate in a leap year' => ['2027-02-28', 'וַיַּקְהֵל / Vayakhel · 28 Feb – 6 Mar 2027'],
             'double Parsha' => ['2028-03-19', 'וַיַּקְהֵל־פְקוּדֵי / Vayakhel–Pekudei · 19 – 25 Mar 2028'],
