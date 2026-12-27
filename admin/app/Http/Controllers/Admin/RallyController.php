@@ -7,11 +7,14 @@ use App\Models\Rally;
 use App\Models\RallyLearner;
 use App\Support\IndividualRallies;
 use App\Support\RallyProgress;
+use App\Support\RallySchedule;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
 use Throwable;
 
-/** HQ admin and Rally manager: Rally of the Week, unused and used rallies, and each teacher's progress. */
+/** HQ admin and Rally manager: Rally of the Week, scheduled, unused and used rallies, and each teacher's progress. */
 class RallyController extends Controller
 {
     private const LEARNER_TABS = [
@@ -28,15 +31,23 @@ class RallyController extends Controller
         if ($rallies === null) {
             return view('admin.rallies.index', [
                 'current' => null,
+                'upcoming' => collect(),
+                'tomorrow' => '',
+                'nextDate' => '',
                 'available' => collect(),
                 'used' => collect(),
                 'schemaNotice' => 'The rally list is still being updated. Refresh in a moment, or run php artisan migrate --force.',
             ]);
         }
 
+        $upcoming = $rallies->filter(fn (Rally $rally) => $rally->upcoming())->sortBy('goes_live_on')->values();
+
         return view('admin.rallies.index', [
             'current' => $rallies->firstWhere('is_current', true),
-            'available' => $rallies->filter(fn (Rally $rally) => ! $rally->scheduled())->values(),
+            'upcoming' => $upcoming,
+            'tomorrow' => Carbon::parse(RallySchedule::today())->addDay()->toDateString(),
+            'nextDate' => RallySchedule::nextDate($upcoming),
+            'available' => $rallies->filter(fn (Rally $rally) => ! $rally->scheduled() && ! $rally->upcoming())->values(),
             'used' => $rallies->filter(fn (Rally $rally) => $rally->scheduled())->sortByDesc('used_week')->values(),
             'schemaNotice' => null,
         ]);
@@ -47,8 +58,12 @@ class RallyController extends Controller
         if (! IndividualRallies::ensureReady()) {
             return redirect()->route('admin.rallies')->with('status', 'The rally list is still being updated.');
         }
+        $rally->refresh();
         if ($rally->scheduled()) {
             return redirect()->route('admin.rallies')->with('status', 'Restore this rally before deleting it.');
+        }
+        if ($rally->upcoming()) {
+            return redirect()->route('admin.rallies')->withErrors(['rally' => 'That rally is scheduled. Remove it from the schedule before deleting it.']);
         }
         $rally->delete();
 
@@ -60,6 +75,7 @@ class RallyController extends Controller
         if (! IndividualRallies::ensureReady()) {
             return redirect()->route('admin.rallies')->with('status', 'The rally list is still being updated.');
         }
+        $rally->refresh();
         if ($rally->scheduled() && ! $rally->is_current) {
             return redirect()->route('admin.rallies')->with('status', 'That rally was already used. Restore it first.');
         }
@@ -73,9 +89,48 @@ class RallyController extends Controller
         if (! IndividualRallies::ensureReady()) {
             return redirect()->route('admin.rallies')->with('status', 'The rally list is still being updated.');
         }
-        $rally->restoreUnused();
+        $rally->refresh()->restoreUnused();
 
         return redirect()->route('admin.rallies')->with('status', 'Rally restored to the unused list.');
+    }
+
+    /** Pick the date an unused rally becomes the Rally of the Week, or move it to another date. */
+    public function schedule(Request $request, Rally $rally)
+    {
+        if (! IndividualRallies::ensureReady()) {
+            return redirect()->route('admin.rallies')->withErrors(['rally' => 'The rally list is still being updated.']);
+        }
+        $rally->refresh();
+        if ($rally->scheduled()) {
+            return redirect()->route('admin.rallies')->withErrors(['rally' => 'That rally was already used. Restore it first.']);
+        }
+        $request->validate([
+            'date' => ['bail', 'required', 'date_format:Y-m-d', 'after:'.RallySchedule::today(), Rule::unique('rallies', 'goes_live_on')->ignore($rally->id)],
+        ], [
+            'date.required' => 'Pick a date.',
+            'date.date_format' => 'Pick a date.',
+            'date.after' => 'Pick a date after today. To change it today, use Pick as Rally of the Week.',
+            'date.unique' => 'Another rally is already scheduled for that date. Pick another date.',
+        ]);
+        $rally->goes_live_on = $request->input('date');
+        $rally->save();
+
+        return redirect()->route('admin.rallies')->with('status', 'Scheduled for '.$rally->goesLiveLabel().'.');
+    }
+
+    public function unschedule(Rally $rally)
+    {
+        if (! IndividualRallies::ensureReady()) {
+            return redirect()->route('admin.rallies')->withErrors(['rally' => 'The rally list is still being updated.']);
+        }
+        $rally->refresh();
+        if (! $rally->upcoming()) {
+            return redirect()->route('admin.rallies')->withErrors(['rally' => 'That rally is not on the schedule.']);
+        }
+        $rally->goes_live_on = null;
+        $rally->save();
+
+        return redirect()->route('admin.rallies')->with('status', 'Removed from the schedule.');
     }
 
     public function progress()
