@@ -20,10 +20,14 @@ use Throwable;
 /** HQ admin and Rally manager: the rally of each week, past, current and upcoming, unused rallies, and each teacher's progress. */
 class RallyController extends Controller
 {
+    /** Has an upcoming week. Only the admin tells these apart: the public site gets them as not scheduled. */
+    private const SCHEDULED = 'scheduled';
+
     private const LEARNER_TABS = [
         RallyProgress::LEARNED,
         RallyProgress::MISSED,
         RallyProgress::THIS_WEEK,
+        self::SCHEDULED,
         RallyProgress::NOT_SCHEDULED,
         'all',
     ];
@@ -152,10 +156,11 @@ class RallyController extends Controller
         $rows = [];
         foreach ($learners as $learner) {
             $learnt = array_fill_keys($learner->checks()->pluck('rally_id')->all(), true);
+            $groups = $this->groups($rallies, $learnt);
             $rows[] = [
                 'learner' => $learner,
-                'progress' => RallyProgress::summary($rallies, $learnt),
-                'groups' => $this->groups($rallies, $learnt),
+                'progress' => ['not_scheduled' => count($groups[RallyProgress::NOT_SCHEDULED])] + RallyProgress::summary($rallies, $learnt),
+                'groups' => $groups,
             ];
         }
 
@@ -194,11 +199,14 @@ class RallyController extends Controller
             RallyProgress::LEARNED => [],
             RallyProgress::MISSED => [],
             RallyProgress::THIS_WEEK => [],
+            self::SCHEDULED => [],
             RallyProgress::NOT_SCHEDULED => [],
         ];
         foreach ($rallies as $rally) {
-            $groups[RallyProgress::status($rally, isset($learnt[$rally->id]))][] = $rally;
+            $status = RallyProgress::status($rally, isset($learnt[$rally->id]));
+            $groups[$status === RallyProgress::NOT_SCHEDULED && $rally->upcoming() ? self::SCHEDULED : $status][] = $rally;
         }
+        usort($groups[self::SCHEDULED], fn (Rally $a, Rally $b) => $a->week_of <=> $b->week_of);
 
         return $groups;
     }

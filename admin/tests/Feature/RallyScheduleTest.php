@@ -387,6 +387,51 @@ class RallyScheduleTest extends TestCase
         $this->assertProgress($ada, scheduled: '1 / 2', thisWeek: 1, missed: []);
     }
 
+    #[DataProvider('managers')]
+    public function test_the_scheduled_button_shows_only_upcoming_weeks_in_week_order(string $role): void
+    {
+        [$past, $now, $later, $sooner, $free] = $this->rallies;
+        $this->signIn($role);
+        $ada = RallyLearner::create(['email' => 'ada@example.org', 'name' => 'Ada Cohen', 'mashpia_role' => 'Teacher', 'role' => 'teacher']);
+        $this->assertSame([], $this->scheduledRows($ada));
+        $this->get(route('admin.rallies.learner', ['learner' => $ada, 'tab' => 'scheduled']))->assertSee('None yet.');
+
+        foreach ([[$past, self::VAYECHI], [$now, self::SHEMOS], [$later, self::YISRO], [$sooner, self::VAEIRA]] as [$rally, $week]) {
+            $this->schedule($rally, $week);
+        }
+        $vaeira = ['וָאֵרָא / Va\'eira 3 – 9 Jan 2027', $sooner->title];
+        $yisro = ['יִתְרוֹ / Yisro 24 – 30 Jan 2027', $later->title];
+        $this->assertSame([$vaeira, $yisro], $this->scheduledRows($ada));
+        $this->assertSame(
+            ['Learned (0)', 'Missed (1)', 'This week (1)', 'Scheduled (2)', 'Not scheduled yet (123)', 'All (127)'],
+            $this->filters($ada),
+        );
+        // Under All, the weeks show in the Scheduled part only
+        $this->assertSame([$vaeira, $yisro], $this->scheduledRows($ada, 'all'));
+        $this->assertSame([], $this->scheduledRows($ada, 'not_scheduled'));
+
+        // Learned ahead of its week: under Learned, like a rally learned in its own week
+        $check = RallyCheck::create(['rally_learner_id' => $ada->id, 'rally_id' => $later->id]);
+        $this->assertSame([$vaeira], $this->scheduledRows($ada));
+        $this->assertContains('Learned (1)', $this->filters($ada));
+        $check->delete();
+
+        // Its week starts, and it is no longer upcoming
+        $this->at('2027-01-03 00:00');
+        $this->assertSame([$yisro], $this->scheduledRows($ada));
+        $this->assertSame(['Learned (0)', 'Missed (2)', 'This week (1)', 'Scheduled (1)'], array_slice($this->filters($ada), 0, 4));
+    }
+
+    public function test_teacher_progress_and_the_teachers_page_count_not_scheduled_yet_the_same(): void
+    {
+        $this->signIn('hq_admin');
+        $ada = RallyLearner::create(['email' => 'ada@example.org', 'name' => 'Ada Cohen', 'mashpia_role' => 'Teacher', 'role' => 'teacher']);
+        $this->schedule($this->rallies[0], self::BO);
+        $count = $this->page(route('admin.rallies.progress'))->query('//td[@data-label="Not scheduled yet"]')->item(0)->textContent;
+        $this->assertSame('126', $count);
+        $this->assertContains('Not scheduled yet (126)', $this->filters($ada));
+    }
+
     public function test_the_public_list_does_not_give_away_upcoming_weeks(): void
     {
         $this->signIn('hq_admin');
@@ -489,6 +534,25 @@ class RallyScheduleTest extends TestCase
         $rows = fn (DOMXPath $page, string $within) => array_map(fn ($td) => $td->textContent, iterator_to_array($page->query($within.'//td[@class="primary"]'), false));
         $this->assertSame($titles, $rows($page, '//*[@id="rallies-'.$learner->id.'-missed"]'));
         $this->assertSame($titles, $rows($this->page(route('admin.rallies.learner', ['learner' => $learner, 'tab' => 'missed'])), '//main'));
+    }
+
+    /** @return list<array{string, string}> the week and title of each rally shown with a week, on the teacher's page */
+    private function scheduledRows(RallyLearner $learner, string $tab = 'scheduled'): array
+    {
+        $page = $this->page(route('admin.rallies.learner', ['learner' => $learner, 'tab' => $tab]));
+
+        return array_map(
+            fn (DOMElement $week) => [$this->text($week), $this->text($page->query('../td[@class="primary"]', $week)->item(0))],
+            iterator_to_array($page->query('//main//td[@class="week"]'), false),
+        );
+    }
+
+    /** @return list<string> */
+    private function filters(RallyLearner $learner): array
+    {
+        $links = $this->page(route('admin.rallies.learner', $learner))->query('//nav[@aria-label="Rallies to show"]/a');
+
+        return array_map($this->text(...), iterator_to_array($links, false));
     }
 
     /** @return array<int, array<string, mixed>> what a signed-out visitor gets, by rally id */

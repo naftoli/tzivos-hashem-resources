@@ -370,3 +370,17 @@ Daily Chitas used to show the newest post in Mashpia's news feed. Each day's Chi
 **For whoever writes the posts:** keep the weekday in the title, as in "Chitas for Sunday, Yud-Zayin Teves". That is how the page knows which day it is for. If today's is not up yet, the page says that instead of showing another day's.
 
 To check it, open Daily Chitas on a Thursday night or a Friday: it shows that day, not Shabbos, and **Next day** goes on to Shabbos.
+
+## 22. Scheduled button for rallies
+
+A teacher's page (Rallies › **Teacher progress** › the teacher's name) has buttons that filter the rallies: Learned, Missed, This week, Not scheduled yet, All. There is now a **Scheduled** button too. It shows the rallies that have an upcoming week, the nearest week first, with the Parsha and dates. An HQ admin and a Rally manager both have it.
+
+1. Update the checkout. **No migration is needed.**
+2. In `admin/`, run `php artisan view:cache`.
+
+The public Resources site is not rebuilt, and `siteApi.php` is not copied again.
+
+- Rallies with an upcoming week used to be under **Not scheduled yet**. They moved to **Scheduled**, so that number goes down, on the teacher's page and in Teacher progress.
+- When a rally's week starts, it moves to **This week**. A rally the teacher already learned is under **Learned**, also when its week is still ahead.
+
+To check it, give a rally an upcoming week on **Rallies**, then open a teacher and press **Scheduled**.
