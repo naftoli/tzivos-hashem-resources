@@ -357,3 +357,16 @@ To take the update back out, first run `php artisan migrate:rollback --step=1` w
 To check it before January 3, open Date › Full Year: Shabbos, January 9 says וָאֵרָא. To see the homepage as it will be, set a computer's date to January 3, 2027 and open the site.
 
 The Parsha calendar ends in September 2028. After that the homepage says "This week" with no Hebrew name until `src/data/static/DATETBL.json` is extended.
+
+## 21. Daily Chitas shows today, and the days before it
+
+Daily Chitas used to show the newest post in Mashpia's news feed. Each day's Chitas goes up the evening before, and Friday and Shabbos go up together on Thursday evening, so from then on the page showed Shabbos. The date under the title was the date it was posted. The page now goes by the day in the title and shows today's, New York time. **Previous day**, **Today**, **Next day** and **Choose a day** open the others.
+
+1. Update the checkout, run `npm ci && npm run build`, and copy the new `dist/` folder as in section 10, step 4. This is the whole fix.
+2. The admin has the page's new words for the language sheets, such as "Previous day". They come with the updated checkout. **No migration is needed,** and no cache command. People who uploaded a language sheet are told that English on the site changed; until those words are filled in, they show in English.
+
+`siteApi.php` is not copied again. Nothing is stored: the page reads `/mobile/news/ajax/getPosts.php`, the same address as before, which already keeps the daily Chitas back to September 9, 2019. A day nobody posted for says so.
+
+**For whoever writes the posts:** keep the weekday in the title, as in "Chitas for Sunday, Yud-Zayin Teves". That is how the page knows which day it is for. If today's is not up yet, the page says that instead of showing another day's.
+
+To check it, open Daily Chitas on a Thursday night or a Friday: it shows that day, not Shabbos, and **Next day** goes on to Shabbos.
