@@ -1,13 +1,14 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { altCrumbBranch, hasPage, isStaffPage, pageBranch, STAFF_CAMPAIGN_PAGE, STAFF_SICHA_PAGE } from '@/data/pageMeta';
 import { applyTranslations } from '@/lib/languages';
 import { usePageHtml } from '@/lib/usePageHtml';
 import { useLanguage } from '@/components/LanguageProvider';
 import { applyWeekState } from '@/lib/applyWeekState';
 import { hydrateImages } from '@/lib/hydrateImages';
-import { dispatchContentClick } from '@/lib/dispatchContentClick';
+import { hydrateFilePreviews } from '@/lib/filePreview';
+import { dispatchContentClick, openLinkedTab } from '@/lib/dispatchContentClick';
 import { ensureBiurCovers } from '@/lib/tefCover';
 import { useScheduleModal } from '@/components/ScheduleModal';
 import { useLightbox } from '@/components/Lightbox';
@@ -15,6 +16,7 @@ import { navigateBack, setCtxFrom, wantedBranch } from '@/lib/navState';
 import { PromotionsTable } from '@/components/pages/PromotionsTable';
 import { ChitasFeed } from '@/components/pages/ChitasFeed';
 import { RallyWeekHighlight } from '@/components/RallyWeekHighlight';
+import { addSichaOverviews, applyFeatureSichaButtons } from '@/lib/featureSichaButtons';
 
 interface ContentPageProps {
   pageId: string;
@@ -51,6 +53,7 @@ function applyAltCrumb(container: HTMLElement, pageId: string, fallbackBranch: s
  */
 export function ContentPage({ pageId }: ContentPageProps) {
   const navigate = useNavigate();
+  const tab = useSearchParams()[0].get('tab');
   const { openSched, openOlder } = useScheduleModal();
   const { openLightbox } = useLightbox();
   const { strings, t } = useLanguage();
@@ -74,9 +77,12 @@ export function ContentPage({ pageId }: ContentPageProps) {
     applyTranslations(container, strings);
     if (pageId === 'cBiurTefillah') ensureBiurCovers(container);
     hydrateImages(container);
+    const stopPreviews = hydrateFilePreviews(container);
     applyWeekState(container);
     applyAltCrumb(container, pageId, branch ?? pageId);
-
+    if (tab) openLinkedTab(container, tab);
+    applyFeatureSichaButtons(container, pageId);
+    void addSichaOverviews(container);
     const promo = pageId === 'promotions' ? swapLiveRegion(container, ['#promoMonth', 'table.tbl']) : null;
     const chitas = pageId === 'chitas' ? swapLiveRegion(container, ['#chFeed']) : null;
     let heroRally: HTMLElement | null = null;
@@ -108,13 +114,14 @@ export function ContentPage({ pageId }: ContentPageProps) {
     document.title = `Tzivos Hashem · ${h ? (h.textContent ?? '').trim() : 'Resources'}`;
 
     return () => {
+      stopPreviews();
       setPromoPortalNode(null);
       setChitasPortalNode(null);
       setHeroRallyMount(null);
       setBelowRallyMount(null);
       container.innerHTML = '';
     };
-  }, [html, pageId, branch, strings]);
+  }, [html, pageId, branch, strings, tab]);
 
   function handleClick(event: MouseEvent<HTMLDivElement>) {
     if (!containerRef.current) return;

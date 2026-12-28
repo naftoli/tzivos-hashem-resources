@@ -7,7 +7,7 @@ use App\Models\Site;
 use App\Models\Upload;
 use Illuminate\Support\Collection;
 
-/** Pages and files the signed-in person may see, best matches first. */
+/** Pages and files the signed-in person may see, best matches first. Only whole words count, as in the site's `wholeWords.ts`. */
 class SiteSearch
 {
     /**
@@ -23,11 +23,12 @@ class SiteSearch
             return [];
         }
 
-        $needle = mb_strtolower($q);
+        $pattern = self::wholeWords($q);
         $results = [];
         $scopes = FileScopes::load($site->id);
         $listed = PageBlock::query()->where('site_id', $site->id)->orderBy('position')->get(['block_key', 'html']);
         $onSite = null;
+        $found = [];
         foreach ($listed as $block) {
             if (StaffPages::is($block->block_key)) {
                 $onSite = StaffPages::reachable($site->id, $listed);
@@ -39,12 +40,16 @@ class SiteSearch
                 continue;
             }
             $title = PageHeading::fromHtml($block->html, $block->block_key);
-            $text = mb_strtolower(trim(preg_replace('/\s+/u', ' ', strip_tags($block->html)) ?? ''));
-            $inTitle = mb_stripos($title, $q) !== false;
-            $inText = mb_stripos($text, $needle) !== false;
+            $inTitle = preg_match($pattern, $title) === 1;
+            $inText = preg_match($pattern, self::text($block->html)) === 1;
             if (! $inTitle && ! $inText) {
                 continue;
             }
+            // A Hiskashrus copy of a Yom Tov page that is already in the results
+            if (isset($found[HiskashrusYomTov::originalOf($block->block_key) ?? ''])) {
+                continue;
+            }
+            $found[$block->block_key] = true;
             $results[] = ['rank' => $inTitle ? 0 : 1, 't' => $title, 'g' => $block->block_key, 'k' => 'Page', 'href' => null];
             if (count($results) >= 40) {
                 break;
@@ -52,7 +57,7 @@ class SiteSearch
         }
 
         foreach ($uploads as $upload) {
-            if (! $upload->isApproved() || mb_stripos($upload->original_name, $q) === false || ! $upload->visibleToRole($role)) {
+            if (! $upload->isApproved() || preg_match($pattern, $upload->original_name) !== 1 || ! $upload->visibleToRole($role)) {
                 continue;
             }
             $results[] = [
@@ -71,5 +76,28 @@ class SiteSearch
         }
 
         return $results;
+    }
+
+    /**
+     * Finds the words of the query, in English or Hebrew letters, when they are not part of a longer word:
+     * `anger` is in `Anger,` and not in `danger`. A quote or apostrophe between two letters (`don't`, `חב"ד`)
+     * does not end a word, but the one of `Rebbe's` does.
+     */
+    private static function wholeWords(string $q): string
+    {
+        $letter = '[\p{L}\p{N}\p{M}]';
+        $quote = '["\'’׳״]';
+
+        return "/(?<!{$letter})(?<!{$letter}{$quote})".preg_quote($q, '/')."(?!{$letter})(?!{$quote}(?!(?<=['’])s(?!{$letter})){$letter})/iu";
+    }
+
+    /** The words on the page. Tags between two letters end a word (`</p><p>`, `</b><span>`), except one italic tag (`Tzi<i>v`). */
+    private static function text(string $html): string
+    {
+        $letter = '[\p{L}\p{N}\p{M}]';
+        $tag = '<[^<>]+>';
+        $spaced = preg_replace("/(?<={$letter})(?:(?!<\/?(?:i|em)\b){$tag}|{$tag}(?=<))(?=(?:{$tag})*{$letter})/iu", ' ', $html);
+
+        return HtmlText::words($spaced ?? $html);
     }
 }

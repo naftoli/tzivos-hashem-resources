@@ -5,10 +5,12 @@ use App\Http\Middleware\EnsureUserCanAccessAdminSite;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\EnsureUserIsHQ;
 use App\Http\Middleware\EnsureUserIsOwner;
+use App\Http\Middleware\LimitRallyManager;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -19,9 +21,12 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [
             EnsureUserCanAccessAdminSite::class,
+            LimitRallyManager::class,
         ]);
+        // Before the address is looked up, so a blocked address answers 403 whether or not the record exists
+        $middleware->prependToPriorityList(SubstituteBindings::class, LimitRallyManager::class);
         $middleware->redirectUsersTo(function (Request $request) {
-            return route('dashboard');
+            return route($request->user()?->homeRoute() ?? 'dashboard');
         });
         $middleware->alias([
             'hq' => EnsureUserIsHQ::class,

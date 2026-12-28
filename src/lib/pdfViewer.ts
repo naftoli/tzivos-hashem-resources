@@ -1,23 +1,16 @@
 /**
  * The site's own PDF reader for "View PDF" (the Hachayol bar) and a rally sicha.
- * It draws each page as a picture. The pages on screen are watermarked with the
- * signed-in person's email. Right-click, Ctrl+S, Ctrl+P and printing stay blocked.
+ * It draws each page as a picture. Right-click, Ctrl+S, Ctrl+P and printing stay blocked.
  * The file comes from siteApi.php only when asked with X-Resources-View: 1
  * (a plain link or the address bar can't send that).
  *
  * Hachayol "Download PDF" stays a link outside this reader. The admin only puts
  * it in for levels allowed to download, and that file is the original PDF.
  * A rally sicha passes `fileName`: Download and Share with WhatsApp then hand
- * over that same original file. The watermark stays on the pages shown here.
+ * over that same original file.
  */
 
 let open: HTMLDivElement | null = null;
-
-/** The watermark: the signed-in person's email (set by AuthGate from checkAuth.php), or "Tzivos Hashem" */
-let mark = 'Tzivos Hashem';
-export function setWatermarkText(text: unknown): void {
-  mark = typeof text === 'string' && text.trim() !== '' ? text.trim() : 'Tzivos Hashem';
-}
 
 export interface PdfViewerOptions {
   /** Rally sicha only: original-file name for Download and Share with WhatsApp. */
@@ -58,7 +51,38 @@ function englishOrTranslated(options: PdfViewerOptions | undefined, english: str
   return options?.t ? options.t(english) : english;
 }
 
-/** The original PDF, not the watermarked page picture. */
+/**
+ * Folders that can hold pdf.js JBIG2/JPEG2000 decoder files.
+ * Production copies them next to the hashed build (`assets/build/pdfjs`) and
+ * also under `pdfjs/` from `public/`. Dev serves `public/pdfjs` at `/pdfjs/`.
+ */
+export function pdfjsWasmCandidates(baseUrl = import.meta.env.BASE_URL): string[] {
+  const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+  return [`${base}assets/build/pdfjs/`, `${base}pdfjs/`];
+}
+
+/** True when the bytes are a WebAssembly module (`\\0asm`), not an HTML fallback page. */
+export function isPdfjsWasm(bytes: Uint8Array): boolean {
+  return bytes.length >= 4 && bytes[0] === 0x00 && bytes[1] === 0x61 && bytes[2] === 0x73 && bytes[3] === 0x6d;
+}
+
+/** The first decoder folder the site actually serves. */
+export async function pdfjsWasmUrl(baseUrl = import.meta.env.BASE_URL): Promise<string> {
+  const candidates = pdfjsWasmCandidates(baseUrl);
+  for (const root of candidates) {
+    try {
+      const res = await fetch(`${root}jbig2.wasm`, { cache: 'force-cache' });
+      if (!res.ok) continue;
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (isPdfjsWasm(bytes)) return root;
+    } catch {
+      // try the next folder
+    }
+  }
+  return candidates[candidates.length - 1];
+}
+
+/** The original PDF, not the page pictures. */
 function savePdf(bytes: Uint8Array, name: string): void {
   const blob = new Blob([bytes.slice()], { type: 'application/pdf' });
   const url = URL.createObjectURL(blob);
@@ -99,36 +123,6 @@ function showToast(root: HTMLElement, msg: string): void {
   toast.textContent = msg;
   toast.classList.add('show');
   window.setTimeout(() => toast.classList.remove('show'), 6000);
-}
-
-/** Faint diagonal repeated text, drawn onto the page picture itself */
-function bakeWatermark(canvas: HTMLCanvasElement): void {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  const size = Math.max(14, Math.round(canvas.width / 28));
-  ctx.save();
-  ctx.font = `600 ${size}px system-ui, Arial, sans-serif`;
-  ctx.fillStyle = 'rgba(20, 30, 60, 0.13)';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.translate(canvas.width / 2, canvas.height / 2);
-  ctx.rotate(-Math.PI / 6);
-  const stepX = ctx.measureText(mark).width + size * 3;
-  const stepY = size * 5;
-  const reach = Math.hypot(canvas.width, canvas.height);
-  for (let y = -reach; y <= reach; y += stepY) {
-    const shift = (Math.round(y / stepY) % 2) * (stepX / 2);
-    for (let x = -reach; x <= reach; x += stepX) ctx.fillText(mark, x + shift, y);
-  }
-  ctx.restore();
-}
-
-/** The same watermark as a see-through layer over the page */
-function overlayStyle(): string {
-  const t = mark.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  const w = Math.max(260, mark.length * 11 + 80);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="150"><text x="50%" y="50%" text-anchor="middle" dominant-baseline="middle" transform="rotate(-30 ${w / 2} 75)" font-family="system-ui, Arial, sans-serif" font-size="18" font-weight="600" fill="rgba(20,30,60,0.10)">${t}</text></svg>`;
-  return `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
 }
 
 function stopKeys(e: KeyboardEvent): void {
@@ -211,7 +205,7 @@ export async function openPdfViewer(url: string, title: string, options?: PdfVie
     const PdfWorker = (await import('pdfjs-dist/build/pdf.worker.min.mjs?worker')).default;
     if (!pdfjs.GlobalWorkerOptions.workerPort) pdfjs.GlobalWorkerOptions.workerPort = new PdfWorker();
     // Scanned sicha PDFs use JBIG2. pdf.js only decodes that with these wasm files.
-    const task = pdfjs.getDocument({ data, wasmUrl: `${import.meta.env.BASE_URL}pdfjs/` });
+    const task = pdfjs.getDocument({ data, wasmUrl: await pdfjsWasmUrl() });
     const doc = await task.promise;
     if (open !== root) return;
     msg.remove();
@@ -228,15 +222,8 @@ export async function openPdfViewer(url: string, title: string, options?: PdfVie
       canvas.height = Math.floor(viewport.height);
       canvas.style.width = `${Math.floor(viewport.width / ratio)}px`;
       canvas.setAttribute('aria-label', `Page ${n}`);
-      const sheet = document.createElement('div');
-      sheet.className = 'pdfv-sheet';
-      const layer = document.createElement('div');
-      layer.className = 'pdfv-mark';
-      layer.style.backgroundImage = overlayStyle();
-      sheet.append(canvas, layer);
-      pages.appendChild(sheet);
+      pages.appendChild(canvas);
       await page.render({ canvas, viewport }).promise;
-      bakeWatermark(canvas);
     }
     void task.destroy();
   } catch {

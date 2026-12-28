@@ -23,7 +23,7 @@
     <div class="card">
         <div class="card-head"><h2>Create account</h2></div>
         <div class="card-body">
-            <p style="margin:0 0 14px;color:#7e8299">Admin site accounts only (HQ admin or HQ staff). They can sign in here with this email and password, even without Mashpia. If they later use Mashpia with the same email, the level you pick here will not be changed. Teachers and other Resources site visitors are not added to this list.</p>
+            <p style="margin:0 0 14px;color:#7e8299">Admin site accounts only (HQ admin, HQ staff, or Rally manager). They can sign in here with this email and password, even without Mashpia. If they later use Mashpia with the same email, the level you pick here will not be changed. Teachers and other Resources site visitors are not added to this list.</p>
             <form method="POST" action="{{ route('admin.roles.store') }}" style="display:flex;gap:10px 14px;align-items:flex-end;flex-wrap:wrap;margin:0">
                 @csrf
                 <label style="display:flex;flex-direction:column;gap:4px">First name
@@ -59,13 +59,14 @@
                 </label>
                 <button type="submit" class="btn">Create account</button>
             </form>
+            <p style="margin:14px 0 0;color:#7e8299"><b style="color:#3f4254">Rally manager</b> only has access to Rallies (including picking the Rally of the Week) and Teacher progress. Every other screen is hidden and blocked, so an HQ admin sets their password here. It does not change what they see on the Resources site: that still comes from their Mashpia role.</p>
         </div>
     </div>
 
     <div class="card">
         <div class="card-head"><h2>Admin users</h2><span class="sub">{{ $users->count() }} admin accounts</span></div>
         <div class="card-body users-table-wrap" style="padding-top:6px">
-            <p style="margin:0 0 12px;color:#7e8299">This list is HQ admin, HQ staff, and Owners. People who only use the Resources site are on <a href="{{ route('admin.login-logs') }}">Resources logins</a>. A change you make here is set by hand, so signing in with Mashpia will not overwrite it. “Use Mashpia role” turns automatic updates back on. Nobody becomes HQ admin from Mashpia login; you can grant or remove HQ admin here (there must always be at least one). An Owner cannot be lowered or removed by any other admin; only an Owner can grant or remove the Owner flag. Changing someone to Teachers, Base commanders, or News site takes them off this list. Their account stays on Resources logins.</p>
+            <p style="margin:0 0 12px;color:#7e8299">This list is HQ admin, HQ staff, Rally managers, and Owners. People who only use the Resources site are on <a href="{{ route('admin.login-logs') }}">Resources logins</a>. A change you make here is set by hand, so signing in with Mashpia will not overwrite it. “Use Mashpia role” turns automatic updates back on. Nobody becomes HQ admin from Mashpia login; you can grant or remove HQ admin here (there must always be at least one). An Owner cannot be lowered or removed by any other admin; only an Owner can grant or remove the Owner flag. Changing someone to Teachers, Base commanders, or News site takes them off this list. Their account stays on Resources logins.</p>
             <table class="tbl">
                 <thead>
                     <tr>
@@ -101,7 +102,7 @@
                         <td>{{ $user->organization ?: '—' }}</td>
                         <td>{{ $user->organization_role ?: '—' }}</td>
                         <td>
-                            <span class="pill {{ ['hq_admin' => 'blue', 'hq_staff' => 'purple', 'base' => 'grey', 'news' => 'orange'][$user->role] ?? '' }}">{{ $user->roleName() }}</span>
+                            <span class="pill {{ ['hq_admin' => 'blue', 'hq_staff' => 'purple', 'rally_manager' => 'grey', 'base' => 'grey', 'news' => 'orange'][$user->role] ?? '' }}">{{ $user->roleName() }}</span>
                             @if ($user->isOwner()) <span class="pill red">Owner</span>
                             @elseif ($user->role_locked) <span class="pill orange">set by hand</span>
                             @else <span class="pill">automatic</span>

@@ -11,8 +11,8 @@ class NoAccessController extends Controller
 {
     public function __invoke(Request $request)
     {
-        if (auth()->user()?->canAccessAdminSite()) {
-            return redirect()->route('dashboard');
+        if ($request->user()?->canAccessAdminSite()) {
+            return redirect()->route($request->user()->homeRoute());
         }
 
         if (auth()->check()) {

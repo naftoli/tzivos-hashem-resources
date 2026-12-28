@@ -19,7 +19,10 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    /** Stored value => name shown on screen, in this order */
+    /**
+     * Stored value => name shown on screen, in this order.
+     * These are also the levels that decide who sees a file on the Resources site.
+     */
     public const ROLES = [
         'hq_admin' => 'HQ admin',
         'hq_staff' => 'HQ staff',
@@ -28,8 +31,13 @@ class User extends Authenticatable
         'news' => 'News site',
     ];
 
+    /** Only for the admin site, and only set by hand. Never a level for files or for the Resources site. */
+    public const ADMIN_ONLY_ROLES = [
+        'rally_manager' => 'Rally manager',
+    ];
+
     /** Levels that can sign in to the admin site. */
-    public const ADMIN_SITE_ROLES = ['hq_admin', 'hq_staff'];
+    public const ADMIN_SITE_ROLES = ['hq_admin', 'hq_staff', 'rally_manager'];
 
     /** Who may edit site pages (words, moving things, search) */
     public const PAGE_EDITORS = ['hq_admin', 'hq_staff'];
@@ -59,7 +67,19 @@ class User extends Authenticatable
 
     public static function roleLabel(?string $role): string
     {
-        return self::ROLES[$role] ?? (string) $role;
+        return self::ROLES[$role] ?? self::ADMIN_ONLY_ROLES[$role] ?? (string) $role;
+    }
+
+    /** @return array<string, string> The admin site levels, with their names */
+    public static function adminSiteRoles(): array
+    {
+        return array_combine(self::ADMIN_SITE_ROLES, array_map([self::class, 'roleLabel'], self::ADMIN_SITE_ROLES));
+    }
+
+    /** @return array<string, string> Every level an HQ admin can give someone, admin site levels first */
+    public static function assignableRoles(): array
+    {
+        return self::adminSiteRoles() + self::ROLES;
     }
 
     public function roleName(): string
@@ -118,6 +138,18 @@ class User extends Authenticatable
         return $this->isHQAdmin() || $this->isHQStaff();
     }
 
+    /** Only Rallies and Teacher progress (see LimitRallyManager) */
+    public function isRallyManager(): bool
+    {
+        return $this->role === 'rally_manager';
+    }
+
+    /** The first screen after signing in */
+    public function homeRoute(): string
+    {
+        return $this->isRallyManager() ? 'admin.rallies' : 'dashboard';
+    }
+
     public function isTeacher(): bool
     {
         return $this->role === 'teacher';
@@ -143,10 +175,10 @@ class User extends Authenticatable
         return in_array($this->role, self::UPLOADERS, true);
     }
 
-    /** Only HQ admin, HQ staff (and the Owner) can use the admin site. The other levels are only for what the public site shows. */
+    /** Only HQ admin, HQ staff, Rally manager (and the Owner) can use the admin site. The other levels are only for what the public site shows. */
     public function canAccessAdminSite(): bool
     {
-        return $this->isHQ() || $this->isOwner();
+        return self::roleHasAdminAccess($this->role) || $this->isOwner();
     }
 
     public static function roleHasAdminAccess(?string $role): bool
@@ -154,7 +186,7 @@ class User extends Authenticatable
         return in_array($role, self::ADMIN_SITE_ROLES, true);
     }
 
-    /** HQ admin, HQ staff, and Owners. */
+    /** HQ admin, HQ staff, Rally manager, and Owners. */
     public function scopeOnAdminSite(Builder $query): Builder
     {
         return $query->where(function (Builder $q) {

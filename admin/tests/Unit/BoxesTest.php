@@ -59,6 +59,24 @@ class BoxesTest extends TestCase
         $this->assertStringNotContainsString('data-upload="12"', Boxes::removeFile($with, 12));
     }
 
+    public function test_a_box_can_be_added_to_a_section_that_has_no_tile_grid(): void
+    {
+        $date = '<section class="page" data-page="date"><div class="sec"><div class="wrap"><div class="sec-h"><h2>Date</h2></div>'
+            .'<div class="subgrid"><button class="sc" data-go="dParsha"><b>Parsha</b><span>All 54</span></button></div>'
+            .'</div></div></section>';
+        $added = Boxes::add($date, 'box_abc12345', 'Box', 'New box', 'Add a line');
+        $this->assertStringContainsString('<b>Parsha</b>', $added);
+        $this->assertStringContainsString('<button class="sc" data-go="box_abc12345" data-box="box_abc12345"><b>New box</b><span>Add a line</span></button>', $added);
+        $this->assertStringNotContainsString('<div class="tiles"', $added);
+        $this->assertStringNotContainsString('<h3>New box</h3>', $added);
+        $this->assertSame($date, Boxes::remove($added, 'box_abc12345'));
+
+        $legacy = $date.'<div class="tiles" data-boxes><button class="tile" data-go="box_abc12345" data-box="box_abc12345" style="--c:var(--navy)"><div class="top"></div><div class="in"><div class="sub">Box</div><h3>New box</h3><p>Add a line</p></div></button></div>';
+        $aligned = Boxes::align($legacy);
+        $this->assertStringContainsString('<button class="sc" data-go="box_abc12345"', $aligned);
+        $this->assertStringNotContainsString('class="tile"', $aligned);
+    }
+
     public function test_a_blank_name_or_a_missing_box_is_refused(): void
     {
         $html = $this->grid();

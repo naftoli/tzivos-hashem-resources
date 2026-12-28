@@ -176,6 +176,8 @@ class BoxesTest extends TestCase
             'title' => 'Handout',
             'description' => 'For the table',
             'file' => UploadedFile::fake()->create('shabbos-menu.pdf', 8, 'application/pdf'),
+            'file_type' => 'feature',
+            'perm' => ['teacher' => ['on' => '1']],
         ])->assertSessionHas('status', 'File added.');
         $upload = Upload::query()->where('page_block_id', $parent->id)->firstOrFail();
         $withFile = $this->person()->getJson('/api/content/pages/'.$parent->block_key)->assertOk()->json('html');
@@ -275,6 +277,63 @@ class BoxesTest extends TestCase
             'base' => hash('sha256', $home->html),
         ])->assertRedirect(route('login'));
         $this->assertSame(0, PageBlock::query()->where('block_key', 'like', 'box_%')->count());
+    }
+
+    public function test_date_and_a_subsection_offer_add_box_and_keep_their_cards(): void
+    {
+        $admin = User::factory()->create(['role' => 'hq_admin']);
+        $site = Site::where('slug', 'resources')->firstOrFail();
+        $bundle = json_decode(file_get_contents(base_path('../src/data/pages/date.json')), true, 512, JSON_THROW_ON_ERROR);
+        $page = Page::create([
+            'site_id' => $site->id, 'slug' => 'date', 'position' => 1,
+            'source_json' => '{}', 'source_sha256' => hash('sha256', '{}'),
+        ]);
+        $date = PageBlock::create([
+            'site_id' => $site->id, 'page_id' => $page->id, 'block_key' => 'date',
+            'position' => 0, 'html' => $bundle['date'],
+        ]);
+        $parsha = PageBlock::create([
+            'site_id' => $site->id, 'page_id' => $page->id, 'block_key' => 'dParsha',
+            'position' => 1, 'html' => $bundle['dParsha'],
+        ]);
+
+        $dateScreen = $this->actingAs($admin)->get(route('admin.pages.block', [$page, $date]))->assertOk();
+        $dateScreen->assertSee('Add box')->assertSee('data-add-box', false)->assertSee('Full Year')->assertSee('Parsha');
+        $parshaScreen = $this->actingAs($admin)->get(route('admin.pages.block', [$page, $parsha]))->assertOk();
+        $parshaScreen->assertSee('Add box')->assertSee('data-add-box', false);
+
+        $originalDate = $date->html;
+        $this->actingAs($admin)->post(route('admin.pages.block.boxes.add', [$page, $date]), [
+            'base' => hash('sha256', $date->html),
+        ])->assertRedirect()->assertSessionHas('status', 'Box added.');
+        $date->refresh();
+        $this->assertStringContainsString('<b>Full Year</b>', $date->html);
+        $this->assertStringContainsString('<b>Parsha</b>', $date->html);
+        $box = PageBlock::query()->where('block_key', 'like', 'box_%')->firstOrFail();
+        $this->assertStringContainsString('<button class="sc" data-go="'.$box->block_key.'" data-box="'.$box->block_key.'"><b>New box</b><span>Add a line</span></button>', $date->html);
+        $this->assertStringNotContainsString('<div class="tiles"', $date->html);
+        $served = $this->person()->getJson('/api/content/pages/date')->assertOk()->json('html');
+        $this->assertStringContainsString('<b>New box</b><span>Add a line</span>', $served);
+        $this->assertStringContainsString('<b>Yom Tov</b>', $served);
+        $this->assertStringNotContainsString('<h3>New box</h3>', $served);
+        $this->person()->getJson('/api/content/pages/'.$box->block_key)->assertOk();
+
+        $this->actingAs($admin)->post(route('admin.pages.block.boxes.add', [$page, $parsha]), [
+            'base' => hash('sha256', $parsha->html),
+        ])->assertSessionHas('status', 'Box added.');
+        $parsha->refresh();
+        $this->assertStringContainsString('data-go="dpBereishis"', $parsha->html);
+        $this->assertStringContainsString('<div class="subgrid rtl" data-boxes>', $parsha->html);
+        $this->assertStringContainsString('<button class="sc rtl" data-go="', $parsha->html);
+        $this->assertStringContainsString('<b>New box</b><span>Add a line</span>', $parsha->html);
+        $this->assertStringNotContainsString('<h3>New box</h3>', $parsha->html);
+        $this->assertStringContainsString('<b>New box</b>', $this->person()->getJson('/api/content/pages/dParsha')->json('html'));
+
+        $this->actingAs($admin)->delete(route('admin.pages.block.boxes.delete', [$page, $date, $box->block_key]), [
+            'base' => hash('sha256', $date->html),
+        ])->assertSessionHas('status', 'Box removed.');
+        $this->assertSame($originalDate, $date->fresh()->html);
+        $this->assertStringNotContainsString('data-boxes', $date->fresh()->html);
     }
 
     public function test_nesting_stops_at_the_depth_limit(): void

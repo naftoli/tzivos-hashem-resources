@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
         $accounts = [
             ['email' => 'admin@example.com', 'name' => 'Admin', 'role' => 'hq_admin'],
             ['email' => 'hqstaff@example.com', 'name' => 'Test HQ Staff', 'role' => 'hq_staff'],
+            ['email' => 'rallies@example.com', 'name' => 'Test Rally Manager', 'role' => 'rally_manager'],
             ['email' => 'base@example.com', 'name' => 'Test Base', 'role' => 'base'],
             ['email' => 'teacher@example.com', 'name' => 'Test Teacher', 'role' => 'teacher'],
             ['email' => 'newssite@example.com', 'name' => 'Test News Site', 'role' => 'news'],

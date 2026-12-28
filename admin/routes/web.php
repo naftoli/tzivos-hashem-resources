@@ -89,16 +89,18 @@ Route::middleware('auth')->group(function () {
             Route::put('/admin/files/visibility', [FileVisibilityController::class, 'update'])->name('admin.files.visibility.update');
             Route::get('/admin/stats', [StatsController::class, 'index'])->name('admin.stats');
             Route::get('/admin/stats.csv', [StatsController::class, 'csv'])->name('admin.stats.csv');
-            // Rally of the Week, the rally list, and each teacher's checks. HQ admin only.
+        });
+
+        // Rally of the Week and its schedule, the rally list, and each teacher's checks
+        Route::middleware('role:hq_admin,rally_manager')->group(function () {
             Route::get('/admin/rallies', [RallyController::class, 'index'])->name('admin.rallies');
-            Route::get('/admin/rallies/create', [RallyController::class, 'create'])->name('admin.rallies.create');
-            Route::post('/admin/rallies', [RallyController::class, 'store'])->name('admin.rallies.store');
             Route::get('/admin/rallies/progress', [RallyController::class, 'progress'])->name('admin.rallies.progress');
             Route::get('/admin/rallies/progress/{learner}', [RallyController::class, 'learner'])->whereNumber('learner')->name('admin.rallies.learner');
-            Route::get('/admin/rallies/{rally}/edit', [RallyController::class, 'edit'])->whereNumber('rally')->name('admin.rallies.edit');
-            Route::put('/admin/rallies/{rally}', [RallyController::class, 'update'])->whereNumber('rally')->name('admin.rallies.update');
             Route::delete('/admin/rallies/{rally}', [RallyController::class, 'destroy'])->whereNumber('rally')->name('admin.rallies.destroy');
             Route::post('/admin/rallies/{rally}/current', [RallyController::class, 'current'])->whereNumber('rally')->name('admin.rallies.current');
+            Route::post('/admin/rallies/{rally}/restore', [RallyController::class, 'restore'])->whereNumber('rally')->name('admin.rallies.restore');
+            Route::put('/admin/rallies/{rally}/schedule', [RallyController::class, 'schedule'])->whereNumber('rally')->name('admin.rallies.schedule');
+            Route::delete('/admin/rallies/{rally}/schedule', [RallyController::class, 'unschedule'])->whereNumber('rally')->name('admin.rallies.unschedule');
         });
 
         Route::middleware('role:hq_admin,hq_staff')->group(function () {
@@ -135,11 +137,14 @@ Route::middleware('auth')->group(function () {
             Route::post('/admin/pages/{page}/blocks/{block}/undo', [PageController::class, 'undo'])->name('admin.pages.block.undo');
             Route::post('/admin/pages/{page}/blocks/{block}/rally-boxes', [PageController::class, 'addRallyBox'])->name('admin.pages.block.rally.add');
             Route::delete('/admin/pages/{page}/blocks/{block}/rally-boxes/{n}', [PageController::class, 'deleteRallyBox'])->whereNumber('n')->name('admin.pages.block.rally.delete');
+            Route::put('/admin/pages/{page}/blocks/{block}/highlight', [PageController::class, 'saveCallout'])->name('admin.pages.block.callout.save');
+            Route::delete('/admin/pages/{page}/blocks/{block}/highlight', [PageController::class, 'removeCallout'])->name('admin.pages.block.callout.remove');
             Route::post('/admin/pages/{page}/blocks/{block}/boxes', [PageController::class, 'addBox'])->name('admin.pages.block.boxes.add');
             Route::post('/admin/pages/{page}/blocks/{block}/boxes/{key}', [PageController::class, 'updateBox'])->where('key', 'box_[a-z0-9]+')->name('admin.pages.block.boxes.update');
             Route::delete('/admin/pages/{page}/blocks/{block}/boxes/{key}', [PageController::class, 'deleteBox'])->where('key', 'box_[a-z0-9]+')->name('admin.pages.block.boxes.delete');
             Route::post('/admin/pages/{page}/blocks/{block}/box-notes', [PageController::class, 'saveBoxNotes'])->name('admin.pages.block.boxes.notes');
             Route::post('/admin/pages/{page}/blocks/{block}/box-files', [PageController::class, 'addBoxFile'])->name('admin.pages.block.boxes.files.add');
+            Route::put('/admin/pages/{page}/blocks/{block}/box-files/{upload}', [PageController::class, 'updateBoxFile'])->whereNumber('upload')->name('admin.pages.block.boxes.files.update');
             Route::delete('/admin/pages/{page}/blocks/{block}/box-files/{upload}', [PageController::class, 'removeBoxFile'])->whereNumber('upload')->name('admin.pages.block.boxes.files.remove');
             Route::post('/admin/pages/{page}/blocks/{block}/sections', [PageController::class, 'addSection'])->name('admin.pages.block.sections.add');
             Route::delete('/admin/pages/{page}/blocks/{block}/sections/{id}', [PageController::class, 'removeSection'])->where('id', 'sec_[a-z0-9]+')->name('admin.pages.block.sections.remove');

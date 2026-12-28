@@ -98,13 +98,27 @@ function onMvTab(event: ClickEvent, el: HTMLElement, scope: ParentNode): boolean
   const mvTab = el.closest<HTMLElement>('.mvtab');
   if (!mvTab) return false;
   event.preventDefault();
+  selectMvTab(mvTab, scope);
+  return true;
+}
+
+/** Show one tab's cards on a tabbed page, and clear any filter over them. */
+function selectMvTab(mvTab: HTMLElement, scope: ParentNode): void {
   const filterScope = mvTab.closest('.wrap') ?? scope;
   filterScope.querySelectorAll('.mvtog').forEach((b) => b.setAttribute('aria-pressed', 'false'));
   filterScope.querySelectorAll('.mvcard').forEach((c) => c.classList.remove('mvhide'));
   filterScope.querySelectorAll('.mvtab').forEach((b) => b.classList.toggle('on', b === mvTab));
   const id = mvTab.getAttribute('data-mvtab');
   filterScope.querySelectorAll('.mvgrid').forEach((g) => g.classList.toggle('off', g.id !== id));
-  return true;
+}
+
+/** Open a page on the tab its link names (`cYomTov?tab=ytg3`). An unknown tab leaves the page as it is. */
+export function openLinkedTab(scope: ParentNode, id: string): void {
+  const tab = Array.from(scope.querySelectorAll<HTMLElement>('.mvtab')).find((b) => b.getAttribute('data-mvtab') === id);
+  if (!tab) return;
+  selectMvTab(tab, scope);
+  // Back returns to the page that linked here, not to the one the button names.
+  scope.querySelector('.crumb .back .bn')?.remove();
 }
 
 function onMvFilter(event: ClickEvent, el: HTMLElement, scope: ParentNode): boolean {

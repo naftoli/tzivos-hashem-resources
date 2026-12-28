@@ -28,14 +28,21 @@ class Campaigns
     }
 
     /**
-     * Sub-campaigns on a campaign's page (the buttons in its first subgrid).
-     * An empty list when the page has none yet.
+     * Sub-campaigns on a campaign's page, in page order. A page sorted into
+     * categories has one subgrid for each. An empty list when it has none yet.
      *
      * @return array<int, array{name:string, desc:string, go:string}>
      */
     public static function subs(string $html): array
     {
-        return self::read($html, 'subgrid', 'sc', fn (string $src) => self::sub($src)) ?? [];
+        $out = [];
+        foreach (HtmlGrid::grids($html, 'subgrid', 'sc') as $grid) {
+            foreach ($grid['items'] as [$start, $end]) {
+                $out[] = HtmlGrid::namedItem(substr($html, $start, $end - $start));
+            }
+        }
+
+        return $out;
     }
 
     /**
@@ -76,6 +83,7 @@ class Campaigns
         return HtmlGrid::insert($html, $grid, $card);
     }
 
+    /** Adds to the first subgrid, above any categories. */
     public static function addSub(string $html, string $name, string $desc, string $go): string
     {
         [$name, $desc] = HtmlGrid::label($name, $desc, $go, 'A campaign needs a name.');
@@ -90,9 +98,32 @@ class Campaigns
         return HtmlGrid::remove($html, HtmlGrid::gridOrFail($html, 'campgrid', 'campcard', 'This page has no campaigns.'), $n);
     }
 
+    /** $n counts across every subgrid, as in subs(). A category left empty goes with its heading. */
     public static function removeSub(string $html, int $n): string
     {
-        return HtmlGrid::removeEmpty($html, 'subgrid', 'sc', $n, 'That sub-campaign was not found.');
+        $grids = HtmlGrid::grids($html, 'subgrid', 'sc');
+        if (count($grids) < 2) {
+            return HtmlGrid::removeEmpty($html, 'subgrid', 'sc', $n, 'That sub-campaign was not found.');
+        }
+        foreach ($grids as $i => $grid) {
+            $count = count($grid['items']);
+            if ($n >= $count) {
+                $n -= $count;
+
+                continue;
+            }
+            $html = HtmlGrid::remove($html, $grid, $n);
+            $left = HtmlGrid::grids($html, 'subgrid', 'sc')[$i];
+            $before = substr($html, 0, $left['start']);
+            $inner = substr($html, $left['open'], $left['close'] - $left['open']);
+            if (trim($inner) !== '' || ! preg_match('/<div class="sh mt">[^<]*<\/div>\s*$/', $before, $m)) {
+                return $html;
+            }
+
+            return substr($before, 0, -strlen($m[0])).substr($html, $left['end']);
+        }
+
+        throw new \InvalidArgumentException('That sub-campaign was not found.');
     }
 
     /** A new campaign page: the parent's breadcrumb, the name, and an empty place for sub-campaigns. */
@@ -117,12 +148,6 @@ class Campaigns
             'desc' => HtmlGrid::capture($src, '/<span class="cc-desc">(.*?)<\/span>/s'),
             'go' => HtmlGrid::buttonGo($src),
         ];
-    }
-
-    /** @return array{name:string, desc:string, go:string} */
-    private static function sub(string $src): array
-    {
-        return HtmlGrid::namedItem($src);
     }
 
     /**

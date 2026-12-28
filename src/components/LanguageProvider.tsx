@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { fetchLanguage, fetchLanguages } from '@/lib/siteApi';
-import { lookupTranslation, type LanguageFile, type SiteLanguage } from '@/lib/languages';
+import { hasFilledTranslations, lookupTranslation, type LanguageFile, type SiteLanguage } from '@/lib/languages';
 
 const STORAGE_KEY = 'th-resources-language';
 
@@ -31,11 +31,18 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let alive = true;
-    fetchLanguages().then((list) => {
+    fetchLanguages().then(async (list) => {
       if (!alive || !list) return;
-      setLanguages(list);
+      const ready: SiteLanguage[] = [];
+      for (const language of list) {
+        const pack = await fetchLanguage(language.id);
+        if (!alive) return;
+        if (pack && !hasFilledTranslations(pack.strings)) continue;
+        ready.push(language);
+      }
+      setLanguages(ready);
       const saved = Number(localStorage.getItem(STORAGE_KEY) || '');
-      if (list.some((language) => language.id === saved)) setCurrentId(saved);
+      if (ready.some((language) => language.id === saved)) setCurrentId(saved);
     });
     return () => {
       alive = false;
@@ -53,6 +60,15 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     let alive = true;
     fetchLanguage(language.id).then((pack) => {
       if (!alive || !pack) return;
+      if (!hasFilledTranslations(pack.strings)) {
+        setLanguages((current) => current.filter((item) => item.id !== language.id));
+        setCurrentId(null);
+        localStorage.removeItem(STORAGE_KEY);
+        setStrings({});
+        setFiles([]);
+        document.documentElement.dir = 'ltr';
+        return;
+      }
       setStrings(pack.strings);
       setFiles(pack.files);
       document.documentElement.dir = pack.rtl ? 'rtl' : 'ltr';

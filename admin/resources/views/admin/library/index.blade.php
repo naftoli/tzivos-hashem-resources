@@ -37,6 +37,13 @@
         .lib details form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-top: 8px; }
         .lib summary { cursor: pointer; color: #3699ff; font-size: 13px; font-weight: 600; }
         .lib .edit { font-size: 12px; font-weight: 600; margin-right: 8px; }
+        @media (max-width: 700px) {
+            .lib { padding: 12px; }
+            .lib details { margin-left: 0; }
+            .lib .row { flex-wrap: wrap; }
+            .lib .add > div, .lib details form > div { flex: 1 1 100%; min-width: 0; max-width: 100%; }
+            .lib input[type=text] { width: 100%; max-width: 100%; }
+        }
     </style>
 @endpush
 

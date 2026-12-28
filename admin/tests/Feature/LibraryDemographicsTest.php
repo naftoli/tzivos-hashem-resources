@@ -49,7 +49,8 @@ class LibraryDemographicsTest extends TestCase
         $topics = strstr($html, 'id="campaigns"', true);
         $this->assertStringNotContainsString('For which demographic', $topics);
         $cards = Campaigns::cards($campaign->html);
-        $subs = Campaigns::subs($hisk->html);
+        // A card that opens a tab on another page has no ticks of its own.
+        $subs = array_filter(Campaigns::subs($hisk->html), fn ($sub) => ! str_contains($sub['go'], '?'));
         $this->assertSame(count($cards) + count($subs) + 2, substr_count($html, 'For which demographic'));
         $this->assertStringNotContainsString('<span class="picked">', $html);
         $this->assertDoesNotMatchRegularExpression('/type="text"[^>]*name="(?:mission|demographic)/', $html);

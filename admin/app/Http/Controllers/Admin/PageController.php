@@ -9,6 +9,7 @@ use App\Models\PageBlockRevision;
 use App\Models\Upload;
 use App\Support\AutoWeekFields;
 use App\Support\Boxes;
+use App\Support\Callout;
 use App\Support\Categories;
 use App\Support\CurrentSite;
 use App\Support\HtmlGrid;
@@ -17,6 +18,7 @@ use App\Support\HtmlMove;
 use App\Support\HtmlText;
 use App\Support\LibraryTopics;
 use App\Support\LibraryTree;
+use App\Support\PageCrumb;
 use App\Support\PageSections;
 use App\Support\RallyBoxes;
 use App\Support\SiteApi;
@@ -103,6 +105,11 @@ class PageController extends Controller
     {
         abort_unless($block->page_id === $page->id, 404);
         PageBlockRevision::purgeExpired();
+        $aligned = Boxes::align($block->html);
+        if ($aligned !== $block->html) {
+            $block->update(['html' => $aligned]);
+            $block->refresh();
+        }
         $segments = HtmlText::segments($block->html);
         $groups = HtmlLayout::groups($block->html);
         $els = HtmlMove::elements($block->html);
@@ -114,18 +121,26 @@ class PageController extends Controller
             'elInfo' => HtmlMove::info($els),
             'groupSizes' => array_map(fn ($g) => count($g['items']), $groups),
             'texts' => array_column($segments, 'text'),
-            'locked' => AutoWeekFields::segmentIndexes($block->html, $segments),
+            'locked' => array_values(array_unique(array_merge(
+                AutoWeekFields::segmentIndexes($block->html, $segments),
+                PageCrumb::navSegmentIndexes($block->html, $segments),
+            ))),
+            'navLinks' => PageCrumb::editorLinks($block),
             'savedUndo' => $block->revisions()->stillUndoable()->count(),
             'base' => hash('sha256', $block->html),
             'rally' => RallyBoxes::boxes($block->html),
+            'canHaveCallout' => Callout::availableOn($page) && Callout::canAdd($block->html),
+            'callout' => Callout::availableOn($page) ? Callout::read($block->html) : null,
             'sections' => PageSections::list($block->html),
             'categories' => $this->categoryLinks($block),
             'hasCategoryGrid' => PageSections::hasCategories($block->html),
             'canAddBoxes' => Boxes::canAddOn($block),
+            'boxLook' => Boxes::look($block->html),
             'isBox' => Boxes::isKey($block->block_key),
             'boxLinks' => Boxes::editorLinks($block),
             'boxTrail' => Boxes::trail($block),
-            'boxFiles' => Boxes::isKey($block->block_key) ? Boxes::files($block->html) : [],
+            'boxFiles' => Boxes::isKey($block->block_key) ? $this->boxFiles($block) : [],
+            'perms' => app(UploadController::class)->formDefaults(null),   // a new file in a box: who can see it
             'boxNotes' => Boxes::isKey($block->block_key) ? Boxes::notes($block->html) : '',
             'boxUploads' => Boxes::isKey($block->block_key) ? $this->boxUploads($block) : [],
             'boxAddUrl' => route('admin.pages.block.boxes.add', [$page, $block]),
@@ -328,6 +343,7 @@ class PageController extends Controller
             return back()->withErrors(['changes' => 'Nothing was saved (the changes could not be read).']);
         }
         $changes = AutoWeekFields::withoutLockedChanges($block->html, $changes);
+        $changes = PageCrumb::withoutNavChanges($block->html, $changes);
         try {
             $html = HtmlText::apply($block->html, $changes, $orders, $nudges);
         } catch (\InvalidArgumentException $e) {
@@ -392,6 +408,50 @@ class PageController extends Controller
         return $this->store($request, $page, $block, $html, false, 'Box deleted.');
     }
 
+    /** Campaign pages: add the yellow highlight box under the title, or change its words. */
+    public function saveCallout(Request $request, Page $page, PageBlock $block)
+    {
+        abort_unless($block->page_id === $page->id && Callout::availableOn($page), 404);
+        // Browsers send line breaks as \r\n but count each as one letter
+        $request->merge(['callout_body' => str_replace("\r\n", "\n", (string) $request->input('callout_body'))]);
+        $data = $request->validate([
+            'callout_heading' => ['nullable', 'string', 'max:'.Callout::MAX_HEADING],
+            'callout_body' => ['required', 'string', 'max:'.Callout::MAX_BODY],
+            'base' => ['required', 'string'],
+        ], [
+            'callout_heading.max' => 'The heading of the highlight box can be up to '.Callout::MAX_HEADING.' letters.',
+            'callout_body.required' => 'Type the words for the highlight box.',
+            'callout_body.max' => 'The highlight box can hold up to '.Callout::MAX_BODY.' letters.',
+        ]);
+        if ($stale = $this->stale($block, $data['base'], 'callout')) {
+            return $stale->withInput();
+        }
+        $had = Callout::read($block->html) !== null;
+        try {
+            $html = Callout::set($block->html, (string) ($data['callout_heading'] ?? ''), $data['callout_body']);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['callout' => $e->getMessage()])->withInput();
+        }
+
+        return $this->store($request, $page, $block, $html, false, $had ? 'Highlight box saved.' : 'Highlight box added.');
+    }
+
+    public function removeCallout(Request $request, Page $page, PageBlock $block)
+    {
+        abort_unless($block->page_id === $page->id && Callout::availableOn($page), 404);
+        $data = $request->validate(['base' => ['required', 'string']]);
+        if ($stale = $this->stale($block, $data['base'], 'callout')) {
+            return $stale;
+        }
+        try {
+            $html = Callout::remove($block->html);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['callout' => $e->getMessage()]);
+        }
+
+        return $this->store($request, $page, $block, $html, false, 'Highlight box removed.');
+    }
+
     /** A new card at the end of this grid, and the page that card opens. */
     public function addBox(Request $request, Page $page, PageBlock $block)
     {
@@ -401,7 +461,7 @@ class PageController extends Controller
             return $stale;
         }
         if (! Boxes::canAddOn($block)) {
-            return back()->withErrors(['boxes' => 'This page has no card grid to add a box to.']);
+            return back()->withErrors(['boxes' => 'This page has no place to add a box.']);
         }
         if (Boxes::depth($block) >= Boxes::MAX_DEPTH) {
             return back()->withErrors(['boxes' => 'This box is nested as far as it can go.']);
@@ -485,7 +545,10 @@ class PageController extends Controller
         return $this->store($request, $page, $block, $html, false, 'Notes saved.');
     }
 
-    /** Upload a file, or attach one already on the site, with a title and a line under it. */
+    /**
+     * Upload a file, or attach one already on the site, with a title and a line under it.
+     * A new file gets the file type and "Who can see it" from the form. One already on the site keeps its own.
+     */
     public function addBoxFile(Request $request, Page $page, PageBlock $block)
     {
         abort_unless($block->page_id === $page->id && Boxes::isKey($block->block_key), 404);
@@ -495,7 +558,7 @@ class PageController extends Controller
             'upload' => ['nullable', 'integer'],
             'file' => ['nullable', 'file', 'max:'.UploadFiles::MAX_KB],
             'base' => ['required', 'string'],
-        ]);
+        ] + ($request->file('file') ? ['file_type' => UploadFiles::fileType()] : []), UploadFiles::fileTypeMessages());
         if ($stale = $this->stale($block, $data['base'], 'boxes')) {
             return $stale;
         }
@@ -514,23 +577,43 @@ class PageController extends Controller
                 return back()->withErrors(['upload' => 'That file is not on the site.'])->withInput();
             }
         }
+        $rows = $upload ? app(UploadController::class)->permissionRows($request) : [];
         $stored = $existing;
         try {
-            $html = DB::transaction(function () use ($request, $block, $upload, $stored, $data) {
+            $html = DB::transaction(function () use ($request, $block, $upload, $stored, $data, $rows) {
                 if ($upload) {
-                    $stored = UploadFiles::keepOnBlock($upload, $block, $request->user(), UploadFiles::everyone(), 'feature');
+                    $stored = UploadFiles::keepOnBlock($upload, $block, $request->user(), $rows, $data['file_type']);
                 }
                 $name = pathinfo($stored->original_name, PATHINFO_FILENAME) ?: $stored->original_name;
                 $title = HtmlGrid::clean((string) ($data['title'] ?? ''), 120);
                 $description = HtmlGrid::clean((string) ($data['description'] ?? ''), 200);
 
-                return Boxes::addFile($block->html, $stored->id, $title !== '' ? $title : $name, $description, SiteApi::file($stored->id));
+                return Boxes::addFile($block->html, $stored->id, $title !== '' ? $title : $name, $description, SiteApi::file($stored->id), $stored);
             });
         } catch (\InvalidArgumentException $e) {
             return back()->withErrors(['boxes' => $e->getMessage()])->withInput();
         }
 
         return $this->store($request, $page, $block, $html, false, 'File added.');
+    }
+
+    /** Change the file type and who can see a file that is already in this box. The card's words stay as they are. */
+    public function updateBoxFile(Request $request, Page $page, PageBlock $block, int $upload)
+    {
+        abort_unless($block->page_id === $page->id && Boxes::isKey($block->block_key), 404);
+        abort_unless(in_array($upload, array_column(Boxes::files($block->html), 'id'), true), 404);
+        $file = Upload::query()->where('site_id', $block->site_id)->findOrFail($upload);
+        // Older uploads have no type yet: they may stay "Not set" until someone picks one
+        $request->validate(['file_type' => UploadFiles::fileType($file->file_type !== null)], UploadFiles::fileTypeMessages());
+        $rows = app(UploadController::class)->permissionRows($request);
+
+        DB::transaction(function () use ($request, $file, $rows) {
+            $file->update(['file_type' => $request->input('file_type') ?: null]);
+            $file->permissions()->delete();
+            $file->permissions()->createMany($rows);
+        });
+
+        return redirect()->route('admin.pages.block', [$page, $block])->with('status', "Saved {$file->original_name}.");
     }
 
     public function removeBoxFile(Request $request, Page $page, PageBlock $block, int $upload)
@@ -556,6 +639,9 @@ class PageController extends Controller
     private function store(Request $request, Page $page, PageBlock $block, string $html, bool $code, string $saved = 'Saved.')
     {
         $html = AutoWeekFields::preserve($block->html, $html);
+        if (Callout::availableOn($page)) {
+            $html = Callout::tidy($html);
+        }
         if ($html !== $block->html) {
             PageBlockRevision::record($block, $block->html, $request->user()->id);
             $block->update(['html' => $html, 'edited_at' => now(), 'edited_by' => $request->user()->id]);
@@ -566,6 +652,26 @@ class PageController extends Controller
         }
 
         return redirect()->route('admin.pages.block', [$page, $block] + ($code ? ['code' => 1] : []))->with('status', $msg);
+    }
+
+    /**
+     * The files in this box, each with its upload (null when it was deleted) and the values for its "Who can see it" form.
+     *
+     * @return list<array{id:int, title:string, description:string, upload:?Upload, perms:array<string, mixed>}>
+     */
+    private function boxFiles(PageBlock $block): array
+    {
+        $files = Boxes::files($block->html);
+        $uploads = Upload::with(['permissions', 'pageBlock.page'])
+            ->where('site_id', $block->site_id)
+            ->whereKey(array_column($files, 'id'))
+            ->get()->keyBy('id');
+
+        return array_map(function (array $file) use ($uploads) {
+            $upload = $uploads->get($file['id']);
+
+            return $file + ['upload' => $upload, 'perms' => $upload ? app(UploadController::class)->formDefaults($upload) : []];
+        }, $files);
     }
 
     /** @return Collection<int, Upload> */

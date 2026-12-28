@@ -20,6 +20,15 @@
             .tile .ic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
             .tile h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; color: #181c32; }
             .tile p { margin: 0; color: #b5b5c3; font-weight: 500; }
+            @media (max-width: 640px) {
+                .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+                .tiles > .error { grid-column: 1 / -1; }
+                .tile { display: flex; flex-direction: column; min-width: 0; min-height: 136px; padding: 14px 12px 12px; border-radius: 12px; }
+                .tile .ic { width: 36px; height: 36px; margin-bottom: 10px; border-radius: 9px; }
+                .tile .ic svg { width: 18px; height: 18px; }
+                .tile h3 { margin: 0 0 4px; font-size: 13.5px; line-height: 1.25; overflow-wrap: anywhere; }
+                .tile p { font-size: 11.5px; line-height: 1.35; overflow-wrap: anywhere; }
+            }
         </style>
     @endpush
 

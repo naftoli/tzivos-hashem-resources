@@ -14,7 +14,24 @@ export function pageHtmlFrom(data: unknown): string | null {
 export function languagesFrom(data: unknown): SiteLanguage[] | null {
   if (!data || typeof data !== 'object') return null;
   const languages = (data as { languages?: unknown }).languages;
-  return Array.isArray(languages) ? (languages as SiteLanguage[]) : null;
+  if (!Array.isArray(languages)) return null;
+  const listed: SiteLanguage[] = [];
+  for (const item of languages) {
+    if (!item || typeof item !== 'object') continue;
+    const language = item as { id?: unknown; name?: unknown; rtl?: unknown; strings?: unknown };
+    if (typeof language.id !== 'number' || typeof language.name !== 'string' || language.name.trim() === '') {
+      continue;
+    }
+    if (language.strings && typeof language.strings === 'object' && !filledMap(language.strings as Record<string, unknown>)) {
+      continue;
+    }
+    listed.push({ id: language.id, name: language.name, rtl: Boolean(language.rtl) });
+  }
+  return listed;
+}
+
+function filledMap(map: Record<string, unknown>): boolean {
+  return Object.values(map).some((value) => typeof value === 'string' && value.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim() !== '');
 }
 
 export function languagePackFrom(data: unknown, id: number): LanguagePack | null {
@@ -39,24 +56,31 @@ export interface RallyLink {
   article: string | null;
 }
 
-export interface RallySicha {
+export type RallyStatus = 'learned' | 'this_week' | 'missed' | 'not_scheduled';
+
+export interface RallyItem {
+  id: number;
   title: string;
+  date: string;
+  year: string;
+  current: boolean;
+  used: boolean;
+  learnt: boolean;
+  status: RallyStatus;
   pages: number | null;
   links: RallyLink[];
 }
 
-export interface RallyItem {
-  id: number;
-  week: string;
-  parsha: string;
-  date: string;
-  current: boolean;
-  learnt: boolean;
-  sichos: RallySicha[];
+export interface RallyProgress {
+  scheduled_learned: number;
+  scheduled_total: number;
+  total_learned: number;
+  total: number;
 }
 
 export interface RallyList {
   currentId: number | null;
+  progress: RallyProgress;
   rallies: RallyItem[];
 }
 
@@ -79,41 +103,81 @@ function rallyLinkFrom(value: unknown): RallyLink | null {
   return { label: row.label, file, embed: httpsUrl(row.embed), href: httpsUrl(row.href), article };
 }
 
+function linksFrom(value: unknown): RallyLink[] | null {
+  if (!Array.isArray(value)) return null;
+  const links: RallyLink[] = [];
+  for (const link of value) {
+    const parsed = rallyLinkFrom(link);
+    if (!parsed) return null;
+    links.push(parsed);
+  }
+  return links;
+}
+
+/** The Rally of the Week is still open, so it is "this week" and not "missed" until another rally replaces it. */
+export function rallyStatus(rally: Pick<RallyItem, 'learnt' | 'current' | 'used'>): RallyStatus {
+  if (rally.learnt) return 'learned';
+  if (rally.current) return 'this_week';
+  return rally.used ? 'missed' : 'not_scheduled';
+}
+
 function rallyFrom(value: unknown): RallyItem | null {
   if (!value || typeof value !== 'object') return null;
   const row = value as Record<string, unknown>;
-  if (typeof row.id !== 'number' || typeof row.week !== 'string' || !Array.isArray(row.sichos)) return null;
-  const sichos: RallySicha[] = [];
-  for (const sicha of row.sichos) {
-    if (!sicha || typeof sicha !== 'object') return null;
-    const item = sicha as Record<string, unknown>;
-    if (typeof item.title !== 'string' || !Array.isArray(item.links)) return null;
-    const links: RallyLink[] = [];
-    for (const link of item.links) {
-      const parsed = rallyLinkFrom(link);
-      if (!parsed) return null;
-      links.push(parsed);
-    }
-    sichos.push({
-      title: item.title,
-      pages: typeof item.pages === 'number' ? item.pages : null,
-      links,
-    });
+  if (typeof row.id !== 'number') return null;
+  const title = typeof row.title === 'string' ? row.title : typeof row.week === 'string' ? row.week : '';
+  if (title === '') return null;
+  let links = linksFrom(row.links);
+  let pages = typeof row.pages === 'number' ? row.pages : null;
+  if (!links && Array.isArray(row.sichos) && row.sichos[0] && typeof row.sichos[0] === 'object') {
+    const sicha = row.sichos[0] as Record<string, unknown>;
+    links = linksFrom(sicha.links);
+    if (typeof sicha.pages === 'number') pages = sicha.pages;
   }
+  if (!links) return null;
+  const learnt = row.learnt === true;
+  const current = row.current === true;
+  const used = row.used === true || current;
   return {
     id: row.id,
-    week: row.week,
-    parsha: typeof row.parsha === 'string' ? row.parsha : '',
+    title,
     date: typeof row.date === 'string' ? row.date : '',
-    current: row.current === true,
-    learnt: row.learnt === true,
-    sichos,
+    year: typeof row.year === 'string' ? row.year : '',
+    current,
+    used,
+    learnt,
+    status: rallyStatus({ learnt, current, used }),
+    pages,
+    links,
+  };
+}
+
+function count(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+function progressFrom(value: unknown, rallies: RallyItem[]): RallyProgress {
+  if (value && typeof value === 'object') {
+    const row = value as Record<string, unknown>;
+    return {
+      scheduled_learned: count(row.scheduled_learned),
+      scheduled_total: count(row.scheduled_total),
+      total_learned: count(row.total_learned),
+      total: count(row.total) || rallies.length,
+    };
+  }
+  const scheduled = rallies.filter((rally) => rally.used);
+  return {
+    scheduled_learned: scheduled.filter((rally) => rally.learnt).length,
+    scheduled_total: scheduled.length,
+    total_learned: rallies.filter((rally) => rally.learnt).length,
+    total: rallies.length,
   };
 }
 
 export function ralliesFrom(data: unknown): RallyList | null {
   if (!data || typeof data !== 'object') return null;
-  const body = data as { current_id?: unknown; rallies?: unknown };
+  const body = data as { current_id?: unknown; rallies?: unknown; progress?: unknown };
   if (!Array.isArray(body.rallies)) return null;
   const rallies: RallyItem[] = [];
   for (const row of body.rallies) {
@@ -121,7 +185,11 @@ export function ralliesFrom(data: unknown): RallyList | null {
     if (!rally) return null;
     rallies.push(rally);
   }
-  return { currentId: typeof body.current_id === 'number' ? body.current_id : null, rallies };
+  return {
+    currentId: typeof body.current_id === 'number' ? body.current_id : null,
+    progress: progressFrom(body.progress, rallies),
+    rallies,
+  };
 }
 
 export function searchHitsFrom(data: unknown): RemoteSearchHit[] | null {

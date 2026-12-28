@@ -5,11 +5,10 @@ namespace App\Support;
 use App\Models\Rally;
 use App\Models\RallyCheck;
 use App\Models\RallyLearner;
-use App\Models\RallySicha;
-use App\Models\User;
-use App\Services\MashpiaRoleMapper;
+use App\Support\IndividualRallies;
+use App\Support\RallyProgress;
 
-/** A teacher, principal, or Headquarters person's own rally checklist, stored by email. */
+/** Anyone's rally list. Signed-in people also keep a personal checklist, stored by email. */
 class TeacherRallies
 {
     /**
@@ -29,57 +28,67 @@ class TeacherRallies
         'https://www.chabad.org/therebbe/livingtorah/player_cdo/aid/1827342/jewish/Lag-Bomer-Parade.htm' => 'https://hls-vod-cdn.chabad.org/vod/_definst_/smil:smil_cache1/64/6401203.smil/playlist.m3u8?v=22120841',
     ];
 
-    public static function allows(SiteViewer $viewer): bool
+    /** @return array{current_id: ?int, progress: array<string, int>, rallies: list<array<string, mixed>>} */
+    public static function listFor(?SiteViewer $viewer): array
     {
-        // Stored admin level. Headquarters is HQ admin or HQ staff.
-        if ($viewer->role === 'teacher' || in_array($viewer->role, User::ADMIN_SITE_ROLES, true)) {
-            return true;
+        $empty = [
+            'current_id' => null,
+            'progress' => RallyProgress::summary(collect(), []),
+            'rallies' => [],
+        ];
+        if (! IndividualRallies::ensureReady()) {
+            return $empty;
         }
 
-        // Mashpia words the public site shows, such as "Principal" or "Headquarters".
-        return in_array(self::roleKey($viewer->mashpiaRole), ['principal', 'headquarters', 'hq', 'hq admin', 'hq staff'], true);
-    }
-
-    /** Same folding the public site uses: case, spaces, underscores, and hyphens. */
-    private static function roleKey(?string $role): string
-    {
-        $key = str_replace(['_', '-'], ' ', MashpiaRoleMapper::normalize($role));
-
-        return trim(preg_replace('/\s+/u', ' ', $key) ?? '');
-    }
-
-    /** @return array{current_id: ?int, rallies: list<array<string, mixed>>} */
-    public static function listFor(SiteViewer $viewer): array
-    {
         $learnt = [];
-        $learner = RallyLearner::query()->where('email', strtolower($viewer->email))->first();
-        if ($learner) {
-            $learnt = $learner->checks()->pluck('rally_id')->all();
+        if ($viewer) {
+            $learner = self::remember($viewer);
+            $learntIds = $learner->checks()->pluck('rally_id')->all();
+            $learnt = array_fill_keys($learntIds, true);
         }
 
         $current = null;
         $rows = [];
-        $rallies = Rally::query()->with('sichos')->orderBy('position')->orderBy('id')->get();
+        try {
+            $rallies = Rally::query()->orderBy('sort_key')->orderBy('id')->get();
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $empty;
+        }
         foreach ($rallies as $rally) {
             if ($rally->is_current) {
                 $current = $rally->id;
             }
+            $isLearnt = isset($learnt[$rally->id]);
+            $links = self::links(is_array($rally->links) ? $rally->links : []);
             $rows[] = [
                 'id' => $rally->id,
-                'week' => $rally->week_label,
-                'parsha' => (string) $rally->parsha,
+                'title' => (string) $rally->title,
                 'date' => (string) $rally->hebrew_date,
+                'year' => (string) $rally->hebrew_year,
                 'current' => (bool) $rally->is_current,
-                'learnt' => in_array($rally->id, $learnt, true),
-                'sichos' => $rally->sichos->map(fn (RallySicha $sicha) => [
-                    'title' => $sicha->title,
-                    'pages' => $sicha->pages,
-                    'links' => self::links(is_array($sicha->links) ? $sicha->links : []),
-                ])->values(),
+                'used' => $rally->scheduled(),
+                'learnt' => $isLearnt,
+                'status' => RallyProgress::status($rally, $isLearnt),
+                'pages' => $rally->pages,
+                'links' => $links,
+                // The public viewer still reads a one-sicha list for this rally.
+                'week' => (string) $rally->title,
+                'parsha' => (string) $rally->title,
+                'sichos' => [[
+                    'title' => (string) $rally->title,
+                    'pages' => $rally->pages,
+                    'links' => $links,
+                ]],
             ];
         }
 
-        return ['current_id' => $current, 'rallies' => $rows];
+        return [
+            'current_id' => $current,
+            'progress' => RallyProgress::summary($rallies, $learnt),
+            'rallies' => $rows,
+        ];
     }
 
     public static function setLearnt(SiteViewer $viewer, Rally $rally, bool $learnt): bool

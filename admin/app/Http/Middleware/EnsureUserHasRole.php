@@ -8,7 +8,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class EnsureUserHasRole
 {
-    /** Usage: ->middleware('role:hq_admin,hq_staff') with the stored role values from User::ROLES */
+    /** Usage: ->middleware('role:hq_admin,hq_staff') with the stored role values from User::assignableRoles() */
     public function handle(Request $request, Closure $next, string ...$roles): Response
     {
         if (! $request->user() || ! in_array($request->user()->role, $roles, true)) {

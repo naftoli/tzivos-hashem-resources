@@ -145,6 +145,10 @@ bdi{unicode-bidi:isolate}
 .prose .lead{font-family:'Saira Condensed',Impact,sans-serif;font-weight:600;font-size:22px;
   line-height:1.3;color:var(--lead,var(--orange));letter-spacing:.2px;margin:6px 0 14px}
 .pageimg img.zoom{cursor:zoom-in}
+a.card{text-decoration:none;color:inherit}
+.boxfile .cardimg,.card .cardimg{display:block;width:100%;height:132px;object-fit:cover;object-position:top center;background:#eef1f6}
+.filetile{display:flex;align-items:center;justify-content:center;color:var(--muted);font-family:"Saira Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;font-weight:700;font-size:30px;letter-spacing:.12em}
+.boxfile .filetile,.card .filetile{display:flex;cursor:pointer}
 .cardimg{display:block;width:100%;height:132px;object-fit:cover;object-position:top center;
   border-radius:10px 10px 0 0;background:#fff;border-bottom:1px solid var(--line);cursor:zoom-in}
 .card{overflow:hidden}
@@ -235,6 +239,7 @@ bdi{unicode-bidi:isolate}
 
 /* ---- tiles (home menu) -------------------------------------------------- */
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:16px;align-items:stretch}
+.tiles[data-boxes]{margin-top:18px}
 .tile{display:flex;flex-direction:column}
 .tile .in{flex:1}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:11px;overflow:hidden;cursor:pointer;
@@ -334,12 +339,14 @@ bdi{unicode-bidi:isolate}
 
 /* ---- generic bits ------------------------------------------------------- */
 .note{background:#FFF8E4;border:1px solid #F0DCA0;border-radius:9px;padding:14px 17px;font-size:15.5px;margin-bottom:22px}
+.titlerow+.note,.metarow+.note{margin-top:16px}
 .note b{font-family:"Saira Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;font-size:12px;display:block;color:#8A6A00;margin-bottom:3px}
 .empty{background:#fff;border:1.5px dashed var(--line);border-radius:11px;padding:34px;text-align:center}
 .empty h3{font-family:"Poppins","Segoe UI",system-ui,sans-serif;font-weight:400;font-size:22px;margin-bottom:7px}
 .empty p{color:var(--muted);max-width:520px;margin:0 auto}
 
 .subgrid, .catgrid, .sichgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.subgrid[data-boxes], .catgrid[data-boxes], .sichgrid[data-boxes], .campgrid[data-boxes], .rgrid[data-boxes], .cards[data-boxes]{margin-top:14px}
 .catgrid, .sichgrid{margin-top:14px}
 .sc, .cat, .sicha{background:#fff;border:1px solid var(--line);border-radius:10px;padding:15px 17px;cursor:pointer;text-align:left;
   font:inherit;color:inherit;transition:transform .12s,box-shadow .12s;box-shadow:var(--shadow)}
@@ -466,11 +473,8 @@ html.on-mivtza .caltitle .calmiv{display:inline-block}
 .ladder .r{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;padding:7px 10px;border-radius:7px}
 .ladder .r .i{font-family:"Saira Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;font-size:12px;color:var(--muted);text-align:right}
 .ladder .r b{font-weight:600}
-.ladder .r.cmd{background:#EFF3FC}
-.ladder .r.top{background:var(--navy);color:#fff}
-.ladder .r.top .i{color:#C9D6EF}
 .ladder .div{font-family:"Saira Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;font-size:11.5px;letter-spacing:.18em;text-transform:uppercase;
-  color:var(--muted);padding:9px 10px 3px;border-top:1px dashed var(--line);margin-top:5px}
+  color:var(--muted);padding:9px 10px 3px}
 
 /* run of show */
 .ros{display:grid;gap:13px;counter-reset:s}

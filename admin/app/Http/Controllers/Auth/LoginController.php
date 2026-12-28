@@ -141,7 +141,7 @@ class LoginController extends Controller
         return $this->completeLogin($request, $user, $remember, $reason);
     }
 
-    /** Only HQ admin and HQ staff (and the Owner) may sign in to the admin. The other levels are only for the public site. */
+    /** Only HQ admin, HQ staff, and Rally manager (and the Owner) may sign in to the admin. The other levels are only for the public site. */
     protected function completeLogin(Request $request, User $user, bool $remember, string $reason): RedirectResponse
     {
         if (! $user->canAccessAdminSite()) {
@@ -159,7 +159,13 @@ class LoginController extends Controller
         $request->session()->regenerate();
         $this->logAdmin($user, LoginLog::ALLOWED, $reason);
 
-        return redirect()->intended(route('dashboard'));
+        if ($user->isRallyManager()) {
+            $request->session()->forget('url.intended');   // it may be a screen they can't open
+
+            return redirect()->route($user->homeRoute());
+        }
+
+        return redirect()->intended(route($user->homeRoute()));
     }
 
     private function logAdmin(?User $user, string $status, string $reason, ?string $email = null, ?string $name = null, ?string $mashpiaRole = null, ?string $siteRole = null): void

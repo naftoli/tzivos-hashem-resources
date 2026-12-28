@@ -9,7 +9,7 @@
         .crumbs a { color: #7e8299; }
         .meta { color: #b5b5c3; font-size: 12px; font-weight: 500; }
         .help { background: #f3f6f9; border-radius: 8px; padding: 12px 16px; margin-bottom: 14px; color: #5e6278; }
-        .bar { position: sticky; top: 64px; z-index: 30; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: #fff; padding: 12px 26px; border-bottom: 1px solid var(--line); }
+        .bar { position: sticky; top: var(--topbar, 64px); z-index: 30; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: #fff; padding: 12px 26px; border-bottom: 1px solid var(--line); }
         .movebar { display: inline-flex; gap: 6px; padding-left: 10px; border-left: 1px solid var(--line); }
         .movebar[hidden] { display: none; }
         .bar .count { color: #7e8299; font-weight: 500; }
@@ -36,6 +36,26 @@
         .rally .add label { display: block; font-size: 12px; color: #7e8299; margin-bottom: 4px; }
         .rally .add input[type=text] { height: 38px; padding: 0 10px; border: 1px solid #e4e6ef; border-radius: 6px; font: inherit; }
         .rally .add .chk { display: flex; align-items: center; gap: 6px; height: 38px; margin: 0; color: #3f4254; font-size: 13px; }
+        .rally .add > div, .rally .add input { max-width: 100%; }
+        .rally .boxfile { flex-wrap: wrap; }
+        .rally .boxfile form { margin-left: 0; }
+        .boxfile-main { flex: 1; min-width: 200px; }
+        .boxfile-main > span { margin-left: 8px; }
+        .boxfile-who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 4px; }
+        .boxfile-edit { padding: 6px 0 18px; max-width: 900px; }
+        .newfile { border: 0; margin: 14px 0 0; padding: 0; min-width: 0; max-width: 900px; }
+        .addfile { margin-top: 14px; }
+        .newfile:not([hidden]) + .addfile { margin-top: 0; }
+        @media (max-width: 640px) { .boxfile-main { flex-basis: 100%; } }
+        .callout summary { display: inline-flex; list-style: none; color: var(--blue); }
+        .callout summary::-webkit-details-marker { display: none; }
+        .callout details { margin: 10px 0 0; border: 0; padding: 0; }
+        .callout .box { max-width: 760px; margin: 12px 0; background: #FFF8E4; border: 1px solid #F0DCA0; border-radius: 9px; padding: 14px 17px; }
+        .callout .box label { display: block; font-size: 12px; font-weight: 600; color: #8A6A00; margin-bottom: 4px; }
+        .callout .box input, .callout .box textarea { width: 100%; min-height: 0; padding: 8px 10px; border: 1px solid #F0DCA0; border-radius: 6px; background: #fff; font: inherit; }
+        .callout .box input { margin-bottom: 12px; }
+        .callout .box textarea { display: block; min-height: 84px; resize: vertical; }
+        .callout .acts { display: flex; gap: 10px; }
         textarea { width: 100%; min-height: 60vh; padding: 12px; border: 1px solid #e4e6ef; border-radius: 8px; background: #f9fafc; font: 13px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
     </style>
     <div class="crumbs"><a href="{{ route('admin.pages') }}">Site pages</a> › <a href="{{ route('admin.pages.show', $page) }}">{{ \App\Support\SitePages::label($page) }}</a>@foreach ($boxTrail as $step) › <a href="{{ $step['url'] }}">{{ $step['name'] }}</a>@endforeach › {{ $isBox ? ($block->heading() ?: 'Box') : $block->block_key }}</div>
@@ -85,8 +105,44 @@
         <form id="undoForm" method="POST" action="{{ route('admin.pages.block.undo', [$page, $block]) }}" hidden>@csrf</form>
 
         <div class="card-body">
-            <div class="help" id="helpWords">Click on any words below and type to change them. Only the words change; the layout stays the same. @if ($canAddBoxes) The <b>+ Add box</b> card at the end of a grid adds a card. Click a card you added (not its words) to open it. @endif When you're done, press <b>Save</b>.</div>
+            <div class="help" id="helpWords">Click on any words below and type to change them. Only the words change; the layout stays the same. Click a card or button (not its words), or press <b>Open</b>, to open that page. The <b>Back</b> button and the names in the trail go to those pages. @if ($canAddBoxes) The <b>+ Add box</b> card at the end of the page adds a card. Click a card you added (not its words) to open it. @endif When you're done, press <b>Save</b>.</div>
             <div class="help" id="helpMove" hidden><span data-only="free"><b>Move freely:</b> hold the mouse down on any line of text or box and drag it a little, or as far as you like, in any direction. Or click it and use the arrow keys (1 pixel per press, hold <b>Shift</b> for 10). To move the bigger box it sits in, press <b>Pick the box around it</b>. <b>Reset position</b> puts it back exactly where it was.</span><span data-only="swap" hidden><b>Swap places:</b> click a box, button or piece of text (red outline marks what can swap). Then use <b>Earlier</b> / <b>Later</b>, or drag it onto a neighbor to swap them.</span> Nothing is added or removed. <b>Undo</b> / <b>Redo</b> go one step at a time. When you're done, press <b>Save</b>.</div>
+
+            @if ($canHaveCallout)
+                <div class="rally callout" id="calloutBox">
+                    <h3>Highlight box</h3>
+                    <div class="meta">The yellow box under this page's title. Saving or removing it here happens right away (you don't need to press Save above), and it can be undone for 24 hours.</div>
+                    @if ($callout === null)
+                    <details @if (old('callout_body') !== null || old('callout_heading') !== null || $errors->hasAny(['callout', 'callout_heading', 'callout_body'])) open @endif>
+                        <summary class="btn light">+ Add a highlight box</summary>
+                    @endif
+                    <form id="calloutForm" method="POST" action="{{ route('admin.pages.block.callout.save', [$page, $block]) }}">
+                        @csrf
+                        @method('PUT')
+                        <input type="hidden" name="base" value="{{ $base }}">
+                        <div class="box">
+                            <label for="calloutHeading">Heading (optional)</label>
+                            <input type="text" id="calloutHeading" name="callout_heading" dir="auto" maxlength="{{ \App\Support\Callout::MAX_HEADING }}" value="{{ old('callout_heading', $callout['heading'] ?? '') }}" placeholder="e.g. The tefillah curriculum">
+                            <label for="calloutBody">Words</label>
+                            <textarea id="calloutBody" name="callout_body" dir="auto" maxlength="{{ \App\Support\Callout::MAX_BODY }}" required>{{ old('callout_body', $callout['body'] ?? '') }}</textarea>
+                        </div>
+                    </form>
+                    <div class="acts">
+                        <button type="submit" class="btn" form="calloutForm">{{ $callout === null ? 'Add highlight box' : 'Save highlight box' }}</button>
+                        @if ($callout !== null)
+                            <form method="POST" action="{{ route('admin.pages.block.callout.remove', [$page, $block]) }}" onsubmit="return confirm('Remove the highlight box from this page?')" style="margin:0">
+                                @csrf
+                                @method('DELETE')
+                                <input type="hidden" name="base" value="{{ $base }}">
+                                <button type="submit" class="btn light">Remove</button>
+                            </form>
+                        @endif
+                    </div>
+                    @if ($callout === null)
+                    </details>
+                    @endif
+                </div>
+            @endif
 
             @if ($rally !== null)
                 <div class="rally" id="rallyBoxes">
@@ -183,9 +239,23 @@
                 @if ($boxFiles !== [])
                     <div class="rows">
                         @foreach ($boxFiles as $file)
-                            <div class="row">
-                                <b>{{ $file['title'] }}</b>
-                                <span>{{ $file['description'] }}</span>
+                            @php $isLastForm = (int) old('box_file') === $file['id']; @endphp
+                            <div class="row boxfile">
+                                <div class="boxfile-main">
+                                    <b>{{ $file['title'] }}</b>
+                                    <span>{{ $file['description'] }}</span>
+                                    <div class="boxfile-who">
+                                        @if ($file['upload'])
+                                            <span class="pill {{ $file['upload']->file_type ? 'purple' : 'grey' }}" title="File type">{{ $file['upload']->typeLabel() }}</span>
+                                            @include('admin.uploads._viewers', ['upload' => $file['upload']])
+                                        @else
+                                            <span class="pill grey">Deleted file</span>
+                                        @endif
+                                    </div>
+                                </div>
+                                @if ($file['upload'])
+                                    <button type="button" class="btn light" data-edit-file aria-expanded="{{ $isLastForm ? 'true' : 'false' }}" aria-controls="boxFile{{ $file['id'] }}">Edit</button>
+                                @endif
                                 <form method="POST" action="{{ route('admin.pages.block.boxes.files.remove', [$page, $block, $file['id']]) }}" onsubmit="return confirm('Remove “{{ $file['title'] }}” from this box?')">
                                     @csrf
                                     @method('DELETE')
@@ -193,28 +263,65 @@
                                     <button type="submit" class="btn light">Remove</button>
                                 </form>
                             </div>
+                            @if ($file['upload'])
+                                <form class="boxfile-edit" id="boxFile{{ $file['id'] }}" method="POST" action="{{ route('admin.pages.block.boxes.files.update', [$page, $block, $file['id']]) }}" @if (! $isLastForm) hidden @endif>
+                                    @csrf
+                                    @method('PUT')
+                                    <input type="hidden" name="box_file" value="{{ $file['id'] }}">
+                                    @include('admin.uploads._type', ['upload' => $file['upload'], 'typeId' => 'fileType'.$file['id'], 'useOld' => $isLastForm])
+                                    @include('admin.uploads._access', ['perms' => $file['perms'], 'useOld' => $isLastForm])
+                                    @if ($file['upload']->pageBlock && ! $file['upload']->pageBlock->is($block))
+                                        <p class="meta">This file is also on {{ $file['upload']->pageLabel() }}. The change counts there too.</p>
+                                    @endif
+                                    <button type="submit" class="btn">Save</button>
+                                </form>
+                            @endif
                         @endforeach
                     </div>
                 @endif
-                <form class="add" method="POST" action="{{ route('admin.pages.block.boxes.files.add', [$page, $block]) }}" enctype="multipart/form-data">
+                <form method="POST" action="{{ route('admin.pages.block.boxes.files.add', [$page, $block]) }}" enctype="multipart/form-data">
                     @csrf
                     <input type="hidden" name="base" value="{{ $base }}">
-                    <div><label for="fileTitle">Title</label><input type="text" id="fileTitle" name="title" maxlength="120" value="{{ old('title') }}" placeholder="Shown on the card"></div>
-                    <div><label for="fileLine">Line under the title</label><input type="text" id="fileLine" name="description" maxlength="200" value="{{ old('description') }}" placeholder="Optional" size="28"></div>
-                    <div><label for="fileUpload">Upload a file</label><input type="file" id="fileUpload" name="file"></div>
-                    @if ($boxUploads->isNotEmpty())
-                        <div><label for="fileExisting">Or attach one already on the site</label>
-                            <select id="fileExisting" name="upload" style="height:38px;padding:0 10px;border:1px solid #e4e6ef;border-radius:6px;font:inherit;background:#fff;max-width:280px">
-                                <option value="">Choose a file</option>
-                                @foreach ($boxUploads as $upload)
-                                    <option value="{{ $upload->id }}">{{ $upload->original_name }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                    @endif
-                    <button type="submit" class="btn">Add file</button>
+                    <div class="add">
+                        <div><label for="fileTitle">Title</label><input type="text" id="fileTitle" name="title" maxlength="120" value="{{ old('title') }}" placeholder="Shown on the card"></div>
+                        <div><label for="fileLine">Line under the title</label><input type="text" id="fileLine" name="description" maxlength="200" value="{{ old('description') }}" placeholder="Optional" size="28"></div>
+                        <div><label for="fileUpload">Upload a file</label><input type="file" id="fileUpload" name="file"></div>
+                        @if ($boxUploads->isNotEmpty())
+                            <div><label for="fileExisting">Or attach one already on the site</label>
+                                <select id="fileExisting" name="upload" style="height:38px;padding:0 10px;border:1px solid #e4e6ef;border-radius:6px;font:inherit;background:#fff;max-width:280px">
+                                    <option value="">Choose a file</option>
+                                    @foreach ($boxUploads as $upload)
+                                        <option value="{{ $upload->id }}">{{ $upload->original_name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endif
+                    </div>
+                    <fieldset class="newfile" id="newFileOnly">
+                        @include('admin.uploads._type', ['upload' => null, 'useOld' => old('box_file') === null])
+                        @include('admin.uploads._access', ['useOld' => old('box_file') === null])
+                    </fieldset>
+                    <button type="submit" class="btn addfile">Add file</button>
                 </form>
             </div>
+            @push('scripts')
+            <script>
+            (function () {
+                document.querySelectorAll('[data-edit-file]').forEach(btn => btn.addEventListener('click', () => {
+                    const panel = document.getElementById(btn.getAttribute('aria-controls'));
+                    panel.hidden = !panel.hidden;
+                    btn.setAttribute('aria-expanded', String(!panel.hidden));
+                }));
+                // A file already on the site keeps its own type and who can see it, so those boxes are only for a new one
+                const file = document.getElementById('fileUpload'), existing = document.getElementById('fileExisting'), only = document.getElementById('newFileOnly');
+                if (!existing) return;
+                const sync = () => { only.hidden = only.disabled = existing.value !== ''; };
+                file.addEventListener('change', () => { if (file.files.length) existing.value = ''; sync(); });
+                existing.addEventListener('change', () => { if (existing.value) file.value = ''; sync(); });
+                sync();
+            })();
+            </script>
+            @endpush
             @endif
 
             <div id="previewWrap"><iframe id="preview" sandbox="allow-same-origin" title="Preview of {{ $block->block_key }}"></iframe></div>
@@ -248,7 +355,10 @@
         const ELS = @json($elInfo); // per element that can be nudged: [tag, style without our nudge (null = none), x, y, kind]
         const ASSETS = @json(asset('site-preview'));
         const CAN_ADD = @json((bool) $canAddBoxes);
+        const BOX_LOOK = @json($boxLook);
         const BOX_LINKS = @json($boxLinks);
+        const NAV_LINKS = @json($navLinks ?? []);
+        const HERE_KEY = @json($block->block_key);
         const BOX_ADD = @json($boxAddUrl);
         const BOX_UPDATE = @json($boxUpdateUrl);
         const BOX_DELETE = @json($boxDeleteUrl);
@@ -261,6 +371,8 @@
             + '.tzh-edit:focus{outline:2px solid #1B4FD8;outline-offset:1px}'
             + '.tzh-edit.tzh-changed{background:rgba(255,214,0,.45)}'
             + 'a,button{cursor:text}'
+            + '.crumb button{cursor:pointer}'
+            + '.crumb button:hover{text-decoration:underline}'
             + '.tzh-swap [data-tzh-g]{outline:1px dashed rgba(225,27,46,.55);outline-offset:-1px;cursor:pointer}'
             + '.tzh-free [data-tze]{cursor:move;touch-action:none}'
             + '.tzh-free .tzh-hov{outline:1px dashed rgba(225,27,46,.85);outline-offset:1px}'
@@ -276,10 +388,20 @@
             + '.tzh-addbox{border:1.5px dashed #b7c0d4!important;background:#f8fafc!important;box-shadow:none!important}'
             + '.tzh-addbox .top{background:transparent!important}'
             + '.tzh-addbox .in{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:118px;color:#5c6b8a;text-align:center}'
-            + '.tzh-addbox h3{font-size:16px;color:#14265C}'
+            + '.tzh-addbox h3,.sc.tzh-addbox b,.rc.tzh-addbox b,.campcard.tzh-addbox .cc-name,.card.tzh-addbox b{font-size:16px;color:#14265C}'
+            + '.sc.tzh-addbox,.rc.tzh-addbox,.cat.tzh-addbox,.sicha.tzh-addbox{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:82px;text-align:center}'
+            + '.campcard.tzh-addbox,.card.tzh-addbox{align-items:center;justify-content:center;min-height:82px;text-align:center}'
+            + '.subgrid[data-boxes],.campgrid[data-boxes],.rgrid[data-boxes],.cards[data-boxes]{margin-top:14px}'
             + '.tzh-addbox .addplus{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#e8eef8;color:#1B4FD8}'
             + '.tzh-addbox .addplus svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}'
-            + '.tzh-addbox,.tzh-addbox *,.tzh-boxtools,.tzh-boxtools *{cursor:pointer!important}'
+            + '.tzh-addbox,.tzh-addbox *,.tzh-boxtools,.tzh-boxtools *,.tzh-open{cursor:pointer!important}'
+            + '.tzh-openhost{position:relative}'
+            + '.tzh-open{all:unset;position:absolute;top:10px;right:10px;z-index:2;display:inline-flex;align-items:center;font:600 11px/1 system-ui,sans-serif;padding:4px 7px;border-radius:4px;background:#eef2f8;color:#1b283f;box-shadow:0 0 0 1px rgba(20,38,92,.08)}'
+            + '.tzh-open.rtl{right:auto;left:10px}'
+            + '.tile > .tzh-open{top:14px;right:12px}'
+            + '.tile > .tzh-open.rtl{right:auto;left:12px}'
+            + '.tzh-move .tzh-open{display:none!important}'
+            + '[data-go]{cursor:pointer}'
             + '.tzh-boxtools{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:12px}'
             + '.tzh-boxtools button{all:unset;font:600 11px/1 system-ui,sans-serif;padding:4px 7px;border-radius:4px;background:#eef2f8;color:#1b283f;display:inline-flex;align-items:center}'
             + '.tzh-boxtools button.tzh-swatch{width:16px;height:16px;padding:0;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}'
@@ -555,6 +677,8 @@
                     set('[data-img]', 'data-img', IMG);
                     set('[data-hw]', 'data-hw', HW);
                     set('[data-np]', 'data-np', NP);
+                    pruneOpen(d);
+                    fit();
                 });
 
             // Find each marked piece of text and make just that text editable
@@ -603,6 +727,10 @@
                 c.remove();
                 if (LOCKED.has(i)) { found.add(i); continue; }
                 if (t && t.nodeType === 3 && t.data === TEXTS[i]) {
+                    if (t.parentNode && t.parentNode.closest && t.parentNode.closest('.crumb button')) {
+                        found.add(i);
+                        continue;
+                    }
                     const s = d.createElement('span');
                     s.className = 'tzh-edit';
                     s.setAttribute('contenteditable', 'plaintext-only');
@@ -649,7 +777,9 @@
             }, true);
             d.addEventListener('focusout', endTyping, true);
             d.addEventListener('click', e => {
+                if (crumbNav(e)) return;
                 if (boxClick(e)) return;
+                if (pageNav(e)) return;
                 if (tools && tools.contains(e.target)) return;
                 if (e.target.closest && e.target.closest('a,button,label,summary,form')) e.preventDefault();
                 if (mode === 'move') e.preventDefault(); // picking happens on mouse down (below)
@@ -765,7 +895,9 @@
             d.addEventListener('load', fit, true);
             if (window.ResizeObserver) new ResizeObserver(fit).observe(d.documentElement);
             mountBoxes(d);
+            mountPageLinks(d);
             fit();
+            pruneOpen(d);
             refresh();
             window.tzhReady = { pieces: TEXTS.length, inPreview: Object.keys(editors).length - offscreen.length, offscreen: offscreen.length };
         });
@@ -805,18 +937,57 @@
             submitting = true;
             location.href = url;
         }
+        function pageKey(raw) {
+            return String(raw || '').split('#')[0].split('?')[0];
+        }
+        function goToPage(key) {
+            key = pageKey(key);
+            if (!key || key === HERE_KEY) return false;
+            const url = NAV_LINKS[key];
+            if (!url) return false;
+            if (dirty() && !confirm('You have changes that are not saved. Leave this page anyway?')) return true;
+            submitting = true;
+            location.href = url;
+            return true;
+        }
+        function crumbNav(e) {
+            const t = e.target;
+            if (!t || !t.closest) return false;
+            const btn = t.closest('.crumb button[data-back], .crumb button[data-go]');
+            if (!btn) return false;
+            e.preventDefault();
+            e.stopPropagation();
+            goToPage(btn.getAttribute('data-back') || btn.getAttribute('data-go') || '');
+            return true;
+        }
+        function pageNav(e) {
+            const t = e.target;
+            if (!t || !t.closest) return false;
+            if (t.closest('.crumb') || t.closest('[data-add-box]') || t.closest('.tzh-boxtools') || t.closest('[data-box]')) return false;
+            const open = t.closest('[data-open-go]');
+            const host = open || t.closest('[data-go]');
+            if (!host) return false;
+            if (!open && t.closest('.tzh-edit')) return false;
+            const key = pageKey(open ? open.getAttribute('data-open-go') : host.getAttribute('data-go'));
+            if (!key || key === HERE_KEY || !NAV_LINKS[key]) return false;
+            e.preventDefault();
+            e.stopPropagation();
+            if (mode === 'move') return true;
+            goToPage(key);
+            return true;
+        }
         function boxClick(e) {
             const t = e.target;
             if (!t || !t.closest) return false;
             const add = t.closest('[data-add-box]');
             const act = t.closest('[data-boxact]');
-            const tile = t.closest('.tile[data-box]');
+            const tile = t.closest('[data-box]');
             if (!add && !act && !(tile && !t.closest('.tzh-edit') && !t.closest('.tzh-boxtools'))) return false;
             e.preventDefault();
             e.stopPropagation();
             if (mode === 'move') return true;
             if (add) { postBox(BOX_ADD, {}); return true; }
-            const host = (act || tile).closest('.tile[data-box]');
+            const host = (act || tile).closest('[data-box]');
             if (!host) return true;
             const key = host.getAttribute('data-box');
             const what = act ? act.getAttribute('data-boxact') : 'open';
@@ -827,38 +998,113 @@
             else if (what === 'color') postBox(boxUrl(BOX_UPDATE, key), { color: act.getAttribute('data-color') });
             return true;
         }
+        function addBoxMarkup() {
+            const plus = '<div class="addplus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>';
+            if (BOX_LOOK.kind === 'tile') return '<div class="top"></div><div class="in">' + plus + '<h3>Add box</h3></div>';
+            if (BOX_LOOK.kind === 'campcard') return '<span class="cc-body">' + plus + '<span class="cc-name">Add box</span></span>';
+            if (BOX_LOOK.kind === 'card') return '<div class="in">' + plus + '<b>Add box</b></div>';
+            return plus + '<b>Add box</b>';
+        }
+        function boxHostGrid(d) {
+            const grids = Array.from(d.querySelectorAll('.' + BOX_LOOK.grid));
+            const marked = grids.find(g => g.hasAttribute('data-boxes'));
+            if (marked) return marked;
+            if (grids.length === 1) return grids[0];
+            if (grids.length > 1) {
+                const grid = d.createElement('div');
+                grid.className = BOX_LOOK.grid + (BOX_LOOK.rtl ? ' rtl' : '');
+                grid.setAttribute('data-boxes', '');
+                grids[grids.length - 1].after(grid);
+                return grid;
+            }
+            const wrap = d.querySelector('.sec .wrap') || d.querySelector('.sec') || d.body;
+            const grid = d.createElement('div');
+            grid.className = BOX_LOOK.grid + (BOX_LOOK.rtl ? ' rtl' : '');
+            grid.setAttribute('data-boxes', '');
+            wrap.appendChild(grid);
+            return grid;
+        }
         function mountBoxes(d) {
             if (!CAN_ADD) return;
-            let grids = d.querySelectorAll('.tiles');
-            if (!grids.length) {
-                const wrap = d.querySelector('.sec .wrap') || d.querySelector('.sec') || d.body;
-                const grid = d.createElement('div');
-                grid.className = 'tiles';
-                wrap.appendChild(grid);
-                grids = d.querySelectorAll('.tiles');
-            }
-            const plus = '<div class="addplus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>';
-            grids.forEach(grid => {
-                if (grid.querySelector('[data-add-box]')) return;
+            const grid = boxHostGrid(d);
+            if (grid && !grid.querySelector('[data-add-box]')) {
                 const card = d.createElement('button');
                 card.type = 'button';
-                card.className = 'tile tzh-addbox';
+                card.className = BOX_LOOK.item + (BOX_LOOK.rtl ? ' rtl' : '') + ' tzh-addbox';
                 card.setAttribute('data-add-box', '1');
-                card.innerHTML = '<div class="top"></div><div class="in">' + plus + '<h3>Add box</h3></div>';
+                card.innerHTML = addBoxMarkup();
                 grid.appendChild(card);
-            });
-            d.querySelectorAll('.tile[data-box]').forEach(tile => {
+            }
+            d.querySelectorAll('[data-box]').forEach(tile => {
                 if (tile.querySelector('.tzh-boxtools')) return;
-                const spot = tile.querySelector('.in') || tile;
+                const spot = tile.querySelector('.in') || tile.querySelector('.cc-body') || tile;
                 const bar = d.createElement('div');
                 bar.className = 'tzh-boxtools';
-                const current = ((tile.getAttribute('style') || '').match(/--c:var\(--([a-z]+)\)/) || [])[1] || '';
-                bar.innerHTML = BOX_COLORS.map(([name, hex]) => '<button type="button" class="tzh-swatch' + (name === current ? ' on' : '') + '" data-boxact="color" data-color="' + name + '" title="' + name + '" style="background:' + hex + '"></button>').join('')
+                const current = ((tile.getAttribute('style') || '').match(/--c(?:c)?:var\(--([a-z]+)\)/) || [])[1] || '';
+                bar.innerHTML = (BOX_LOOK.color ? BOX_COLORS.map(([name, hex]) => '<button type="button" class="tzh-swatch' + (name === current ? ' on' : '') + '" data-boxact="color" data-color="' + name + '" title="' + name + '" style="background:' + hex + '"></button>').join('') : '')
                     + '<button type="button" data-boxact="earlier" title="Earlier">↑</button>'
                     + '<button type="button" data-boxact="later" title="Later">↓</button>'
                     + '<button type="button" data-boxact="open">Open</button>'
                     + '<button type="button" data-boxact="delete">Delete</button>';
                 spot.appendChild(bar);
+            });
+        }
+        function isLargeCard(el) {
+            return el.matches('.tile, .sc, .campcard, .card, .rc, .cat, .sicha');
+        }
+        function rectsOverlap(a, b) {
+            return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        }
+        function openFits(host, btn) {
+            const box = btn.getBoundingClientRect();
+            if (box.width < 2 || box.height < 2) return false;
+            const walker = host.ownerDocument.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+            while (walker.nextNode()) {
+                const node = walker.currentNode;
+                if (!node.data.trim() || btn.contains(node)) continue;
+                const range = host.ownerDocument.createRange();
+                range.selectNodeContents(node);
+                for (const r of range.getClientRects()) {
+                    if (r.width && r.height && rectsOverlap(box, r)) return false;
+                }
+            }
+            for (const other of host.querySelectorAll('img, .now-badge, .tzh-boxtools')) {
+                if (other === btn || btn.contains(other)) continue;
+                const r = other.getBoundingClientRect();
+                if (r.width && r.height && rectsOverlap(box, r)) return false;
+            }
+            return true;
+        }
+        function placeOpen(d, host, key) {
+            const rtl = host.classList.contains('rtl') || !!host.closest('.rtl')
+                || host.ownerDocument.defaultView.getComputedStyle(host).direction === 'rtl';
+            host.classList.add('tzh-openhost');
+            const btn = d.createElement('button');
+            btn.type = 'button';
+            btn.className = 'tzh-open' + (rtl ? ' rtl' : '');
+            btn.setAttribute('data-open-go', key);
+            btn.textContent = 'Open';
+            host.appendChild(btn);
+            if (!openFits(host, btn)) {
+                btn.remove();
+                if (!host.querySelector('.tzh-open')) host.classList.remove('tzh-openhost');
+            }
+        }
+        function mountPageLinks(d) {
+            d.querySelectorAll('[data-go]').forEach(el => {
+                if (el.closest('.crumb') || el.hasAttribute('data-box') || el.querySelector('[data-open-go]')) return;
+                if (!isLargeCard(el)) return;
+                const key = pageKey(el.getAttribute('data-go'));
+                if (!key || key === HERE_KEY || !NAV_LINKS[key]) return;
+                placeOpen(d, el, key);
+            });
+        }
+        function pruneOpen(d) {
+            d.querySelectorAll('.tzh-open').forEach(btn => {
+                const host = btn.parentElement;
+                if (!host || openFits(host, btn)) return;
+                btn.remove();
+                if (!host.querySelector('.tzh-open')) host.classList.remove('tzh-openhost');
             });
         }
 

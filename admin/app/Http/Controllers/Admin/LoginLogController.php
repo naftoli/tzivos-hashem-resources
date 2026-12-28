@@ -56,7 +56,7 @@ class LoginLogController extends Controller
             'visitors' => $visitors,
             'status' => $status,
             'q' => $q,
-            'roles' => User::ROLES,
+            'roles' => User::assignableRoles(),
         ]);
     }
 
@@ -65,7 +65,7 @@ class LoginLogController extends Controller
         $like = '%'.$q.'%';
         $needle = mb_strtolower($q);
         $keys = [];
-        foreach (User::ROLES as $key => $label) {
+        foreach (User::assignableRoles() as $key => $label) {
             if (str_contains(mb_strtolower($label), $needle) || str_contains($key, $needle)) {
                 $keys[] = $key;
             }

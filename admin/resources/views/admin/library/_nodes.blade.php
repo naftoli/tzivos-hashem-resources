@@ -3,7 +3,7 @@
         <div class="who">
             <div class="name-line"><b>{{ $n['name'] }}</b>@if ($n['demographics'] !== [])<span class="picked">{{ implode(' · ', $n['demographics']) }}</span>@endif</div>
             @if ($n['desc'] !== '')<span class="desc">{{ $n['desc'] }}</span>@endif
-            @if ($n['go'] !== '')
+            @if ($n['go'] !== '' && ! str_contains($n['go'], '?'))
                 <form class="demo-form{{ \App\Models\CampaignDemographic::editable() ? '' : ' is-off' }}" method="POST" action="{{ route('admin.library.campaigns.demographics') }}">
                     @csrf
                     @method('PUT')

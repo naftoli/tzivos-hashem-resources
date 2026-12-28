@@ -112,12 +112,7 @@
                             @endif
                         </td>
                         <td>
-                            @foreach (\App\Models\User::ROLES as $role => $label)
-                                @php $p = $upload->permissions->firstWhere('role', $role); @endphp
-                                @if ($p)
-                                    <div style="margin:2px 0"><span class="pill {{ $p->isOpen() ? '' : 'orange' }}">{{ $label }}</span> <span style="font-size:11.5px">{{ $p->summary() }}</span></div>
-                                @endif
-                            @endforeach
+                            @include('admin.uploads._viewers')
                         </td>
                         <td>{{ $upload->uploader?->email ?? 'Unknown' }}</td>
                         <td class="acts" style="white-space:nowrap">

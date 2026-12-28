@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { useTzhUser } from '@/components/AuthGate';
-import { learnsRallies } from '@/lib/rallies';
 import { fetchRallies } from '@/lib/siteApi';
 import type { RallyItem } from '@/lib/siteApiParse';
 
@@ -15,14 +13,11 @@ interface RallyWeekHighlightProps {
 
 /** On the homepage, the rally an HQ admin has set as current. No rally is chosen here. */
 export function RallyWeekHighlight({ hero, below }: RallyWeekHighlightProps) {
-  const user = useTzhUser();
   const navigate = useNavigate();
-  const allowed = learnsRallies(user?.role);
   const [current, setCurrent] = useState<RallyItem | null>(null);
   const [hasList, setHasList] = useState(false);
 
   useEffect(() => {
-    if (!allowed) return;
     let alive = true;
     fetchRallies().then((list) => {
       if (!alive || !list) return;
@@ -32,23 +27,24 @@ export function RallyWeekHighlight({ hero, below }: RallyWeekHighlightProps) {
     return () => {
       alive = false;
     };
-  }, [allowed]);
+  }, []);
 
-  if (!allowed) return null;
-
-  const open = () => navigate('/rally-week');
+  const openCurrent = () => navigate('/rally-of-the-week');
+  const openAll = () => navigate('/rally-week');
 
   const words = current ? (
     <>
       <div className="eyebrow">Rally of the Week</div>
-      <div className="hebbig" dir="rtl">{current.parsha}</div>
-      <div className="date" dir="rtl">{current.date}</div>
-      <div className="week">{current.week}</div>
+      <div className="hebbig" dir="rtl">{current.title}</div>
+      <div className="date" dir="rtl">
+        {current.date}
+        {current.year ? ` · ${current.year}` : ''}
+      </div>
     </>
   ) : null;
 
   const inHero = current && hero ? (
-    <button type="button" className="hero-rally" onClick={open}>
+    <button type="button" className="hero-rally" onClick={openCurrent}>
       {words}
     </button>
   ) : null;
@@ -58,11 +54,13 @@ export function RallyWeekHighlight({ hero, below }: RallyWeekHighlightProps) {
   const card = current && !hero ? (
     <div className="rally-home-wrap">
       <div className="wrap">
-        <button type="button" className="rally-home" onClick={open}>
+        <button type="button" className="rally-home" onClick={openCurrent}>
           <div className="eyebrow">Rally of the Week</div>
-          <div className="heb" dir="rtl">{current.parsha}</div>
-          <div className="date" dir="rtl">{current.date}</div>
-          <div className="week">{current.week}</div>
+          <div className="heb" dir="rtl">{current.title}</div>
+          <div className="date" dir="rtl">
+            {current.date}
+            {current.year ? ` · ${current.year}` : ''}
+          </div>
         </button>
       </div>
     </div>
@@ -71,7 +69,7 @@ export function RallyWeekHighlight({ hero, below }: RallyWeekHighlightProps) {
   const plain = !current && hasList ? (
     <div className="rally-plain">
       <div className="wrap">
-        <button type="button" className="btn btn-s" onClick={open}>
+        <button type="button" className="btn btn-s" onClick={openAll}>
           Rallies
         </button>
       </div>

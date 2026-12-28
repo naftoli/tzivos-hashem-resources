@@ -1,6 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { phpUrl } from '@/lib/phpUrl';
-import { setWatermarkText } from '@/lib/pdfViewer';
 import type { TzhUser } from '@/types';
 
 const UserContext = createContext<TzhUser | null>(null);
@@ -26,13 +25,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
       })
       .then((data: TzhUser) => {
         if (data.success) {
-          setWatermarkText(data.email);   // View PDF watermark (falls back to "Tzivos Hashem")
           setUser(data);
-          setReady(true);
         } else {
-          alert('You are not authorized to view this page. You must login first.');
-          location.href = '/';
+          // Signed-out visitors can still read the Rally of the Week and the rallies list.
+          setUser(null);
         }
+        setReady(true);
       })
       .catch(() => {
         // In dev, a broken/absent checkAuth.php (no local PHP server) shouldn't
@@ -41,6 +39,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
         if (import.meta.env.DEV) {
           console.warn('checkAuth.php unreachable — skipping auth for local dev.');
           setUser({ success: true, name: 'Dev User', role: 'Headquarters', initials: 'DU' });
+          setReady(true);
+        } else {
+          setUser(null);
           setReady(true);
         }
       });

@@ -5,197 +5,216 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Rally;
 use App\Models\RallyLearner;
-use App\Models\RallySicha;
+use App\Support\IndividualRallies;
+use App\Support\ParshaWeeks;
+use App\Support\RallyProgress;
+use App\Support\RallySchedule;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Throwable;
 
-/** HQ admin: which rally is current, the list itself, and who has learnt what. */
+/** HQ admin and Rally manager: the rally of each week, past, current and upcoming, unused rallies, and each teacher's progress. */
 class RallyController extends Controller
 {
+    private const LEARNER_TABS = [
+        RallyProgress::LEARNED,
+        RallyProgress::MISSED,
+        RallyProgress::THIS_WEEK,
+        RallyProgress::NOT_SCHEDULED,
+        'all',
+    ];
+
+    private const WEEK_TAKEN = 'That week already has a rally. Pick another week, or change or remove that rally first.';
+
     public function index()
     {
+        $ready = $this->rallies();
+        $rallies = $ready ?? collect();
+        $thisWeek = ParshaWeeks::current();
+        $byWeek = $rallies->whereNotNull('week_of')->keyBy('week_of');
+
         return view('admin.rallies.index', [
-            'rallies' => Rally::query()->withCount('sichos')->orderBy('position')->orderBy('id')->get(),
+            'current' => $rallies->firstWhere('is_current', true),
+            'upcoming' => $rallies->filter(fn (Rally $rally) => $rally->upcoming())->sortBy('week_of')->values(),
+            'available' => $rallies->filter(fn (Rally $rally) => ! $rally->scheduled() && ! $rally->upcoming())->values(),
+            // A rally used before rallies had weeks can be without one. It goes last.
+            'past' => $rallies->filter(fn (Rally $rally) => $rally->scheduled() && $rally->week_of !== $thisWeek)->sortByDesc('week_of')->values(),
+            'thisWeek' => $thisWeek,
+            'byWeek' => $byWeek,
+            'weeks' => RallySchedule::weeks(),
+            // After a past week, the next one offered is the past week after it, so earlier weeks can be filled in a row
+            'nextWeek' => RallySchedule::nextFree($byWeek->all(), session('week', $thisWeek)),
+            'schemaNotice' => $ready === null ? 'The rally list is still being updated. Refresh in a moment, or run php artisan migrate --force.' : null,
         ]);
-    }
-
-    public function create()
-    {
-        return view('admin.rallies.form', [
-            'rally' => new Rally,
-            'sichos' => $this->formSichos(null),
-        ]);
-    }
-
-    public function store(Request $request)
-    {
-        $data = $this->validated($request);
-        $rally = Rally::create([
-            'position' => $data['position'] ?? ((int) Rally::query()->max('position') + 1),
-            'week_label' => $data['week_label'],
-            'parsha' => $data['parsha'] ?? null,
-            'hebrew_date' => $data['hebrew_date'] ?? null,
-        ]);
-        $this->syncSichos($rally, $data['sichos']);
-
-        return redirect()->route('admin.rallies')->with('status', 'Saved.');
-    }
-
-    public function edit(Rally $rally)
-    {
-        return view('admin.rallies.form', [
-            'rally' => $rally,
-            'sichos' => $this->formSichos($rally),
-        ]);
-    }
-
-    public function update(Request $request, Rally $rally)
-    {
-        $data = $this->validated($request);
-        $rally->update([
-            'position' => $data['position'] ?? $rally->position,
-            'week_label' => $data['week_label'],
-            'parsha' => $data['parsha'] ?? null,
-            'hebrew_date' => $data['hebrew_date'] ?? null,
-        ]);
-        $this->syncSichos($rally, $data['sichos']);
-
-        return redirect()->route('admin.rallies')->with('status', 'Saved.');
     }
 
     public function destroy(Rally $rally)
     {
+        if (! IndividualRallies::ensureReady()) {
+            return redirect()->route('admin.rallies')->with('status', 'The rally list is still being updated.');
+        }
+        $rally->refresh();
+        if ($rally->scheduled() || $rally->upcoming()) {
+            return redirect()->route('admin.rallies')->withErrors(['rally' => 'That rally has a week. Remove it from its week before deleting it.']);
+        }
         $rally->delete();
 
         return redirect()->route('admin.rallies')->with('status', 'Removed.');
     }
 
+    /** Give the current week to this rally. The rally that had it, if any, goes back to the available list. */
     public function current(Rally $rally)
     {
-        $rally->makeCurrent();
+        if (! IndividualRallies::ensureReady()) {
+            return redirect()->route('admin.rallies')->with('status', 'The rally list is still being updated.');
+        }
+        $rally->refresh();
+        if ($rally->scheduled() && ! $rally->is_current) {
+            return redirect()->route('admin.rallies')->withErrors(['rally' => 'That rally already has a week. Use Change week.']);
+        }
+        $week = ParshaWeeks::current();
+        $replaced = DB::transaction(function () use ($rally, $week) {
+            $replaced = Rally::query()->where('week_of', $week)->whereKeyNot($rally->id)->first();
+            $replaced?->removeWeek();
+            $rally->assignWeek($week);
 
-        return redirect()->route('admin.rallies')->with('status', 'Rally of the Week updated.');
+            return $replaced;
+        });
+
+        return redirect()->route('admin.rallies')->with('status', 'Rally of the Week updated for '.ParshaWeeks::label($week).'.'
+            .($replaced ? ' The rally that had this week is back under Available rallies.' : ''));
+    }
+
+    /** Take a rally off the current week or a past week. */
+    public function restore(Rally $rally)
+    {
+        if (! IndividualRallies::ensureReady()) {
+            return redirect()->route('admin.rallies')->with('status', 'The rally list is still being updated.');
+        }
+        $rally->refresh()->removeWeek();
+
+        return redirect()->route('admin.rallies')->with('status', 'Removed from its week. The rally is back under Available rallies.');
+    }
+
+    /** Give a rally a past week, the current week or an upcoming week, or move it to another one. */
+    public function schedule(Request $request, Rally $rally)
+    {
+        if (! IndividualRallies::ensureReady()) {
+            return redirect()->route('admin.rallies')->withErrors(['rally' => 'The rally list is still being updated.']);
+        }
+        $request->validate([
+            'week' => ['bail', 'required', 'string', Rule::in(RallySchedule::weeks()), Rule::unique('rallies', 'week_of')->ignore($rally->id)],
+        ], [
+            'week.required' => 'Pick a week.',
+            'week.string' => 'Pick a week.',
+            'week.in' => 'Pick a week from the list.',
+            'week.unique' => self::WEEK_TAKEN,
+        ]);
+        $week = $request->input('week');
+        try {
+            $rally->refresh()->assignWeek($week);
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['week' => self::WEEK_TAKEN]);
+        }
+
+        $done = match ($week <=> ParshaWeeks::current()) {
+            -1 => 'Saved for ',
+            0 => 'Rally of the Week updated for ',
+            1 => 'Scheduled for ',
+        };
+
+        return redirect()->route('admin.rallies')->with('status', $done.ParshaWeeks::label($week).'.')->with('week', $week);
+    }
+
+    /** Take a rally off an upcoming week. An old screen cannot use this on a rally whose week has started since. */
+    public function unschedule(Rally $rally)
+    {
+        if (! IndividualRallies::ensureReady()) {
+            return redirect()->route('admin.rallies')->withErrors(['rally' => 'The rally list is still being updated.']);
+        }
+        $rally->refresh();
+        if (! $rally->upcoming()) {
+            return redirect()->route('admin.rallies')->withErrors(['rally' => 'That rally is not on the schedule.']);
+        }
+        $rally->removeWeek();
+
+        return redirect()->route('admin.rallies')->with('status', 'Removed from the schedule.');
     }
 
     public function progress()
     {
-        $learners = RallyLearner::query()
-            ->with(['checks.rally'])
-            ->withCount('checks')
-            ->orderBy('name')
-            ->orderBy('email')
-            ->get();
+        $rallies = $this->rallies() ?? collect();
+        $learners = RallyProgress::learners();
+        $rows = [];
         foreach ($learners as $learner) {
-            $learner->setRelation(
-                'checks',
-                $learner->checks->sortBy(fn ($check) => $check->rally->position ?? 0)->values(),
-            );
+            $learnt = array_fill_keys($learner->checks()->pluck('rally_id')->all(), true);
+            $rows[] = [
+                'learner' => $learner,
+                'progress' => RallyProgress::summary($rallies, $learnt),
+                'groups' => $this->groups($rallies, $learnt),
+            ];
         }
 
-        return view('admin.rallies.progress', ['learners' => $learners]);
+        return view('admin.rallies.progress', [
+            'rows' => $rows,
+            'scheduled' => $rallies->filter(fn (Rally $rally) => $rally->scheduled())->count(),
+            'total' => $rallies->count(),
+        ]);
     }
 
-    public function learner(RallyLearner $learner)
+    public function learner(Request $request, RallyLearner $learner)
     {
-        $learner->loadCount('checks');
+        $rallies = $this->rallies() ?? collect();
+        $learnt = array_fill_keys($learner->checks()->pluck('rally_id')->all(), true);
+        $tab = $request->query('tab');
+        if (! in_array($tab, self::LEARNER_TABS, true)) {
+            $tab = RallyProgress::LEARNED;
+        }
 
         return view('admin.rallies.learner', [
             'learner' => $learner,
-            'rallies' => Rally::query()->orderBy('position')->orderBy('id')->get(),
-            'learnt' => array_fill_keys($learner->checks()->pluck('rally_id')->all(), true),
+            'progress' => RallyProgress::summary($rallies, $learnt),
+            'groups' => $this->groups($rallies, $learnt),
+            'tab' => $tab,
         ]);
     }
 
-    /** @return array<string, mixed> */
-    private function validated(Request $request): array
+    /**
+     * @param  Collection<int, Rally>  $rallies
+     * @param  array<int, true>  $learnt
+     * @return array<string, list<Rally>>
+     */
+    private function groups(Collection $rallies, array $learnt): array
     {
-        $sichos = [];
-        foreach ($request->input('sichos', []) as $sicha) {
-            if (! is_array($sicha)) {
-                continue;
-            }
-            $links = [];
-            foreach ($sicha['links'] ?? [] as $link) {
-                if (! is_array($link)) {
-                    continue;
-                }
-                $label = trim((string) ($link['label'] ?? ''));
-                $href = trim((string) ($link['href'] ?? ''));
-                if ($label === '' && $href === '') {
-                    continue;
-                }
-                $links[] = ['label' => $label, 'href' => $href === '' ? null : $href];
-            }
-            $title = trim((string) ($sicha['title'] ?? ''));
-            $pages = $sicha['pages'] ?? null;
-            $pages = is_string($pages) ? trim($pages) : $pages;
-            if ($title === '' && ($pages === null || $pages === '') && $links === []) {
-                continue;
-            }
-            $sichos[] = [
-                'title' => $title,
-                'pages' => $pages === '' ? null : $pages,
-                'links' => $links,
-            ];
+        $groups = [
+            RallyProgress::LEARNED => [],
+            RallyProgress::MISSED => [],
+            RallyProgress::THIS_WEEK => [],
+            RallyProgress::NOT_SCHEDULED => [],
+        ];
+        foreach ($rallies as $rally) {
+            $groups[RallyProgress::status($rally, isset($learnt[$rally->id]))][] = $rally;
         }
-        $request->merge(['sichos' => $sichos]);
 
-        return $request->validate([
-            'week_label' => ['required', 'string', 'max:120'],
-            'parsha' => ['nullable', 'string', 'max:200'],
-            'hebrew_date' => ['nullable', 'string', 'max:200'],
-            'position' => ['nullable', 'integer', 'min:1', 'max:9999'],
-            'sichos' => ['array'],
-            'sichos.*.title' => ['required', 'string', 'max:500'],
-            'sichos.*.pages' => ['nullable', 'integer', 'min:0', 'max:999'],
-            'sichos.*.links' => ['array'],
-            'sichos.*.links.*.label' => ['required', 'string', 'max:200'],
-            'sichos.*.links.*.href' => ['nullable', 'string', 'max:2000', 'regex:/^https?:\\/\\//i'],
-        ], [], [
-            'week_label' => 'week',
-            'hebrew_date' => 'Hebrew date',
-            'sichos.*.title' => 'sicha title',
-            'sichos.*.pages' => 'pages',
-            'sichos.*.links.*.label' => 'link name',
-            'sichos.*.links.*.href' => 'link',
-        ]);
+        return $groups;
     }
 
-    /** @param  list<array<string, mixed>>  $sichos */
-    private function syncSichos(Rally $rally, array $sichos): void
+    /** @return Collection<int, Rally>|null */
+    private function rallies(): ?Collection
     {
-        $rally->sichos()->delete();
-        foreach (array_values($sichos) as $i => $sicha) {
-            $rally->sichos()->create([
-                'position' => $i + 1,
-                'title' => $sicha['title'],
-                'pages' => $sicha['pages'] ?? null,
-                'links' => array_values(array_map(fn ($link) => [
-                    'label' => $link['label'],
-                    'href' => ($link['href'] ?? '') !== '' ? $link['href'] : null,
-                ], $sicha['links'] ?? [])),
-            ]);
+        if (! IndividualRallies::ensureReady()) {
+            return null;
         }
-    }
+        try {
+            return Rally::query()->orderBy('sort_key')->orderBy('id')->get();
+        } catch (Throwable $e) {
+            report($e);
 
-    /** @return list<array{title: string, pages: mixed, links: list<array{label: string, href: ?string}>}> */
-    private function formSichos(?Rally $rally): array
-    {
-        $old = old('sichos');
-        if (is_array($old)) {
-            return $old;
+            return null;
         }
-        if (! $rally || ! $rally->exists) {
-            return [[
-                'title' => '',
-                'pages' => '',
-                'links' => [['label' => '', 'href' => '']],
-            ]];
-        }
-
-        return $rally->sichos->map(fn (RallySicha $sicha) => [
-            'title' => $sicha->title,
-            'pages' => $sicha->pages,
-            'links' => $sicha->links ?: [['label' => '', 'href' => '']],
-        ])->all();
     }
 }

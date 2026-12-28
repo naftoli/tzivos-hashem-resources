@@ -39,6 +39,12 @@ function filledTranslation(map: Record<string, string>, key: string): string | n
   return next;
 }
 
+/** True when at least one translation was filled in. An empty map is not a language the site can show. */
+export function hasFilledTranslations(map: Record<string, string> | null | undefined): boolean {
+  if (!map) return false;
+  return Object.values(map).some((value) => typeof value === 'string' && normalizeText(value) !== '');
+}
+
 /** The English string, or its translation when one was filled in. */
 export function lookupTranslation(english: string, map: Record<string, string>): string {
   return filledTranslation(map, normalizeText(english)) ?? english;

@@ -151,6 +151,10 @@ bdi{unicode-bidi:isolate}
 .prose .lead{font-family:'Saira Condensed',Impact,sans-serif;font-weight:600;font-size:22px;
   line-height:1.3;color:var(--lead,var(--orange));letter-spacing:.2px;margin:6px 0 14px}
 .pageimg img.zoom{cursor:zoom-in}
+a.card{text-decoration:none;color:inherit}
+.boxfile .cardimg,.card .cardimg{display:block;width:100%;height:132px;object-fit:cover;object-position:top center;background:#eef1f6}
+.filetile{display:flex;align-items:center;justify-content:center;color:var(--muted);font-family:"Saira Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;font-weight:700;font-size:30px;letter-spacing:.12em}
+.boxfile .filetile,.card .filetile{display:flex;cursor:pointer}
 .cardimg{display:block;width:100%;height:132px;object-fit:cover;object-position:top center;
   border-radius:10px 10px 0 0;background:#fff;border-bottom:1px solid var(--line);cursor:zoom-in}
 .card{overflow:hidden}
@@ -210,7 +214,7 @@ bdi{unicode-bidi:isolate}
 .hero-rally .hebbig{margin-top:8px}
 .hero-rally .date{font-size:18px;color:#9DB2DE;margin-top:2px;text-align:left}
 .hero-rally .week{margin-top:6px;font-size:19px;font-weight:600;color:#fff}
-.hero-rally:hover .hebbig,.hero-rally:focus-visible .hebbig{color:#fff}
+.hero-rally:hover .hebbig,.hero-rally:focus-visible .hebbig{color:#fff;text-decoration:underline}
 @media(max-width:720px){
   .hero .wrap:has(.hero-rally){flex-direction:column;align-items:stretch;gap:0}
   .hero .wrap:has(.hero-rally) > .hero-rally-slot{max-width:none;width:100%;margin-inline-start:0}
@@ -258,6 +262,7 @@ bdi{unicode-bidi:isolate}
 
 /* ---- tiles (home menu) -------------------------------------------------- */
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:16px;align-items:stretch}
+.tiles[data-boxes]{margin-top:18px}
 .tile{display:flex;flex-direction:column}
 .tile .in{flex:1}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:11px;overflow:hidden;cursor:pointer;
@@ -357,12 +362,14 @@ bdi{unicode-bidi:isolate}
 
 /* ---- generic bits ------------------------------------------------------- */
 .note{background:#FFF8E4;border:1px solid #F0DCA0;border-radius:9px;padding:14px 17px;font-size:15.5px;margin-bottom:22px}
+.titlerow+.note,.metarow+.note{margin-top:16px}
 .note b{font-family:"Saira Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;font-size:12px;display:block;color:#8A6A00;margin-bottom:3px}
 .empty{background:#fff;border:1.5px dashed var(--line);border-radius:11px;padding:34px;text-align:center}
 .empty h3{font-family:"Poppins","Segoe UI",system-ui,sans-serif;font-weight:400;font-size:22px;margin-bottom:7px}
 .empty p{color:var(--muted);max-width:520px;margin:0 auto}
 
 .subgrid, .catgrid, .sichgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.subgrid[data-boxes], .catgrid[data-boxes], .sichgrid[data-boxes], .campgrid[data-boxes], .rgrid[data-boxes], .cards[data-boxes]{margin-top:14px}
 .catgrid, .sichgrid{margin-top:14px}
 .sc, .cat, .sicha{background:#fff;border:1px solid var(--line);border-radius:10px;padding:15px 17px;cursor:pointer;text-align:left;
   font:inherit;color:inherit;transition:transform .12s,box-shadow .12s;box-shadow:var(--shadow)}
@@ -489,11 +496,8 @@ html.on-mivtza .caltitle .calmiv{display:inline-block}
 .ladder .r{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;padding:7px 10px;border-radius:7px}
 .ladder .r .i{font-family:"Saira Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;font-size:12px;color:var(--muted);text-align:right}
 .ladder .r b{font-weight:600}
-.ladder .r.cmd{background:#EFF3FC}
-.ladder .r.top{background:var(--navy);color:#fff}
-.ladder .r.top .i{color:#C9D6EF}
 .ladder .div{font-family:"Saira Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;font-size:11.5px;letter-spacing:.18em;text-transform:uppercase;
-  color:var(--muted);padding:9px 10px 3px;border-top:1px dashed var(--line);margin-top:5px}
+  color:var(--muted);padding:9px 10px 3px}
 
 /* run of show */
 .ros{display:grid;gap:13px;counter-reset:s}
@@ -595,6 +599,60 @@ footer.f .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1
 .os-item b{display:block;font-size:15px}
 .os-item span span,.os-item>span>span{color:var(--muted);font-size:13px}
 .os-note{color:var(--muted);font-size:12.5px;margin-top:10px}
+.feature-sichos{max-width:820px;margin:22px auto 0}
+/* Sicha cards are boxes of their own, so the section around them is not one. */
+.ordersub:has(.sicha-overview){background:none;border:0;padding:0}
+.sicha-features .os-item{width:100%;cursor:pointer;font:inherit;text-align:left}
+.sichos-head{max-width:none;text-align:center}
+.sichos-head h2{font-weight:600;font-size:clamp(22px,2.8vw,30px);line-height:1.3}
+.sichos-head h2 span{display:block;text-wrap:balance}
+.sichos-head h2 span + span{margin-top:8px}
+/* Passage search on the Der Rebbe Ret Tzu Kinder page */
+.dsearch-bar{display:flex;align-items:center;gap:12px;max-width:820px;margin:0 auto 26px;padding:0 10px 0 20px;height:56px;
+  background:#fff;border:1px solid var(--line);border-radius:28px;box-shadow:var(--shadow)}
+.dsearch-bar:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px rgba(27,79,216,.16)}
+.dsearch-bar svg{flex:0 0 auto;width:22px;height:22px;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round}
+.dsearch-bar input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;color:var(--ink);font:inherit;font-size:18px;
+  -webkit-appearance:none;appearance:none}
+.dsearch-bar input::-webkit-search-cancel-button{display:none}
+.dsearch-bar input::placeholder{color:#66718A;opacity:1}
+.dsearch-bar button{flex:0 0 auto;display:grid;place-items:center;width:38px;height:38px;border:0;border-radius:50%;background:none;cursor:pointer}
+.dsearch-bar button:hover{background:var(--paper)}
+.dsearch-bar button svg{width:18px;height:18px}
+.dsearch-results{max-width:820px;margin:-10px auto 0}
+.dsearch-status{margin:0 4px 14px;font-weight:600;color:var(--navy)}
+.dsearch-status span{font-weight:400;color:var(--muted)}
+.dsearch-retry{border:0;background:none;padding:0;font:inherit;color:var(--blue);text-decoration:underline;cursor:pointer}
+.dsearch-pills{display:flex;flex-wrap:wrap;gap:8px 22px;margin:0 0 16px}
+.dsearch-pills div{display:flex;flex-wrap:wrap;gap:6px}
+.dsearch-pills button{padding:5px 13px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--navy);font:inherit;font-size:14px;line-height:1.4;cursor:pointer}
+.dsearch-pills button:hover{border-color:var(--navy)}
+.dsearch-pills button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.dsearch-list{list-style:none;display:grid;gap:14px}
+.dsearch-card{padding:20px 24px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);text-align:start;overflow-wrap:break-word}
+.dsearch-card p{margin:0 0 10px;font-size:17px;line-height:1.65}
+.dsearch-card[dir=rtl] p{font-family:"Frank Ruhl Libre","Times New Roman",serif;font-size:20px;line-height:1.6}
+.dsearch-card strong{font-weight:800;color:#000}
+.dsearch-card a{font-weight:700;color:var(--navy);text-decoration:none}
+.dsearch-card a:hover{text-decoration:underline}
+.dsearch-card small{display:block;margin-top:4px;font-size:14px;line-height:1.5;color:#66718A}
+.dsearch-more{display:block;margin:20px auto 0;padding:10px 26px;border:0;border-radius:999px;background:var(--navy);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.dsearch-more:hover{background:var(--blue)}
+.dsearch :is(.dsearch-more,.dsearch-pills button,.dsearch-bar button,.dsearch-card a,.dsearch-retry):focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+@media (max-width:640px){
+  .dsearch-bar{height:50px;padding-left:16px}
+  .dsearch-bar input{font-size:16px}
+  .dsearch-card{padding:16px 18px}
+}
+.sicha-overview,.sicha-fulltext{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:16px 0}
+.os-list .sicha-overview{margin:0}
+.sicha-overview h3,.sicha-fulltext h3{font-family:"Frank Ruhl Libre","Times New Roman",serif;font-size:20px;margin:0 0 8px}
+.sicha-overview .os-item + h3{margin-top:16px}
+.sicha-overview p,.sicha-fulltext p{margin:0;white-space:pre-wrap;line-height:1.55}
+.sichgrid .sicha b{display:block}
+.sichgrid .sicha span{display:block}
+.sichgrid .sicha{text-align:center}
+.sichgrid .sicha b{text-wrap:balance}
 .campgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:6px}
 .campcard{display:flex;gap:14px;align-items:flex-start;text-align:left;padding:16px 16px;background:#fff;border:1px solid var(--line);border-left:5px solid var(--c,var(--blue));border-radius:12px;cursor:pointer}
 .campcard:hover{border-color:var(--c,var(--blue))}
@@ -705,7 +763,7 @@ button.tp-r:hover{background:#F4F7FD;border-radius:8px}
 
 /* ---- block 1 (827 chars) ---- */
 .chfeed{margin-bottom:20px}
-.chfeed-list{display:grid;gap:14px}
+.chfeed-list{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .chfeed .chpost{background:var(--card,#fff);border:1px solid var(--line);border-radius:10px;
   padding:16px 18px;box-shadow:var(--shadow)}
 .chfeed .chpost h3{margin:0 0 4px;font-size:1.05rem;line-height:1.3}
@@ -715,10 +773,30 @@ button.tp-r:hover{background:#F4F7FD;border-radius:8px}
 .chfeed .chbody p{margin:0 0 .7em}
 .chfeed .chbody p:last-child{margin-bottom:0}
 .chfeed .chbody img{max-width:100%;height:auto}
+.chfeed .chbody audio{max-width:100%}
 .chfeed .chbody a{word-break:break-word}
 .chfeed .chmore{margin-top:10px;background:none;border:0;padding:0;font:inherit;font-weight:600;
   color:var(--blue);cursor:pointer;text-decoration:underline}
-
+.chnav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px}
+.chnav button,.chnav input{min-height:44px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--navy);
+  font:inherit;font-size:15px;font-weight:600;line-height:1.2}
+.chnav button{padding:8px 16px;cursor:pointer}
+.chnav button:hover:not(:disabled){border-color:var(--navy)}
+.chnav button:disabled{color:var(--muted);opacity:.6;cursor:default}
+.chnav .chtoday[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.chnav label{display:flex;align-items:center;gap:8px;margin-inline-start:auto;font-size:14px;color:var(--muted)}
+.chnav input{padding:6px 10px}
+.chstatus{margin:0 0 12px;font-size:15px;color:var(--muted)}
+.chlast{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--blue);text-decoration:underline;cursor:pointer}
+.chfeed :is(.chnav button,.chnav input,.chlast,.chmore):focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+/* The boxes under the feed describe today, so they are out of place next to another day. */
+.live-region:has(> .chfeed.otherday) + .subgrid{display:none}
+@media (max-width:600px){
+  .chnav{display:grid;grid-template-columns:1fr auto 1fr}
+  .chnav button{padding:8px 10px}
+  .chnav label{grid-column:1/-1;margin:0}
+  .chnav input{flex:1;min-width:0}
+}
 
 /* View PDF reader: pages drawn as pictures. Save and print stay blocked.
    A rally sicha adds Download (gold, as on the PDF bar) and Share with WhatsApp (same green button as the page viewer). */
@@ -739,8 +817,6 @@ button.tp-r:hover{background:#F4F7FD;border-radius:8px}
 .pdfv-x:hover{background:var(--navy)}
 .pdfv-pages{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:14px;padding:6px 12px 28px}
 .pdfv-page{display:block;max-width:100%;height:auto;background:#fff;box-shadow:0 8px 30px rgba(0,0,0,.45);border-radius:4px;pointer-events:none}
-.pdfv-sheet{position:relative;max-width:100%}
-.pdfv-mark{position:absolute;inset:0;pointer-events:none;background-repeat:repeat}
 .pdfv-msg{color:#fff;font-family:system-ui,sans-serif;font-size:16px;margin-top:40px}
 .pdfv-toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(12px);z-index:10060;
   max-width:min(92vw,560px);padding:12px 18px;border-radius:12px;background:rgba(17,24,45,.96);color:#fff;
@@ -779,6 +855,64 @@ html.pdfv-on{overflow:hidden}
 .rally-links span{background:#e6e9f2;color:#8b95a8;cursor:default}
 .rally-frame{width:100%;height:420px;margin-top:10px;border:0;border-radius:8px;background:#111}
 video.rally-frame{display:block;object-fit:contain}
-.rally-article{margin-top:12px;max-width:760px}
-.rally-article h2{font-family:"Poppins","Segoe UI",system-ui,sans-serif;font-weight:400;font-size:22px;margin:0 0 12px}
-.rally-article p{margin:0 0 12px}
+.rally-progress{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px;box-shadow:var(--shadow)}
+.rally-progress p{margin:0 0 6px}
+.rally-progress p:last-child{margin:0}
+.rally-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;margin:0 0 20px}
+.rally-filters{display:flex;flex-wrap:wrap;gap:8px}
+.rally-sort{display:flex;background:#fff;border:1px solid var(--line);border-radius:8px;padding:3px}
+.rally-sort button{border:0;background:none;border-radius:6px;padding:7px 16px;font:inherit;font-weight:600;color:var(--navy);cursor:pointer;white-space:nowrap}
+.rally-sort button:hover{background:var(--paper)}
+.rally-sort button[aria-pressed="true"]{background:var(--blue);color:#fff}
+.rally-group + .rally-group{margin-top:36px}
+.rally-group h2{font-family:"Frank Ruhl Libre","Poppins","Segoe UI",serif;font-size:30px;color:var(--navy);margin:0 0 12px;padding-bottom:8px;border-bottom:2px solid var(--gold)}
+.rally-filters button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font:inherit;cursor:pointer}
+.rally-filters button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.rally-status{display:inline-block;margin-top:8px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700}
+.rally-status.learned{background:#e5f6ec;color:#1f7a3a}
+.rally-status.this_week{background:#fff3cd;color:#7a5600}
+.rally-status.missed{background:#fde8e8;color:#b42318}
+.rally-status.not_scheduled{background:#eef1f6;color:#5b6475}
+
+/* Rally of the Week page: the rally in the site's blue hero, its links as large tiles below. */
+.rally-hero .eyebrow{font-size:15px}
+.rally-hero h1{font-family:"Frank Ruhl Libre","Times New Roman",serif;font-weight:700;font-size:clamp(34px,5vw,60px);line-height:1.2;margin:12px 0 10px;text-align:left;text-wrap:balance}
+.rally-hero-facts{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-top:18px;font-size:19px;font-weight:600}
+.rally-hero-facts .rally-status{margin:0;padding:5px 16px;font-size:16px}
+.rally-hero .acts{gap:14px;margin-top:30px}
+.rally-hero .acts > *{display:inline-flex;align-items:center;justify-content:center;min-height:58px;padding:0 28px;border-radius:10px}
+.rally-hero .btn{font-size:16px}
+.rally-learnt{gap:14px;background:#fff;color:var(--navy);font-size:20px;font-weight:700;cursor:pointer}
+.rally-learnt.on{background:#e5f6ec;color:#1f7a3a}
+.rally-learnt input{width:26px;height:26px;accent-color:var(--green);cursor:inherit}
+.rally-learnt:has(:focus-visible){outline:3px solid var(--gold);outline-offset:2px}
+.rally-tiles{display:flex;flex-wrap:wrap;gap:20px}
+.rally-tiles > *{flex:1 1 30%;display:flex;align-items:center;gap:22px;min-height:150px;padding:26px 28px;background:var(--card);color:var(--navy);
+  border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);font:inherit;text-align:left;text-decoration:none;cursor:pointer;
+  transition:transform .12s,border-color .12s}
+.rally-tiles > :is(a,button):hover{transform:translateY(-2px);border-color:var(--blue)}
+.rally-tiles > :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.rally-tiles > [aria-pressed="true"]{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.rally-tiles > span{background:transparent;border-style:dashed;box-shadow:none;color:var(--muted);cursor:default}
+.rally-tiles b{min-width:0;font-size:27px;font-weight:700;line-height:1.2}
+.rally-tiles small{display:block;margin-top:4px;color:var(--muted);font-size:18px;font-weight:400}
+.rally-tile-icon{flex:0 0 auto;display:grid;place-items:center;width:76px;height:76px;border-radius:16px;background:var(--blue);color:#fff}
+.rally-tile-icon.audio{background:var(--purple)}
+.rally-tile-icon.video{background:var(--red)}
+.rally-tiles > span .rally-tile-icon{background:#DDE3EF;color:#8b95a8}
+.rally-tile-icon svg{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rally-media > div{scroll-margin:70px 0 20px}
+.rally-media .rally-frame{height:auto;aspect-ratio:16/9;max-height:75vh;margin-top:22px;border-radius:14px}
+@media(max-width:900px){.rally-tiles > *{flex-basis:45%}}
+@media(max-width:600px){
+  .rally-sort{width:100%}
+  .rally-sort button{flex:1 1 auto;padding:10px 6px}
+  .rally-hero .wrap{padding-top:34px;padding-bottom:34px}
+  .rally-hero .acts > *{flex:1 1 100%}
+  .rally-hero + .sec{padding:28px 0}
+  .rally-tiles{gap:14px}
+  .rally-tiles > *{flex-basis:100%;min-height:104px;gap:18px;padding:18px 20px}
+  .rally-tile-icon{width:64px;height:64px}
+  .rally-tile-icon svg{width:34px;height:34px}
+  .rally-tiles b{font-size:24px}
+}

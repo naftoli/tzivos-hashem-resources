@@ -1,244 +1,102 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Crumb } from '@/components/Crumb';
-import { useTzhUser } from '@/components/AuthGate';
-import { useLanguage } from '@/components/LanguageProvider';
-import { learnsRallies } from '@/lib/rallies';
-import { phpUrl } from '@/lib/phpUrl';
-import { openPdfViewer, pdfDownloadName } from '@/lib/pdfViewer';
-import { fetchRallies, fetchRallyArticle, setRallyLearnt } from '@/lib/siteApi';
-import type { RallyItem, RallyLink, RallySicha } from '@/lib/siteApiParse';
+import { RALLY_STATUS_LABEL, RallyCard } from '@/components/RallyCard';
+import type { RallyStatus } from '@/lib/siteApiParse';
+import { groupRallies, type RallySort } from '@/lib/rallies';
+import { useRallies } from '@/lib/useRallies';
 
-interface Playing {
-  key: string;
-  url: string;
-  label: string;
-}
+type Filter = 'all' | RallyStatus;
+
+const FILTERS: { id: Filter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'this_week', label: RALLY_STATUS_LABEL.this_week },
+  { id: 'learned', label: RALLY_STATUS_LABEL.learned },
+  { id: 'missed', label: RALLY_STATUS_LABEL.missed },
+  { id: 'not_scheduled', label: RALLY_STATUS_LABEL.not_scheduled },
+];
+
+const SORTS: { id: RallySort; label: string }[] = [
+  { id: 'date', label: 'Sort by Date' },
+  { id: 'year', label: 'By Year' },
+  { id: 'yom_tov', label: 'By Yom Tov' },
+];
 
 export function RallyChecklistPage() {
-  const user = useTzhUser();
-  const allowed = learnsRallies(user?.role);
-  const [rallies, setRallies] = useState<RallyItem[] | null>(null);
-  const [busyId, setBusyId] = useState<number | null>(null);
-  const [playing, setPlaying] = useState<Playing | null>(null);
-  const [article, setArticle] = useState<{ key: string; html: string } | null>(null);
+  const { rallies, progress, busyId, canMark, toggle } = useRallies();
+  const [filter, setFilter] = useState<Filter>('all');
+  const [sort, setSort] = useState<RallySort>('date');
 
   useEffect(() => {
-    if (!allowed) return;
-    let alive = true;
-    fetchRallies().then((list) => {
-      if (alive) setRallies(list?.rallies ?? []);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [allowed]);
+    document.title = 'Tzivos Hashem · Rallies';
+  }, []);
 
-  const current = rallies?.find((rally) => rally.current) ?? null;
-  useEffect(() => {
-    document.title = current ? 'Tzivos Hashem · Rally of the Week' : 'Tzivos Hashem · Rallies';
-  }, [current]);
-
-  if (!allowed) return null;
-
-  async function openArticle(link: RallyLink) {
-    if (!link.article) return;
-    if (article?.key === link.article) {
-      setArticle(null);
-      return;
-    }
-    const html = await fetchRallyArticle(link.article);
-    if (html) setArticle({ key: link.article, html });
-  }
-
-  async function toggle(rally: RallyItem) {
-    const next = !rally.learnt;
-    setBusyId(rally.id);
-    setRallies((rows) => rows?.map((row) => (row.id === rally.id ? { ...row, learnt: next } : row)) ?? rows);
-    const ok = await setRallyLearnt(rally.id, next);
-    if (!ok) {
-      setRallies((rows) => rows?.map((row) => (row.id === rally.id ? { ...row, learnt: rally.learnt } : row)) ?? rows);
-    }
-    setBusyId(null);
-  }
-
-  const ordered = rallies == null ? [] : [...(current ? [current] : []), ...(rallies.filter((rally) => !rally.current))];
+  const shown = useMemo(() => {
+    if (!rallies) return [];
+    if (filter === 'all') return rallies;
+    // By rally, not status: this week's rally stays here after it is learned.
+    if (filter === 'this_week') return rallies.filter((rally) => rally.current);
+    return rallies.filter((rally) => rally.status === filter);
+  }, [rallies, filter]);
+  const groups = useMemo(() => groupRallies(shown, sort), [shown, sort]);
 
   return (
     <section className="page on" data-page="rally-week">
-      <Crumb trail={current ? ['Rally of the Week'] : []} />
+      <Crumb trail={['Rallies']} backToPrevious />
       <div className="sec">
         <div className="wrap">
           {rallies == null && <p className="loading-note">Loading…</p>}
           {rallies != null && rallies.length === 0 && <p className="loading-note">No rallies.</p>}
-          <div className="rally-list">
-            {ordered.map((rally) => (
-              <article key={rally.id} className={`rally-card${rally.current ? ' current' : ''}${rally.learnt ? ' learnt' : ''}`}>
-                <div className="rally-top">
-                  <div>
-                    {rally.current && <div className="eyebrow">Rally of the Week</div>}
-                    <h3 dir="rtl">{rally.parsha}</h3>
-                    <div className="meta" dir="rtl">{rally.date}</div>
-                    <div>{rally.week}</div>
-                  </div>
-                  <label className="rally-check">
-                    <input
-                      type="checkbox"
-                      checked={rally.learnt}
-                      disabled={busyId === rally.id}
-                      onChange={() => void toggle(rally)}
-                    />
-                    Learnt
-                  </label>
+          {canMark && progress && (
+            <div className="rally-progress">
+              <p>
+                {progress.scheduled_learned} of {progress.scheduled_total} scheduled weeks learned
+              </p>
+              <p>
+                {progress.total_learned} of {progress.total} total rallies learned
+              </p>
+            </div>
+          )}
+          {rallies != null && rallies.length > 0 && (
+            <div className="rally-controls">
+              {canMark && (
+                <div className="rally-filters">
+                  {FILTERS.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={filter === item.id ? 'on' : ''}
+                      onClick={() => setFilter(item.id)}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
                 </div>
-                {rally.sichos.map((sicha, index) => (
-                  <Sicha
-                    key={`${rally.id}-${index}`}
-                    sicha={sicha}
-                    playing={playing}
-                    playKey={`${rally.id}.${index}`}
-                    onPlay={(link) =>
-                      setPlaying({ key: `${rally.id}.${index}:${link.label}`, url: link.embed || '', label: link.label })
-                    }
-                    articleKey={article?.key ?? null}
-                    articleHtml={article?.html ?? null}
-                    onArticle={(link) => void openArticle(link)}
-                  />
+              )}
+              <div className="rally-sort">
+                {SORTS.map((item) => (
+                  <button key={item.id} type="button" aria-pressed={sort === item.id} onClick={() => setSort(item.id)}>
+                    {item.label}
+                  </button>
                 ))}
-              </article>
-            ))}
-          </div>
+              </div>
+            </div>
+          )}
+          {groups.map((group) => (
+            <div key={group.heading} className="rally-group">
+              {group.heading && (
+                <h2>
+                  <bdi>{group.heading}</bdi>
+                </h2>
+              )}
+              <div className="rally-list">
+                {group.rallies.map((rally) => (
+                  <RallyCard key={rally.id} rally={rally} canMark={canMark} busy={busyId === rally.id} onToggle={toggle} />
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </section>
-  );
-}
-
-function isStream(url: string): boolean {
-  return /\.m3u8(?:$|\?)/i.test(url);
-}
-
-function RallyPlayer({ url, label }: { url: string; label: string }) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video || !isStream(url)) return;
-    let dead = false;
-    let player: { destroy: () => void } | null = null;
-    void import('hls.js').then(({ default: Hls }) => {
-      const media = videoRef.current;
-      if (dead || !media) return;
-      if (!Hls.isSupported()) {
-        if (media.canPlayType('application/vnd.apple.mpegurl')) {
-          media.src = url;
-          void media.play().catch(() => {});
-        }
-        return;
-      }
-      const next = new Hls({ testBandwidth: false, abrEwmaDefaultEstimate: 1_000_000 });
-      next.loadSource(url);
-      next.attachMedia(media);
-      next.on(Hls.Events.MANIFEST_PARSED, () => {
-        let best = 0;
-        next.levels.forEach((level, index) => {
-          if (level.bitrate >= next.levels[best].bitrate) best = index;
-        });
-        next.currentLevel = best;
-        void videoRef.current?.play().catch(() => {});
-      });
-      player = next;
-      if (dead) next.destroy();
-    });
-    return () => {
-      dead = true;
-      player?.destroy();
-    };
-  }, [url]);
-
-  if (!isStream(url)) {
-    return <iframe className="rally-frame" src={url} title={label} allow="autoplay; encrypted-media" />;
-  }
-  return (
-    <video
-      ref={videoRef}
-      className="rally-frame"
-      controls
-      controlsList="nodownload"
-      playsInline
-      title={label}
-    />
-  );
-}
-
-function Sicha({
-  sicha,
-  playing,
-  playKey,
-  onPlay,
-  articleKey,
-  articleHtml,
-  onArticle,
-}: {
-  sicha: RallySicha;
-  playing: Playing | null;
-  playKey: string;
-  onPlay: (link: RallyLink) => void;
-  articleKey: string | null;
-  articleHtml: string | null;
-  onArticle: (link: RallyLink) => void;
-}) {
-  const { t } = useLanguage();
-  return (
-    <div className="rally-sicha">
-      <h4 dir="rtl">{sicha.title}</h4>
-      {sicha.pages != null && <p className="pages">Pages: {sicha.pages}</p>}
-      <div className="rally-links">
-        {sicha.links.map((link) => {
-          if (link.file) {
-            return (
-              <button
-                key={link.label}
-                type="button"
-                onClick={() =>
-                  void openPdfViewer(`${phpUrl('siteApi.php')}?rallyfile=${link.file}`, sicha.title, {
-                    fileName: pdfDownloadName(sicha.title, link.label),
-                    t,
-                  })
-                }
-              >
-                {link.label}
-              </button>
-            );
-          }
-          if (link.article) {
-            return (
-              <button key={link.label} type="button" aria-pressed={articleKey === link.article} onClick={() => onArticle(link)}>
-                {link.label}
-              </button>
-            );
-          }
-          if (link.embed) {
-            const key = `${playKey}:${link.label}`;
-            return (
-              <button key={link.label} type="button" aria-pressed={playing?.key === key} onClick={() => onPlay(link)}>
-                {link.label}
-              </button>
-            );
-          }
-          if (link.href) {
-            return (
-              <a key={link.label} href={link.href} target="_blank" rel="noopener noreferrer">
-                {link.label}
-              </a>
-            );
-          }
-          return <span key={link.label}>{link.label}</span>;
-        })}
-      </div>
-      {playing && playing.key.startsWith(`${playKey}:`) && <RallyPlayer url={playing.url} label={playing.label} />}
-      {sicha.links.some((link) => link.article && link.article === articleKey) && articleHtml && (
-        <div className="rally-article" dangerouslySetInnerHTML={{ __html: articleHtml }} />
-      )}
-    </div>
   );
 }

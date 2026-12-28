@@ -15,9 +15,13 @@ use App\Services\PageFileLinker;
 use App\Services\SiteViewerResolver;
 use App\Support\ApprovedUploads;
 use App\Support\Boxes;
+use App\Support\DateCampaignPages;
+use App\Support\EmptyCards;
 use App\Support\FeatureCounts;
+use App\Support\FileCards;
 use App\Support\FileOpen;
 use App\Support\FileScopes;
+use App\Support\SharedPageFiles;
 use App\Support\LanguageCatalog;
 use App\Support\PageFiles;
 use App\Support\PageHeading;
@@ -25,9 +29,11 @@ use App\Support\SiteApi;
 use App\Support\SiteSearch;
 use App\Support\SiteViewer;
 use App\Support\StaffPages;
+use App\Support\IndividualRallies;
 use App\Support\TeacherRallies;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
 /** Pages, search, and file opens for the public Resources site. */
@@ -63,7 +69,7 @@ class ContentController extends Controller
         return response()->json(['id' => $pageId, 'html' => $html]);
     }
 
-    /** Languages staff added. English is the default and is not one of these. */
+    /** Languages that already have translations. English is the default and is not one of these. */
     public function languages(Request $request)
     {
         $viewer = $this->viewer($request);
@@ -71,7 +77,7 @@ class ContentController extends Controller
             return $viewer;
         }
         $site = $this->resources();
-        $languages = Language::query()->where('site_id', $site->id)->orderBy('name')->get(['id', 'name', 'rtl']);
+        $languages = LanguageCatalog::forPublicSite($site->id);
 
         return response()->json([
             'languages' => $languages->map(fn (Language $language) => [
@@ -136,7 +142,10 @@ class ContentController extends Controller
             return $this->message($download ? "You don't have permission to download this file." : "You don't have access to this file right now.", 403);
         }
 
-        ContentView::record($viewer, 'file', $upload->original_name, $upload->page_key, $upload->id, $upload->site_id);
+        // Drawing the picture on a card is not somebody opening the file
+        if (! ($request->boolean('view') && $request->boolean('preview'))) {
+            ContentView::record($viewer, 'file', $upload->original_name, $upload->page_key, $upload->id, $upload->site_id);
+        }
 
         $view = ! $download && $request->boolean('view');
         if (! $download && ! $view && ! FileOpen::allows($this->links, $upload, $viewer->role, true) && FileOpen::isBar($this->links, $upload)) {
@@ -170,29 +179,23 @@ class ContentController extends Controller
         if ($refusal) {
             return $this->message($refusal['message'], $refusal['status']);
         }
-        ContentView::record($viewer, 'file', basename($href), null, null, $site->id);
+        if (! $request->boolean('preview')) {
+            ContentView::record($viewer, 'file', basename($href), null, null, $site->id);
+        }
 
         return response()->json(['ok' => true]);
     }
 
-    /** This person's own checklist: a teacher, a principal, or Headquarters. Other people's checks are not included. */
+    /** The rally list. Signed-in people also get their own checks. Other people's checks are not included. */
     public function rallies(Request $request)
     {
-        $viewer = $this->mechanch($request);
-        if ($viewer instanceof JsonResponse) {
-            return $viewer;
-        }
-
-        return response()->json(TeacherRallies::listFor($viewer));
+        return response()->json(TeacherRallies::listFor($this->optionalViewer($request)));
     }
 
     /** English article text stored from the source page. */
     public function rallyArticle(Request $request, string $article)
     {
-        $viewer = $this->mechanch($request);
-        if ($viewer instanceof JsonResponse) {
-            return $viewer;
-        }
+        $this->optionalViewer($request);
         $html = TeacherRallies::articleHtml($article);
         if ($html === null) {
             return $this->message('The article could not be found.', 404);
@@ -204,10 +207,7 @@ class ContentController extends Controller
     /** One stored sicha PDF, for the site's viewer only. */
     public function rallyFile(Request $request, string $file)
     {
-        $viewer = $this->mechanch($request);
-        if ($viewer instanceof JsonResponse) {
-            return $viewer;
-        }
+        $this->optionalViewer($request);
         $path = TeacherRallies::pdfPath($file);
         if ($path === null) {
             return $this->message('The file could not be found.', 404);
@@ -219,9 +219,12 @@ class ContentController extends Controller
     /** Mark one rally learnt or not learnt for this person only. */
     public function learnt(Request $request, Rally $rally)
     {
-        $viewer = $this->mechanch($request);
+        $viewer = $this->viewer($request);
         if ($viewer instanceof JsonResponse) {
             return $viewer;
+        }
+        if (! IndividualRallies::ensureReady()) {
+            return $this->message('The rally list is still being updated.', 503);
         }
 
         $learnt = TeacherRallies::setLearnt($viewer, $rally, $request->boolean('learnt'));
@@ -244,17 +247,53 @@ class ContentController extends Controller
     private function pageHtml(PageBlock $block, string $role, FileScopes $scopes): string
     {
         $uploads = ApprovedUploads::forSite($block->site_id);
-        $html = PageFiles::apply($block->html, $block->fileRules()->get(), $role, $scopes, $block->block_key);
+        $html = Boxes::align($block->html);
+        $html = EmptyCards::strip($html);
+        $html = PageFiles::apply($html, $block->fileRules()->get(), $role, $scopes, $block->block_key);
+        // Before the links are rewritten, so both pages still name a file by the same path
+        $counterparts = $this->counterpartHtml($block, $uploads, $role, $scopes);
+        $html = SharedPageFiles::apply($html, $block->block_key, $counterparts);
+        $html = $this->links->linkPreviews($html, $uploads);
         $html = $this->links->rewrite($html, $uploads, $role);
         $html = PageFiles::viewLinks($html, SiteApi::base());
         $html = FeatureCounts::apply($html, $block->site_id, $role, $scopes);
+        $html = SharedPageFiles::shareBoxes($html, $block->block_key, $counterparts);
         // a weekly feature this person may not see (Files dashboard): its uploads are not added either
         $part = $scopes->forPart($block->block_key);
         if (! $part || $part->visibleToRole($role)) {
             $html = $this->links->appendForPage($html, $uploads, $role, $block);
         }
 
-        return Boxes::presentFiles($html, $uploads, $role);
+        return EmptyCards::dropWaitingNote(FileCards::ensureUploads(Boxes::presentFiles($html, $uploads, $role), $uploads));
+    }
+
+    /**
+     * HTML of the Date/Campaign pages that match this one, for shared file cards.
+     * Each is what this person would see there: a file hidden or removed on its own page is not shared.
+     *
+     * @param  Collection<int, Upload>  $uploads
+     * @return array<string, string>
+     */
+    private function counterpartHtml(PageBlock $block, Collection $uploads, string $role, FileScopes $scopes): array
+    {
+        $keys = DateCampaignPages::group($block->block_key);
+        if (count($keys) === 1) {
+            return [];
+        }
+
+        return PageBlock::query()
+            ->where('site_id', $block->site_id)
+            ->whereIn('block_key', array_diff($keys, [$block->block_key]))
+            ->with('fileRules')
+            ->get()
+            ->mapWithKeys(fn (PageBlock $other) => [
+                $other->block_key => $this->links->withoutHidden(
+                    PageFiles::apply($other->html, $other->fileRules, $role, $scopes, $other->block_key),
+                    $uploads,
+                    $role,
+                ),
+            ])
+            ->all();
     }
 
     /** The site's PDF reader: the file itself, opened inline and never kept. */
@@ -270,14 +309,11 @@ class ContentController extends Controller
         );
     }
 
-    private function mechanch(Request $request): SiteViewer|JsonResponse
+    private function optionalViewer(Request $request): ?SiteViewer
     {
-        $viewer = $this->viewer($request);
-        if ($viewer instanceof JsonResponse) {
-            return $viewer;
-        }
-        if (! TeacherRallies::allows($viewer)) {
-            return $this->message('Your level can\'t use the rally checklist.', 403);
+        $viewer = $this->viewers->from($request);
+        if ($request->attributes->get('resources_proxy')) {
+            $this->logVisit($request, $viewer instanceof SiteViewer ? $viewer : null);
         }
 
         return $viewer;

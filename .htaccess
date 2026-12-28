@@ -6,6 +6,15 @@ RewriteBase /resources/site/
 # DirectoryIndex of dist/index.html (meant for /resources/site/) looks for
 # dist/dist/index.html and Apache returns 403. Serve the built index instead.
 RewriteRule ^dist/?$ dist/index.html [L]
+
+# Sichos PDFs are stored in public/sichos on the live server. Older relative
+# links asked for /resources/site/sichos/ or /resources/site/dist/sichos/.
+# This has to run before dist/ is left alone, or dist/sichos stays a 404.
+# There is no check that the PDF exists: a missing one is a 404 either way, and a check would need the
+# folder's full path, which is not DOCUMENT_ROOT + the address when the server maps /resources elsewhere.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^(?:dist/)?sichos/(.+)$ public/sichos/$1 [L]
+
 RewriteRule ^dist/ - [L]
 
 # /resources/site and /resources/site/index.html are the Vite *source* shell
@@ -14,10 +23,18 @@ RewriteRule ^$ dist/index.html [L]
 RewriteRule ^index\.html$ dist/index.html [L]
 
 # The page URL is /resources/site/ (the hash is not part of URL resolution), so a
-# relative sichos/<file>.pdf asks for /resources/site/sichos/<file>.pdf. Built
-# copies of public/ live under dist/. Serve that file when it exists. Anything
-# else is left alone, so a missing path is not rewritten to index.html.
+# relative file asks for /resources/site/<file>. Built copies of public/ live
+# under dist/. Serve that file when it exists. Anything else is left alone, so a
+# missing path is not rewritten to index.html.
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
-RewriteCond "%{DOCUMENT_ROOT}/resources/site/dist/$1" -f
+RewriteCond "%{DOCUMENT_ROOT}/resources/site/dist/$1" -f [OR]
+RewriteCond "%{DOCUMENT_ROOT}/public/resources/site/dist/$1" -f
 RewriteRule ^(.+)$ dist/$1 [L]
+
+# The search index of Der Rebbe Ret Tzu Kinder is 5 MB of text, and 1.3 MB compressed.
+<IfModule mod_filter.c>
+  <IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE application/json
+  </IfModule>
+</IfModule>

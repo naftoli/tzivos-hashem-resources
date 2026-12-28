@@ -37,7 +37,13 @@ $email = '';
 $name = '';
 $role = '';
 
-if ($email === '') {
+// Anyone may read the rally list, a sicha PDF, and an English article.
+// Saving a learnt check still needs a signed-in email.
+$publicRallyRead = isset($_GET['rallies'])
+    || (isset($_GET['rallyfile']) && preg_match('/^[A-Za-z0-9_-]+$/', (string) $_GET['rallyfile']))
+    || (isset($_GET['rallyarticle']) && preg_match('/^(sie|chabad)-[0-9]+$/', (string) $_GET['rallyarticle']));
+
+if ($email === '' && ! $publicRallyRead) {
     json_send(401, '{"message":"Sign in first."}');
 }
 
@@ -63,11 +69,14 @@ if (isset($_GET['languages'])) {
 if (isset($_GET['language']) && ctype_digit((string) $_GET['language'])) {
     proxy_json($admin.'/api/content/languages/'.$_GET['language'], $headers);
 }
-// Rally checklist. A teacher, principal, or Headquarters person reads their own checks, and posts a check.
+// Rally list. Anyone can read it. A signed-in person also gets their own checks, and can post a check.
 if (isset($_GET['rallies'])) {
     proxy_json($admin.'/api/content/rallies', $headers);
 }
 if (isset($_GET['rally']) && ctype_digit((string) $_GET['rally'])) {
+    if ($email === '') {
+        json_send(401, '{"message":"Sign in first."}');
+    }
     if (! isset($_SERVER['REQUEST_METHOD']) || $_SERVER['REQUEST_METHOD'] !== 'POST') {
         json_send(405, '{"message":"Send the check as a form."}');
     }
@@ -80,7 +89,7 @@ if (isset($_GET['rally']) && ctype_digit((string) $_GET['rally'])) {
 if (isset($_GET['pdf'])) {
     need_reader();
     $path = (string) $_GET['pdf'];
-    [$code, $body] = admin_call($admin.'/api/content/bar?href='.rawurlencode($path), $headers);
+    [$code, $body] = admin_call($admin.'/api/content/bar?href='.rawurlencode($path).preview_flag(), $headers);
     if ($code !== 200) {
         json_or($code, $body, '{"message":"The file could not be opened."}');
     }
@@ -111,7 +120,7 @@ if (isset($_GET['rallyfile']) && preg_match('/^[A-Za-z0-9_-]+$/', (string) $_GET
 if (isset($_GET['file']) && ctype_digit((string) $_GET['file'])) {
     if (isset($_GET['view']) && $_GET['view'] === '1') {
         need_reader();
-        [$code, $body, $type] = admin_call($admin.'/api/content/files/'.$_GET['file'].'?view=1', $headers, true);
+        [$code, $body, $type] = admin_call($admin.'/api/content/files/'.$_GET['file'].'?view=1'.preview_flag(), $headers, true);
         if ($code === 200 && $body !== false && strpos((string) $type, 'application/json') !== 0) {
             view_headers($type !== '' ? $type : 'application/pdf');
             header('Content-Length: '.strlen($body));
@@ -173,6 +182,12 @@ function admin_call($url, $headers, $file = false, $post = null)
     curl_close($ch);
 
     return [$code, $body, $type];
+}
+
+/** The picture on a file card. The admin does not count it as somebody opening the file. */
+function preview_flag()
+{
+    return isset($_GET['preview']) && $_GET['preview'] === '1' ? '&preview=1' : '';
 }
 
 /** Only the site's PDF reader asks with this header. */

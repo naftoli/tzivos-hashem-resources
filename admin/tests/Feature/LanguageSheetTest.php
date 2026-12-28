@@ -86,6 +86,44 @@ class LanguageSheetTest extends TestCase
         $this->assertSame('', $translation[array_search('Connection to the Rebbe.', $english, true)]);
     }
 
+    public function test_the_site_hides_a_language_until_it_has_a_translation(): void
+    {
+        $hebrew = $this->add('Hebrew');
+        $yiddish = $this->add('Yiddish');
+
+        $this->actingAs($this->staff)->get(route('admin.languages'))
+            ->assertOk()
+            ->assertSee('Hebrew')
+            ->assertSee('Yiddish');
+
+        $body = $this->asPerson('ada@example.org', 'Teacher')->getJson('/api/content/languages')->assertOk()->json();
+        $this->assertSame([], $body['languages']);
+
+        $pack = $this->asPerson('ada@example.org', 'Teacher')->getJson('/api/content/languages/'.$hebrew->id)->assertOk()->json();
+        $this->assertSame([], $pack['strings']);
+
+        $bytes = $this->actingAs($this->staff)->get(route('admin.languages.sheet', $yiddish))->getContent();
+        $this->actingAs($this->staff)->post(route('admin.languages.upload', $yiddish), [
+            'sheet' => $this->fill($bytes, ['Campaign' => '   ']),
+        ])->assertRedirect();
+
+        $body = $this->asPerson('ada@example.org', 'Teacher')->getJson('/api/content/languages')->assertOk()->json();
+        $this->assertSame([], $body['languages']);
+
+        $this->actingAs($this->staff)->post(route('admin.languages.upload', $yiddish), [
+            'sheet' => $this->fill($bytes, ['Campaign' => 'קאמפיין']),
+        ])->assertRedirect();
+
+        $body = $this->asPerson('ada@example.org', 'Teacher')->getJson('/api/content/languages')->assertOk()->json();
+        $this->assertSame(['Yiddish'], array_column($body['languages'], 'name'));
+        $this->assertTrue($body['languages'][0]['rtl']);
+
+        $this->actingAs($this->staff)->get(route('admin.languages'))
+            ->assertOk()
+            ->assertSee('Hebrew')
+            ->assertSee('Yiddish');
+    }
+
     public function test_uploading_the_sheet_and_files_shows_the_language_on_the_site(): void
     {
         $language = $this->add('Yiddish');

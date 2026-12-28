@@ -192,18 +192,181 @@ and a CSV download. Other levels cannot open that screen.
 
 ## 7. Rally checklist and the sichos
 
-Teachers, principals, and Headquarters read the rallies on the public site. The PDFs are on the admin, not on Google Drive.
+Everyone can read the rallies on the public site, including a signed-out visitor. A signed-in person of any role can also check a rally off as learnt. The PDFs are on the admin, not on Google Drive.
 Do these after the steps in section 6:
 
-1. Copy `admin/deploy/siteApi.php` over the live copy again. It now also reads the rally list, saves a check,
-   and sends a sicha PDF to the site's viewer. Put the sign-in lines from `checkAuth.php` back into the new
-   file (`$email`, `$name`, `$role`). If that block is left empty, the site says nobody is signed in.
+1. Copy `admin/deploy/siteApi.php` over the live copy again. It now lets anyone read the rally list, a
+   sicha PDF, and an English article, even when nobody is signed in. Saving a learnt check still needs
+   a signed-in email. Put the sign-in lines from `checkAuth.php` back into the new file
+   (`$email`, `$name`, `$role`). If that block is left empty, pages and files still ask people to sign in,
+   but the rallies can still be read.
 2. On the admin, run `php artisan migrate --force`. That adds the rally tables and fills them from
-   `database/data/rallies.json`. It does not choose a Rally of the Week.
+   `database/data/rallies.json`. Each sicha becomes its own rally, in Hebrew-date order. Existing
+   teacher check-offs on a grouped week are copied onto every sicha from that week. The same migrate
+   also puts a Rallies card on Campaign and on Hiskashrus when those pages are already in the
+   database. It does not choose a Rally of the Week. After migrate, rebuild the public site
+   (`npm run build`) and copy the new `dist/` folder, including `assets/build/pdfjs/` and `pdfjs/`.
 3. The admin deploy must include the folder `admin/rally-files/` (the sicha PDFs) and
    `database/data/rally-articles/` (the English articles, and `rally-articles.json`).
-   Copy both folders again when articles are added. One English sicha is a PDF in
-   `rally-files/` and opens in the viewer. The PDFs are not in `public/`.
+   Copy both folders again when articles are added. The PDFs in `rally-files/` are not in `public/`.
    The site's viewer asks for them. A plain link cannot download them.
-4. Copy the new public site build into `site/dist/`.
-5. An HQ admin opens **Rallies** and sets which one is the Rally of the Week. Teachers, principals, and Headquarters then see it on the homepage.
+   **English** opens a PDF of the article from `public/rally-english/`, at
+   `/resources/site/public/rally-english/`, next to `public/sichos/`. Update the checkout before
+   copying a new `dist/`, so those PDFs are on the server. After adding or correcting an article, run
+   `node scripts/buildRallyEnglishPdfs.mjs` in the top folder and commit the PDFs.
+4. Copy the new public site build into `site/dist/`. Copy the whole `dist/` folder, including
+   `assets/build/` and the PDF decoder files in `assets/build/pdfjs/` and `pdfjs/`.
+   Rally sicha PDFs are scanned JBIG2 images. The viewer draws a blank white page if
+   `jbig2.wasm` is missing. After the copy, open
+   `https://tzivoshashem.com/resources/site/dist/assets/build/pdfjs/jbig2.wasm`
+   (or `.../dist/pdfjs/jbig2.wasm`) and confirm it downloads instead of giving 404.
+5. An HQ admin or a Rally manager (section 16) opens **Rallies**, picks one unused rally as the Rally of the Week, and can review each person's Learned / This week / Missed / Not scheduled yet progress. Everyone then sees that one rally on the homepage, including a signed-out visitor. Opening **Rallies** also flattens the old grouped weeks if `php artisan migrate --force` has not run yet, so that screen does not give a 500.
+
+## 8. Empty Yoma Depagra cards, file previews, and Date / Campaign sharing
+
+On the admin, run `php artisan migrate --force`. That drops the empty "Awaiting issue" placeholder cards (including the blank boxes on 10 Shevat) and puts Date Yoma Depagra and Campaign Yoma Depagra on the same file cards. Files are not copied: both sides point at the same picture, PDF, or upload. Then rebuild the public site (`npm run build`) and copy the new `dist/` folder.
+
+## 9. Existing file-card previews, and Date / Campaign boxes such as Hachana
+
+PR 61 added previews only for newly saved cards, and shared files only on the top Date / Campaign Yoma Depagra pages. Cards already stored as `boxfile` (for example Date → 10 Shevat → Hachana) still had no picture, and a box added under Date did not show under Campaign.
+
+On the admin, run `php artisan migrate --force`. That puts a preview on every stored box file card. Then rebuild the public site (`npm run build`) and copy the new `dist/` folder. Copy `admin/deploy/siteApi.php` only if that file on the live site is older than this repo.
+
+After that, Date and Campaign pages for the same Yoma Depagra date show the same files and the same boxes (Hachana and any nested box). The box page is stored once; both sides open that same page. Files are not copied.
+
+## 10. After the December 23 audit
+
+Do all of these, in this order. They can be repeated safely.
+
+1. Update the checkout, including the `.htaccess` in the top folder. The old one only found the sicha PDFs when `/resources/site/` was directly under the web server's document root. Under `public/resources/site/` the addresses `/resources/site/sichos/...` and `/resources/site/dist/sichos/...` gave 404.
+2. In `admin/`, run `php artisan migrate --force`. It takes repeated files off the Date and Campaign pages and puts a file-type tile on cards that have no picture to draw (Word, audio). No file is copied or deleted.
+3. Compare the live `siteApi.php` with `admin/deploy/siteApi.php` and copy the changes, keeping the sign-in block and the config on the server. Without this, PDF pictures on cards still show, but each one counts as an opened file in **Stats**.
+4. Run `npm ci && npm run build`, and copy the whole new `dist/` folder. **The build empties `dist/` first.** The Hachayol and Yoma Depagra PDFs (`pdfs/...`, `yomadepagra/...`) are not in git. If they are inside `dist/` on the server, move them to `public/` before building there (each build copies `public/` into `dist/`), or build somewhere else and copy the new files over without deleting the old ones.
+5. In `admin/`, run `php artisan sichos:check`. It lists every sicha PDF the site links to that is not in `public/sichos/`. If the PDFs are somewhere else, give that folder: `php artisan sichos:check /path/to/public/sichos`. The PDFs in `admin/database/data/sichosServerOnly.json` are linked but are not in git, so they must already be on the server. Do not delete `public/sichos/` when updating.
+
+## 11. Promotions ladder with 14 ranks
+
+In `admin/`, run `php artisan migrate --force`. It takes the five rows above the children's ladder off the stored Promotions page and adds 5★ General. Other edits to that page stay. Then rebuild the public site and copy the new `dist/` folder as in section 10, step 4.
+
+## 12. Hiskashrus categories
+
+On the admin, run `php artisan migrate --force`. If the Hiskashrus page is stored there, that copy is what the site shows, so without this step the new categories do not appear. It moves the cards already on the page into Sicha - Parsha and adds Sicha - Yom Tov. No card is removed, and the Yom Tov page is not changed. The Yom Tov cards open the pages in section 14, so follow the order there.
+
+## 13. Search on Der Rebbe Ret Tzu Kinder
+
+Nothing to run on the admin. Update the checkout, including the `.htaccess` in the top folder (it now sends JSON compressed). Rebuild the public site and copy the new `dist/` folder as in section 10, step 4. The search text is one file in it, `assets/build/drrtkSearchIndex-….json`, so copy all of `assets/build/`.
+
+The search finds the text of the PDFs as they were when `src/data/drrtkSearchIndex.json` was made. After adding or replacing a `DRRTK` or `TRSTC` PDF in `public/sichos/`, run `pip install -r scripts/requirements-drrtk-search.txt` once, then `npm run build:drrtk-search`, commit the new JSON file, and rebuild.
+
+## 14. Yom Tov series on Hiskashrus
+
+Fly With Me, Living with the Yom Tov, Sender's Adventures, and Esty's Entries have their own pages under Hiskashrus, with their own copy of each issue. The Yom Tov page is not changed. **Copy the new `dist/` first:** the old one does not know these pages, so a card would open "Page not found".
+
+1. Rebuild the public site and copy the new `dist/` folder as in section 10, step 4. Until step 2, the cards keep opening the tabs of the Yom Tov page.
+2. In `admin/`, run `php artisan migrate --force`. It points the four cards at the new pages and copies the stored Yom Tov issues, with the changes staff made to them and any file that was hidden or limited to some levels. A card staff renamed keeps its name, and one staff removed stays off. It can be repeated safely.
+
+After that, a change to the text or the file settings of an issue counts only for the page it was made on, so make it on both when both should have it. An uploaded file that is limited on either page does not open from the other. Files uploaded to a Yom Tov issue also show on its Hiskashrus copy. Pictures and PDFs are not stored twice.
+
+## 15. The Parshafier 1 and 2 on Hiskashrus
+
+The Parshafier 1 (38 issues) and The Parshafier 2 (40 issues) are the first two cards under Sicha - Parsha. Their pages and pictures are in git. **Their 78 Print PDFs are not (391 MB):** they go into the server's `hisk/` folder, next to the Hiskashrus PDFs that are already there. Do these in this order. They can be repeated safely.
+
+1. Update the checkout, run `npm ci && npm run build`, and copy the new `dist/` folder as in section 10, step 4. Copy the new files over the old ones without deleting: if `hisk/` is inside `dist/` on the server, it must stay.
+2. Put the PDFs in `hisk/`. In the top folder of the checkout, with Node 18 or newer, give the script the folder that already has the other Hiskashrus PDFs (such as `06 578 Shoftim.pdf`):
+
+   ```
+   node scripts/download-parshafier-pdfs.mjs /path/to/site/hisk
+   node scripts/download-parshafier-pdfs.mjs /path/to/site/hisk --check
+   ```
+
+   It downloads each PDF from the Dropbox link in the team's spreadsheet and saves it under the exact name the site links to (`scripts/parshafier-pdfs.json` has the list). It skips the ones already there, never touches any other file, and lists a file that has another size instead of replacing it. `--check` downloads nothing; it should end with `78 already there` and `0 to look at`. If the server cannot run Node, run the script on another computer with an empty folder and upload the 78 files into `hisk/` without renaming them.
+3. In `admin/`, run `php artisan migrate --force`. It adds the two cards at the start of Sicha - Parsha on the stored Hiskashrus page, and adds the two series pages and the 78 issues. Everything staff changed on Hiskashrus stays as it is. **Do this after step 1:** the old `dist/` does not know these pages, so a card would open "Page not found".
+4. Open Campaign › Hiskashrus › The Parshafier 1, open an issue, and click **Print PDF**.
+
+## 16. Rally manager level
+
+A new admin level, **Rally manager** (saved as `rally_manager`), for people who only handle rallies. They sign in, land on **Rallies**, and can use that screen, **Teacher progress**, each teacher's page, and **Sign out**. Every other admin address answers 403, and nothing else is in their menu.
+
+1. Update the checkout. **No migration is needed for this:** `users.role` is plain text, so it already accepts the new level, and nobody's level changes. Running `php artisan migrate --force` as on every update is safe.
+2. In `admin/`, run `php artisan config:cache`, `php artisan route:cache` and `php artisan view:cache`. Don't skip `route:cache`: with the old saved routes a Rally manager cannot open Rallies.
+3. An HQ admin opens **User roles** and picks **Rally manager** when creating an account, or in **Change role** for someone already listed. For someone who only uses the Resources site, change the level on **Resources logins**.
+
+It is only ever set by hand: no Mashpia role can be mapped to it, and a Mashpia sign-in does not change it. They have no account page, so an HQ admin sets or changes their password on User roles (**Edit**). The public Resources site is not rebuilt, and it does not use this level: there, the person keeps the level of their Mashpia role.
+
+To take the update back out, first give every Rally manager another level. The older code does not know this one and turns them away at sign-in.
+
+## 17. File type and who can see it, for files in a page's box
+
+When staff add a file inside a box (Site pages › open the box › **Inside this box**), the form now has the same **File type** and **Who can see it** as Upload files. Each file already in the box shows both, and **Edit** changes them there. The change counts on the Resources site right away.
+
+1. Update the checkout. **No migration is needed for this:** nothing stored changes, so files added before this update stay "Feature" and open to everyone until someone edits them.
+2. In `admin/`, run `php artisan route:cache` and `php artisan view:cache`. Don't skip `route:cache`: with the old saved routes the box screen does not open once a box has a file in it.
+
+A new file in a box now starts with only HQ admin checked, the same as on Upload files. Before, every level could see it. The public Resources site is not rebuilt.
+
+## 18. Schedule Rally of the Week
+
+Section 19 replaces the dates described here with weeks. When both updates go live together, follow section 19 only: its `migrate` also does this one.
+
+On **Rallies**, each unused rally now has **Schedule Rally of the Week** next to **Pick as Rally of the Week**. An HQ admin or a Rally manager picks a date for it, and can do this for as many weeks ahead as they like. **Scheduled rallies** lists what is coming, with **Change date** and **Remove**.
+
+1. Update the checkout.
+2. In `admin/`, run `php artisan migrate --force`. It adds one empty column, `goes_live_on`, to the `rallies` table. The Rally of the Week does not change.
+3. In `admin/`, run `php artisan route:cache` and `php artisan view:cache`. Don't skip `route:cache`: with the old saved routes the Rallies screen does not open.
+
+The public Resources site is not rebuilt, and `siteApi.php` is not copied again. **No cron job is needed:** the first person to open the site's homepage, a rallies page, or the admin's Rallies screens on that date makes the switch.
+
+- A rally takes over when its date starts (12:00 AM), New York time (`ADMIN_TIMEZONE`, which is `America/New_York` unless `.env` changes it). A page that was already open shows the new rally after it is opened again.
+- **Pick as Rally of the Week** still works right away. That rally stays until the next scheduled date.
+- There is one rally per date, starting from tomorrow.
+
+To take the update back out, put the older code back and run the two cache commands. The column can stay. The older code does not switch rallies by itself, so pick each one by hand.
+
+## 19. Rallies by week
+
+On **Rallies**, **Schedule Rally of the Week** now asks for a week instead of a date. Weeks run Sunday to Shabbos, New York time, and have the same Parsha names as the Resources site. This replaces the dates in section 18. An HQ admin or a Rally manager can pick a past week, this week, or an upcoming week.
+
+1. Update the checkout. The admin deploy must include the new file `admin/database/data/parshaWeeks.json`.
+2. In `admin/`, run `php artisan migrate --force`. It adds the column `week_of` to the `rallies` table, fills it from what is already saved, and drops `goes_live_on`. It can be repeated safely.
+3. In `admin/`, run `php artisan route:cache` and `php artisan view:cache`. Don't skip `route:cache` if section 18 was not done yet: with the old saved routes the Rallies screen does not open.
+4. Open **Rallies** and look over **Upcoming weeks** and **Past weeks**. There is one rally per week, so:
+   - A rally scheduled for a date in the middle of a week now has that whole week, and starts on its Sunday.
+   - If two rallies were scheduled in the same week, the first one keeps it. The other is back under **Available rallies**.
+   - If two rallies were picked in the same week, the last one keeps it. The other says **No week set** and still counts in Teacher progress. Use **Change week** to give it one, or **Remove**.
+
+The public Resources site is not rebuilt, and `siteApi.php` is not copied again. **No cron job is needed:** the first person to open the site's homepage, a rallies page, or the admin's Rallies screens in the new week makes the switch.
+
+- **This week:** the rally becomes the Rally of the Week right away. **Pick as Rally of the Week** does the same. If this week already has a rally, it asks first, and that rally goes back to **Available rallies**.
+- **Upcoming week:** the rally takes over on Sunday at 12:00 AM New York time. Until then the public site does not show that it is scheduled, and it is never counted as Missed.
+- **Past week:** the rally counts as Learned or Missed in Teacher progress. The Rally of the Week does not change.
+- If a new week has no rally, the last Rally of the Week stays up until another one takes over.
+
+The week names come from the site's own Parsha calendar, which goes from Eikev 5786 (July 2026) to September 2028. After changing `src/data/static/DATETBL.json`, run `node scripts/buildParshaWeeks.mjs` in the top folder and commit `parshaWeeks.json`. A later week without a name still works and shows only its dates.
+
+To take the update back out, first run `php artisan migrate:rollback --step=1` with this code still in place. It turns upcoming weeks back into dates. Put the older code back right after that, because a visit with this code in between makes the change again. Then run the two cache commands. The rallies already used stay used, but the older screen has no week number for the ones added since.
+
+## 20. Missing Hebrew Parsha names
+
+**Do this before Sunday, January 3, 2027.** From that day the homepage would say "Parshas Va'eira" with the Hebrew of Nitzavim–Vayeilech over it. The site's calendar had no Hebrew name for Va'eira, Beha'aloscha, Mattos–Masei, Va'eschanan, Re'eh and Haazinu. Full Year and the month pages had no name on the same Shabbosos.
+
+1. Update the checkout, run `npm ci && npm run build`, and copy the new `dist/` folder as in section 10, step 4. This fixes the homepage.
+2. In `admin/`, run `php artisan migrate --force`. It adds the names to the stored Full Year and month pages, which are the copies the site shows, and makes the days of those weeks open their Parsha like every other week. Everything else on those pages stays as it is. It can be repeated safely.
+
+`admin/database/data/parshaWeeks.json` already had these names and did not change, so the weeks on **Rallies** stay the same. `siteApi.php` is not copied again. The two steps can be done in either order.
+
+To check it before January 3, open Date › Full Year: Shabbos, January 9 says וָאֵרָא. To see the homepage as it will be, set a computer's date to January 3, 2027 and open the site.
+
+The Parsha calendar ends in September 2028. After that the homepage says "This week" with no Hebrew name until `src/data/static/DATETBL.json` is extended.
+
+## 21. Daily Chitas shows today, and the days before it
+
+Daily Chitas used to show the newest post in Mashpia's news feed. Each day's Chitas goes up the evening before, and Friday and Shabbos go up together on Thursday evening, so from then on the page showed Shabbos. The date under the title was the date it was posted. The page now goes by the day in the title and shows today's, New York time. **Previous day**, **Today**, **Next day** and **Choose a day** open the others.
+
+1. Update the checkout, run `npm ci && npm run build`, and copy the new `dist/` folder as in section 10, step 4. This is the whole fix.
+2. The admin has the page's new words for the language sheets, such as "Previous day". They come with the updated checkout. **No migration is needed,** and no cache command. People who uploaded a language sheet are told that English on the site changed; until those words are filled in, they show in English.
+
+`siteApi.php` is not copied again. Nothing is stored: the page reads `/mobile/news/ajax/getPosts.php`, the same address as before, which already keeps the daily Chitas back to September 9, 2019. A day nobody posted for says so.
+
+**For whoever writes the posts:** keep the weekday in the title, as in "Chitas for Sunday, Yud-Zayin Teves". That is how the page knows which day it is for. If today's is not up yet, the page says that instead of showing another day's.
+
+To check it, open Daily Chitas on a Thursday night or a Friday: it shows that day, not Shabbos, and **Next day** goes on to Shabbos.

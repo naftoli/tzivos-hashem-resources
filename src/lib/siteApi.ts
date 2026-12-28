@@ -69,18 +69,10 @@ export async function fetchLanguage(id: number): Promise<LanguagePack | null> {
  * Search results the signed-in person is allowed to see, or null when the admin
  * can't be reached (the caller then uses the built-in search list).
  */
-/** The signed-in teacher, principal, or Headquarters person's rallies, or null when they can't be read. */
+/** The rally list, with this person's checks when they are signed in, or null when it can't be read. */
 export async function fetchRallies(): Promise<RallyList | null> {
   const data = await readJson('rallies=1');
   return data == null ? null : ralliesFrom(data);
-}
-
-/** English article text stored from the source page, or null when it cannot be read. */
-export async function fetchRallyArticle(key: string): Promise<string | null> {
-  const data = await readJson(`rallyarticle=${encodeURIComponent(key)}`);
-  if (!data || typeof data !== 'object') return null;
-  const html = (data as { html?: unknown }).html;
-  return typeof html === 'string' && html !== '' ? html : null;
 }
 
 /** Save this person's check. The admin keeps it with their email. */
