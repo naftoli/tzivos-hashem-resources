@@ -20,6 +20,7 @@
     'learned' => 'Learned',
     'missed' => 'Missed',
     'this_week' => 'This week',
+    'scheduled' => 'Scheduled',
     'not_scheduled' => 'Not scheduled yet',
 ])
 
@@ -48,10 +49,10 @@
             @if ($tab === 'all')
                 @foreach ($labels as $key => $label)
                     <h3 class="rally-group">{{ $label }}<span>{{ count($groups[$key]) }}</span></h3>
-                    @include('admin.rallies._list', ['rallies' => $groups[$key]])
+                    @include('admin.rallies._list', ['rallies' => $groups[$key], 'weeks' => $key === 'scheduled'])
                 @endforeach
             @else
-                @include('admin.rallies._list', ['rallies' => $groups[$tab]])
+                @include('admin.rallies._list', ['rallies' => $groups[$tab], 'weeks' => $tab === 'scheduled'])
             @endif
         </div>
     </div>

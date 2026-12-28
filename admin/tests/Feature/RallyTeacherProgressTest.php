@@ -132,7 +132,7 @@ class RallyTeacherProgressTest extends TestCase
                 'total_learned' => $total,
                 'this_week' => 1,
                 'missed' => $missed,
-                'not_scheduled' => 124,
+                'not_scheduled' => 123,
             ] as $key => $value) {
                 $this->assertSame((string) $value, $block->item(0)->getAttribute('data-'.$key), "$name $key");
             }
@@ -160,8 +160,8 @@ class RallyTeacherProgressTest extends TestCase
         $this->assertSame([$this->cells($this->current)], $this->rallyRows($this->tab('this_week'), $body));
 
         $notScheduled = $this->rallyRows($this->tab('not_scheduled'), $body);
-        $this->assertCount(124, $notScheduled);
-        $this->assertSame($this->cells($this->ahead), $notScheduled[0]);
+        $this->assertCount(123, $notScheduled);
+        $this->assertNotContains($this->cells($this->ahead), $notScheduled);
 
         $this->assertCount(127, $this->rallyRows($this->tab('all'), $body));
     }
