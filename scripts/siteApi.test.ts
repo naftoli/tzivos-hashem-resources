@@ -75,6 +75,19 @@ assert.deepEqual(ralliesFrom({ rallies: open })?.progress, { scheduled_learned: 
 const done = [open[0], row(2, true, true, true), open[2]];
 assert.deepEqual(ralliesFrom({ rallies: done })?.rallies.map((r) => r.status), ['missed', 'learned', 'not_scheduled']);
 assert.deepEqual(ralliesFrom({ rallies: done })?.progress, { scheduled_learned: 1, scheduled_total: 2, total_learned: 1, total: 3 });
+const week = { start: '2027-01-03', name: "וָאֵרָא / Va'eira", dates: '3 – 9 Jan 2027' };
+const weeks = ralliesFrom({ rallies: [
+  { ...row(1, false, false, false), scheduled_week: week },
+  { ...row(2, false, false, true), scheduled_week: week },
+  { ...row(3, false, true, false), scheduled_week: week },
+  { ...row(4, true, true, false), scheduled_week: week },
+  { ...row(5, false, false, false), scheduled_week: null },
+  { ...row(6, false, false, false), scheduled_week: { start: 'soon', name: 'Bo', dates: '' } },
+] });
+assert.deepEqual(weeks?.rallies.map((r) => r.status), ['upcoming', 'learned', 'missed', 'this_week', 'not_scheduled', 'not_scheduled']);
+assert.deepEqual(weeks?.rallies.map((r) => r.week), [week, week, week, week, null, null]);
+// Upcoming weeks do not count as scheduled weeks to learn.
+assert.deepEqual(weeks?.progress, { scheduled_learned: 0, scheduled_total: 2, total_learned: 1, total: 6 });
 assert.equal(ralliesFrom({ rallies: [{ id: 'nope' }] }), null);
 assert.equal(ralliesFrom(null), null);
 

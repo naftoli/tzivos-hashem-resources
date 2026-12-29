@@ -337,7 +337,7 @@ On **Rallies**, **Schedule Rally of the Week** now asks for a week instead of a 
 The public Resources site is not rebuilt, and `siteApi.php` is not copied again. **No cron job is needed:** the first person to open the site's homepage, a rallies page, or the admin's Rallies screens in the new week makes the switch.
 
 - **This week:** the rally becomes the Rally of the Week right away. **Pick as Rally of the Week** does the same. If this week already has a rally, it asks first, and that rally goes back to **Available rallies**.
-- **Upcoming week:** the rally takes over on Sunday at 12:00 AM New York time. Until then the public site does not show that it is scheduled, and it is never counted as Missed.
+- **Upcoming week:** the rally takes over on Sunday at 12:00 AM New York time. Until then it is never counted as Missed, and a signed-out visitor to the public site is not told that it is scheduled (section 23 is about signed-in people).
 - **Past week:** the rally counts as Learned or Missed in Teacher progress. The Rally of the Week does not change.
 - If a new week has no rally, the last Rally of the Week stays up until another one takes over.
 
@@ -384,3 +384,19 @@ The public Resources site is not rebuilt, and `siteApi.php` is not copied again.
 - When a rally's week starts, it moves to **This week**. A rally the teacher already learned is under **Learned**, also when its week is still ahead.
 
 To check it, give a rally an upcoming week on **Rallies**, then open a teacher and press **Scheduled**.
+
+## 23. Scheduled button on the Resources site
+
+On the Resources site's **Rallies** page, signed-in people have a **Scheduled** button before **Not scheduled yet**. It shows every rally that has a week: this week's first, then upcoming weeks from the nearest, then past weeks from the most recent. Each card shows its Parsha and dates, and an upcoming one is tagged **Upcoming**. The cards show this under the other buttons too.
+
+1. Update the checkout. **No migration is needed,** and no cache command. The admin now sends the week of each rally.
+2. In the top folder, run `npm ci && npm run build`, and copy the new `dist/` folder as in section 10, step 4.
+
+`siteApi.php` did not change and is not copied again. The two steps can be done in either order: until both are done, the site works as before, or **Scheduled** shows only the rallies already used, without their weeks.
+
+- **What people can now see:** any signed-in person, of any role, sees which rallies are planned for upcoming weeks. The filter buttons are only for signed-in people, so a signed-out visitor still gets no weeks.
+- An upcoming rally is no longer under **Not scheduled yet**. It is not under **Missed** and not in "scheduled weeks learned" until its week starts.
+- Under **Scheduled**, **Sort by Date** goes by week. **By Year** and **By Yom Tov** group the same rallies, in week order inside each group.
+- A rally used before rallies had weeks, which says **No week set** in the admin, comes last and shows no week.
+
+To check it, sign in to the site, open Rallies, and press **Scheduled**.

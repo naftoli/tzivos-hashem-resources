@@ -844,6 +844,9 @@ html.pdfv-on{overflow:hidden}
 .rally-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
 .rally-card h3{font-family:"Frank Ruhl Libre","Times New Roman",serif;font-size:26px;font-weight:700;margin:4px 0;text-align:left}
 .rally-card .meta{font-family:"Frank Ruhl Libre","Times New Roman",serif;color:var(--muted);text-align:left}
+.rally-week{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:8px;font-size:15px;color:var(--muted)}
+.rally-week bdi{font-weight:600;color:var(--navy)}
+.rally-week .rally-status{margin-top:0}
 .rally-check{display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer}
 .rally-check input{width:1.15em;height:1.15em;accent-color:var(--green)}
 .rally-sicha{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
@@ -872,6 +875,7 @@ video.rally-frame{display:block;object-fit:contain}
 .rally-status.learned{background:#e5f6ec;color:#1f7a3a}
 .rally-status.this_week{background:#fff3cd;color:#7a5600}
 .rally-status.missed{background:#fde8e8;color:#b42318}
+.rally-status.upcoming{background:#e3edff;color:#1B4FD8}
 .rally-status.not_scheduled{background:#eef1f6;color:#5b6475}
 
 /* Rally of the Week page: the rally in the site's blue hero, its links as large tiles below. */

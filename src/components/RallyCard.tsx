@@ -1,10 +1,11 @@
 import { RallyLinks } from '@/components/RallyMedia';
-import type { RallyItem, RallyStatus } from '@/lib/siteApiParse';
+import { isUpcoming, type RallyItem, type RallyStatus } from '@/lib/siteApiParse';
 
 export const RALLY_STATUS_LABEL: Record<RallyStatus, string> = {
   learned: 'Learned',
   this_week: 'This week',
   missed: 'Missed',
+  upcoming: 'Upcoming',
   not_scheduled: 'Not scheduled yet',
 };
 
@@ -27,7 +28,16 @@ export function RallyCard({ rally, canMark, busy, onToggle }: RallyCardProps) {
             {rally.date}
             {rally.year ? ` · ${rally.year}` : ''}
           </div>
-          {canMark && <span className={`rally-status ${rally.status}`}>{RALLY_STATUS_LABEL[rally.status]}</span>}
+          {rally.week && (
+            <div className="rally-week">
+              {isUpcoming(rally) && <span className="rally-status upcoming">{RALLY_STATUS_LABEL.upcoming}</span>}
+              {rally.week.name && <bdi>{rally.week.name}</bdi>}
+              <span>{rally.week.dates}</span>
+            </div>
+          )}
+          {canMark && rally.status !== 'upcoming' && (
+            <span className={`rally-status ${rally.status}`}>{RALLY_STATUS_LABEL[rally.status]}</span>
+          )}
         </div>
         {canMark && (
           <label className="rally-check">

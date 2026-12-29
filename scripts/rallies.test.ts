@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { canMarkRalliesLearnt, groupRallies, hebrewYearNumber, learnsRallies, rallyLinkParts, rallyYomTov } from '../src/lib/rallies.ts';
+import { canMarkRalliesLearnt, groupRallies, hebrewYearNumber, learnsRallies, rallyLinkParts, rallyYomTov, scheduledRallies } from '../src/lib/rallies.ts';
 import type { RallyItem } from '../src/lib/siteApiParse.ts';
 
 for (const role of [
@@ -60,5 +60,23 @@ assert.deepEqual(grouped('date'), [['', 1, 2, 3, 4, 5]]);
 assert.deepEqual(grouped('year'), [['תשמ"א', 3], ['תשמ"ג', 1, 4], ['תשד"מ', 2], ['Other rallies', 5]]);
 assert.deepEqual(grouped('yom_tov'), [['Sukkos', 2, 4], ['Chanukah', 3], ['Other rallies', 1, 5]]);
 assert.deepEqual(groupRallies([], 'year'), []);
+
+const planned = (id: number, start: string | null, used: boolean, extra: Partial<RallyItem> = {}) =>
+  ({ ...item(id, id % 2 ? 'חנוכה' : 'פורים', id > 3 ? 'תשמ"ג' : 'תשמ"א'), used, current: false, learnt: false, week: start && { start, name: '', dates: '' }, ...extra }) as RallyItem;
+const plan = [
+  planned(1, '2027-01-24', false),
+  planned(2, null, false),
+  planned(3, '2026-12-13', true),
+  planned(4, null, true),
+  planned(5, '2027-01-03', false, { learnt: true }),
+  planned(6, '2026-12-27', true, { current: true }),
+  planned(7, '2026-12-20', true),
+  planned(8, null, false, { learnt: true }),
+];
+assert.deepEqual(scheduledRallies(plan).map((r) => r.id), [6, 5, 1, 7, 3, 4]);
+assert.deepEqual(plan.map((r) => r.id), [1, 2, 3, 4, 5, 6, 7, 8]);
+assert.deepEqual(groupRallies(scheduledRallies(plan), 'date').map((g) => g.rallies.map((r) => r.id)), [[6, 5, 1, 7, 3, 4]]);
+assert.deepEqual(groupRallies(scheduledRallies(plan), 'year').map((g) => g.rallies.map((r) => r.id)), [[1, 3], [6, 5, 7, 4]]);
+assert.deepEqual(groupRallies(scheduledRallies(plan), 'yom_tov').map((g) => [g.heading, ...g.rallies.map((r) => r.id)]), [['Purim', 6, 4], ['Chanukah', 5, 1, 7, 3]]);
 
 console.log('rallies ok');

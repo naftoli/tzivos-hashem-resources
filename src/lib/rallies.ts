@@ -23,6 +23,21 @@ export function rallyLinkParts(label: string): { kind: RallyLinkKind; name: stri
   return { kind, name: match[1], detail: [match[2], match[3]].filter(Boolean).join(' · ') };
 }
 
+/**
+ * Every rally that was given a week, learned or not: this week's, then upcoming weeks from the nearest,
+ * then past weeks from the most recent. One used before rallies had weeks goes last.
+ */
+export function scheduledRallies(rallies: RallyItem[]): RallyItem[] {
+  const place = (rally: RallyItem) => (rally.current ? 0 : !rally.used ? 1 : 2);
+  const start = (rally: RallyItem) => rally.week?.start ?? '';
+  return rallies
+    .filter((rally) => rally.used || rally.week)
+    .sort((a, b) => {
+      const byStart = start(a) < start(b) ? -1 : start(a) > start(b) ? 1 : 0;
+      return place(a) - place(b) || (place(a) === 1 ? byStart : -byStart);
+    });
+}
+
 export type RallySort = 'date' | 'year' | 'yom_tov';
 
 export interface RallyGroup {
@@ -62,7 +77,7 @@ export function hebrewYearNumber(year: string): number {
 
 /**
  * The admin sends rallies in Hebrew calendar order, Tishrei to Elul, then by year.
- * That is the date order, and it is kept inside every group.
+ * That is the date order, and it is kept inside every group. Scheduled rallies come in week order instead.
  */
 export function groupRallies(rallies: RallyItem[], sort: RallySort): RallyGroup[] {
   if (sort === 'date') return [{ heading: '', rallies }];
