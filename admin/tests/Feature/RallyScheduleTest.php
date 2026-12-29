@@ -432,13 +432,49 @@ class RallyScheduleTest extends TestCase
         $this->assertContains('Not scheduled yet (126)', $this->filters($ada));
     }
 
-    public function test_the_public_list_does_not_give_away_upcoming_weeks(): void
+    public function test_a_signed_in_person_gets_the_week_of_each_rally(): void
+    {
+        [$past, $now, $next, $learnedAhead, $free] = $this->rallies;
+        $this->signIn('hq_admin');
+        foreach ([[$past, self::VAYECHI], [$now, self::SHEMOS], [$next, self::VAEIRA], [$learnedAhead, self::BO]] as [$rally, $week]) {
+            $this->schedule($rally, $week);
+        }
+        $this->personList();
+        RallyCheck::create(['rally_learner_id' => RallyLearner::query()->where('email', 'ada@example.org')->value('id'), 'rally_id' => $learnedAhead->id]);
+
+        ['rallies' => $list, 'progress' => $progress] = $this->personList();
+        $this->assertSame(['start' => self::VAYECHI, 'name' => 'וַיְחִי / Vayechi', 'dates' => '20 – 26 Dec 2026'], $list[$past->id]['scheduled_week']);
+        $this->assertSame(['start' => self::SHEMOS, 'name' => 'שְׁמוֹת / Shemos', 'dates' => '27 Dec 2026 – 2 Jan 2027'], $list[$now->id]['scheduled_week']);
+        $this->assertSame(['start' => self::VAEIRA, 'name' => 'וָאֵרָא / Va\'eira', 'dates' => '3 – 9 Jan 2027'], $list[$next->id]['scheduled_week']);
+        $this->assertSame(self::BO, $list[$learnedAhead->id]['scheduled_week']['start']);
+        $this->assertNull($list[$free->id]['scheduled_week']);
+        $this->assertSame(
+            ['missed', 'this_week', 'upcoming', 'learned', 'not_scheduled'],
+            array_map(fn (Rally $rally) => $list[$rally->id]['status'], $this->rallies),
+        );
+        $this->assertSame([true, true, false, false, false], array_map(fn (Rally $rally) => $list[$rally->id]['used'], $this->rallies));
+        $this->assertSame([
+            'scheduled_learned' => 0, 'scheduled_total' => 2, 'total_learned' => 1, 'total' => 127,
+            'learned' => 1, 'this_week' => 1, 'missed' => 1, 'upcoming' => 1, 'not_scheduled' => 123,
+        ], $progress);
+
+        // Its week starts: now it counts
+        $this->at('2027-01-03 00:00');
+        ['rallies' => $list, 'progress' => $progress] = $this->personList();
+        $this->assertSame(['missed', 'this_week'], [$list[$now->id]['status'], $list[$next->id]['status']]);
+        $this->assertSame([3, 2, 0, 123], [$progress['scheduled_total'], $progress['missed'], $progress['upcoming'], $progress['not_scheduled']]);
+    }
+
+    public function test_a_signed_out_visitor_is_not_told_the_weeks(): void
     {
         $this->signIn('hq_admin');
+        $this->schedule($this->rallies[0], self::VAYECHI);
         $before = $this->guestList();
         $this->schedule($this->rallies[1], self::BO);
         $this->schedule($this->rallies[2], self::VAEIRA);
         $this->assertSame($before, $this->guestList());
+        $this->assertSame([null], array_values(array_unique(array_column($before, 'scheduled_week'), SORT_REGULAR)));
+        $this->assertSame(self::BO, $this->rallies[1]->fresh()->week_of);
     }
 
     /** Rallies used or scheduled for a date before this update get their week, whether the migration or a visit comes first. */
@@ -568,6 +604,17 @@ class RallyScheduleTest extends TestCase
         }
 
         return array_column($list['rallies'], null, 'id');
+    }
+
+    /** @return array{rallies: array<int, array<string, mixed>>, progress: array<string, int>} what a signed-in teacher gets on the Resources site */
+    private function personList(): array
+    {
+        $list = $this->withToken('site-token')
+            ->withHeaders(['X-Resources-Email' => 'ada@example.org', 'X-Resources-Role' => 'Teacher', 'X-Resources-Name' => 'Ada Cohen'])
+            ->getJson('/api/content/rallies')->assertOk()->json();
+        $this->flushHeaders();
+
+        return ['rallies' => array_column($list['rallies'], null, 'id'), 'progress' => $list['progress']];
     }
 
     private function page(?string $url = null): DOMXPath

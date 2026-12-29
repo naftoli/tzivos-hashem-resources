@@ -7,7 +7,7 @@ use App\Models\RallyLearner;
 use App\Models\User;
 use Illuminate\Support\Collection;
 
-/** Learned / this week / missed / not scheduled yet, for one teacher and for HQ. */
+/** Learned / this week / missed / upcoming / not scheduled yet, for one teacher and for HQ. */
 class RallyProgress
 {
     public const LEARNED = 'learned';
@@ -16,6 +16,9 @@ class RallyProgress
     public const THIS_WEEK = 'this_week';
 
     public const MISSED = 'missed';
+
+    /** Has a week that has not started. It is not one of the scheduled weeks to learn until then. */
+    public const UPCOMING = 'upcoming';
 
     public const NOT_SCHEDULED = 'not_scheduled';
 
@@ -33,13 +36,17 @@ class RallyProgress
             return self::THIS_WEEK;
         }
 
+        if ($rally->upcoming()) {
+            return self::UPCOMING;
+        }
+
         return self::scheduled($rally) ? self::MISSED : self::NOT_SCHEDULED;
     }
 
     /**
      * @param  Collection<int, Rally>  $rallies
      * @param  array<int, true>  $learnt
-     * @return array{scheduled_learned: int, scheduled_total: int, total_learned: int, total: int, learned: int, this_week: int, missed: int, not_scheduled: int}
+     * @return array{scheduled_learned: int, scheduled_total: int, total_learned: int, total: int, learned: int, this_week: int, missed: int, upcoming: int, not_scheduled: int}
      */
     public static function summary(Collection $rallies, array $learnt): array
     {
@@ -48,6 +55,7 @@ class RallyProgress
         $learned = 0;
         $thisWeek = 0;
         $missed = 0;
+        $upcoming = 0;
         $notScheduled = 0;
         foreach ($rallies as $rally) {
             $isLearnt = isset($learnt[$rally->id]);
@@ -64,6 +72,8 @@ class RallyProgress
                 $thisWeek++;
             } elseif ($status === self::MISSED) {
                 $missed++;
+            } elseif ($status === self::UPCOMING) {
+                $upcoming++;
             } else {
                 $notScheduled++;
             }
@@ -77,6 +87,7 @@ class RallyProgress
             'learned' => $learned,
             'this_week' => $thisWeek,
             'missed' => $missed,
+            'upcoming' => $upcoming,
             'not_scheduled' => $notScheduled,
         ];
     }

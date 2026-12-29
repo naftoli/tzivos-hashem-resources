@@ -20,7 +20,7 @@ use Throwable;
 /** HQ admin and Rally manager: the rally of each week, past, current and upcoming, unused rallies, and each teacher's progress. */
 class RallyController extends Controller
 {
-    /** Has an upcoming week. Only the admin tells these apart: the public site gets them as not scheduled. */
+    /** The Scheduled button on a teacher's page: rallies with an upcoming week. */
     private const SCHEDULED = 'scheduled';
 
     private const LEARNER_TABS = [
@@ -156,11 +156,10 @@ class RallyController extends Controller
         $rows = [];
         foreach ($learners as $learner) {
             $learnt = array_fill_keys($learner->checks()->pluck('rally_id')->all(), true);
-            $groups = $this->groups($rallies, $learnt);
             $rows[] = [
                 'learner' => $learner,
-                'progress' => ['not_scheduled' => count($groups[RallyProgress::NOT_SCHEDULED])] + RallyProgress::summary($rallies, $learnt),
-                'groups' => $groups,
+                'progress' => RallyProgress::summary($rallies, $learnt),
+                'groups' => $this->groups($rallies, $learnt),
             ];
         }
 
@@ -204,7 +203,7 @@ class RallyController extends Controller
         ];
         foreach ($rallies as $rally) {
             $status = RallyProgress::status($rally, isset($learnt[$rally->id]));
-            $groups[$status === RallyProgress::NOT_SCHEDULED && $rally->upcoming() ? self::SCHEDULED : $status][] = $rally;
+            $groups[$status === RallyProgress::UPCOMING ? self::SCHEDULED : $status][] = $rally;
         }
         usort($groups[self::SCHEDULED], fn (Rally $a, Rally $b) => $a->week_of <=> $b->week_of);
 

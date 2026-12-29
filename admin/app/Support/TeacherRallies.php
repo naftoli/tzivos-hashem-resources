@@ -56,6 +56,10 @@ class TeacherRallies
 
             return $empty;
         }
+        if (! $viewer) {
+            // The week filter is for signed-in people. A signed-out visitor is not told what is coming.
+            $rallies->each(fn (Rally $rally) => $rally->week_of = null);
+        }
         foreach ($rallies as $rally) {
             if ($rally->is_current) {
                 $current = $rally->id;
@@ -71,6 +75,11 @@ class TeacherRallies
                 'used' => $rally->scheduled(),
                 'learnt' => $isLearnt,
                 'status' => RallyProgress::status($rally, $isLearnt),
+                'scheduled_week' => $rally->week_of === null ? null : [
+                    'start' => $rally->week_of,
+                    'name' => ParshaWeeks::name($rally->week_of),
+                    'dates' => ParshaWeeks::dates($rally->week_of),
+                ],
                 'pages' => $rally->pages,
                 'links' => $links,
                 // The public viewer still reads a one-sicha list for this rally.

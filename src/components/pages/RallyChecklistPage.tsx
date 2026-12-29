@@ -2,16 +2,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { Crumb } from '@/components/Crumb';
 import { RALLY_STATUS_LABEL, RallyCard } from '@/components/RallyCard';
 import type { RallyStatus } from '@/lib/siteApiParse';
-import { groupRallies, type RallySort } from '@/lib/rallies';
+import { groupRallies, scheduledRallies, type RallySort } from '@/lib/rallies';
 import { useRallies } from '@/lib/useRallies';
 
-type Filter = 'all' | RallyStatus;
+type Filter = 'all' | 'scheduled' | Exclude<RallyStatus, 'upcoming'>;
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'this_week', label: RALLY_STATUS_LABEL.this_week },
   { id: 'learned', label: RALLY_STATUS_LABEL.learned },
   { id: 'missed', label: RALLY_STATUS_LABEL.missed },
+  { id: 'scheduled', label: 'Scheduled' },
   { id: 'not_scheduled', label: RALLY_STATUS_LABEL.not_scheduled },
 ];
 
@@ -33,6 +34,7 @@ export function RallyChecklistPage() {
   const shown = useMemo(() => {
     if (!rallies) return [];
     if (filter === 'all') return rallies;
+    if (filter === 'scheduled') return scheduledRallies(rallies);
     // By rally, not status: this week's rally stays here after it is learned.
     if (filter === 'this_week') return rallies.filter((rally) => rally.current);
     return rallies.filter((rally) => rally.status === filter);

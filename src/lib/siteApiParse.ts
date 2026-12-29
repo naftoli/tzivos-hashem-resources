@@ -56,7 +56,16 @@ export interface RallyLink {
   article: string | null;
 }
 
-export type RallyStatus = 'learned' | 'this_week' | 'missed' | 'not_scheduled';
+export type RallyStatus = 'learned' | 'this_week' | 'missed' | 'upcoming' | 'not_scheduled';
+
+/** The Sunday to Shabbos week HQ gave a rally. Sent to signed-in people only. */
+export interface RallyWeek {
+  /** Its Sunday, Y-m-d. */
+  start: string;
+  /** The Parsha or Yom Tov, Hebrew and English. Empty past the end of the site's calendar. */
+  name: string;
+  dates: string;
+}
 
 export interface RallyItem {
   id: number;
@@ -67,6 +76,8 @@ export interface RallyItem {
   used: boolean;
   learnt: boolean;
   status: RallyStatus;
+  /** Null when the rally has no week, and when the admin does not send weeks yet. */
+  week: RallyWeek | null;
   pages: number | null;
   links: RallyLink[];
 }
@@ -114,10 +125,23 @@ function linksFrom(value: unknown): RallyLink[] | null {
   return links;
 }
 
+function weekFrom(value: unknown): RallyWeek | null {
+  if (!value || typeof value !== 'object') return null;
+  const { start, name, dates } = value as Record<string, unknown>;
+  if (typeof start !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(start) || typeof dates !== 'string') return null;
+  return { start, name: typeof name === 'string' ? name : '', dates };
+}
+
+/** Its week has not started. */
+export function isUpcoming(rally: Pick<RallyItem, 'used' | 'week'>): boolean {
+  return rally.week !== null && !rally.used;
+}
+
 /** The Rally of the Week is still open, so it is "this week" and not "missed" until another rally replaces it. */
-export function rallyStatus(rally: Pick<RallyItem, 'learnt' | 'current' | 'used'>): RallyStatus {
+export function rallyStatus(rally: Pick<RallyItem, 'learnt' | 'current' | 'used' | 'week'>): RallyStatus {
   if (rally.learnt) return 'learned';
   if (rally.current) return 'this_week';
+  if (isUpcoming(rally)) return 'upcoming';
   return rally.used ? 'missed' : 'not_scheduled';
 }
 
@@ -138,6 +162,7 @@ function rallyFrom(value: unknown): RallyItem | null {
   const learnt = row.learnt === true;
   const current = row.current === true;
   const used = row.used === true || current;
+  const week = weekFrom(row.scheduled_week);
   return {
     id: row.id,
     title,
@@ -146,7 +171,8 @@ function rallyFrom(value: unknown): RallyItem | null {
     current,
     used,
     learnt,
-    status: rallyStatus({ learnt, current, used }),
+    status: rallyStatus({ learnt, current, used, week }),
+    week,
     pages,
     links,
   };
