@@ -31,7 +31,7 @@ export function RallyCard({ rally, canMark, busy, onToggle }: RallyCardProps) {
           {rally.week && (
             <div className="rally-week">
               {isUpcoming(rally) && <span className="rally-status upcoming">{RALLY_STATUS_LABEL.upcoming}</span>}
-              {rally.week.name && <bdi>{rally.week.name}</bdi>}
+              {rally.week.name && <bdi dir="ltr">{rally.week.name}</bdi>}
               <span>{rally.week.dates}</span>
             </div>
           )}
