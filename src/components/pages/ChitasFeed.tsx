@@ -12,6 +12,7 @@ import {
   type ChitasEntry,
   type ChitasPost,
 } from '@/lib/chitas';
+import { allowFrameFullscreen } from '@/lib/embeds';
 
 const ENDPOINT = '/mobile/news/ajax/getPosts.php';
 
@@ -32,6 +33,7 @@ function ChitasCard({ entry }: { entry: ChitasEntry }) {
   const [open, setOpen] = useState(false);
   const [overflows, setOverflows] = useState(false);
   const [bodyEl, setBodyEl] = useState<HTMLDivElement | null>(null);
+  const html = useMemo(() => allowFrameFullscreen(entry.content.replace(/http:\/\//g, 'https://')), [entry.content]);
 
   useEffect(() => {
     if (!bodyEl) return;
@@ -49,7 +51,7 @@ function ChitasCard({ entry }: { entry: ChitasEntry }) {
       <div
         ref={setBodyEl}
         className={`chbody${open ? ' open' : ''}`}
-        dangerouslySetInnerHTML={{ __html: entry.content.replace(/http:\/\//g, 'https://') }}
+        dangerouslySetInnerHTML={{ __html: html }}
       />
       {overflows && (
         <button type="button" className="chmore" onClick={() => setOpen((v) => !v)}>

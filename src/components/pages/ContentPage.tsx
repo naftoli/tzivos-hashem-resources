@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { altCrumbBranch, hasPage, isStaffPage, pageBranch, STAFF_CAMPAIGN_PAGE, STAFF_SICHA_PAGE } from '@/data/pageMeta';
 import { applyTranslations } from '@/lib/languages';
+import { allowFrameFullscreen } from '@/lib/embeds';
 import { usePageHtml } from '@/lib/usePageHtml';
 import { useLanguage } from '@/components/LanguageProvider';
 import { applyWeekState } from '@/lib/applyWeekState';
@@ -73,7 +74,7 @@ export function ContentPage({ pageId }: ContentPageProps) {
     // innerHTML host wipes the live-region node on the next render, so the
     // AJAX result painted into a detached portal while the page kept showing
     // the static "Loading…" placeholders.
-    container.innerHTML = html;
+    container.innerHTML = allowFrameFullscreen(html);
     applyTranslations(container, strings);
     if (pageId === 'cBiurTefillah') ensureBiurCovers(container);
     hydrateImages(container);

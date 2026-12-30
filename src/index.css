@@ -907,6 +907,7 @@ video.rally-frame{display:block;object-fit:contain}
 .rally-tile-icon svg{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .rally-media > div{scroll-margin:70px 0 20px}
 .rally-media .rally-frame{height:auto;aspect-ratio:16/9;max-height:75vh;margin-top:22px;border-radius:14px}
+.rally-frame:fullscreen{border-radius:0}
 @media(max-width:900px){.rally-tiles > *{flex-basis:45%}}
 @media(max-width:600px){
   .rally-sort{width:100%}
