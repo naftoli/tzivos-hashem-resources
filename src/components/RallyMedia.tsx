@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '@/components/LanguageProvider';
+import { PLAYER_FRAME } from '@/lib/embeds';
 import { phpUrl } from '@/lib/phpUrl';
 import { openPdfViewer, pdfDownloadName } from '@/lib/pdfViewer';
 import { rallyLinkParts, type RallyLinkKind } from '@/lib/rallies';
@@ -112,7 +113,7 @@ function isStream(url: string): boolean {
   return /\.m3u8(?:$|\?)/i.test(url);
 }
 
-function RallyPlayer({ url, label }: { url: string; label: string }) {
+export function RallyPlayer({ url, label }: { url: string; label: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -151,7 +152,7 @@ function RallyPlayer({ url, label }: { url: string; label: string }) {
   }, [url]);
 
   if (!isStream(url)) {
-    return <iframe className="rally-frame" src={url} title={label} allow="autoplay; encrypted-media" />;
+    return <iframe className="rally-frame" src={url} title={label} {...PLAYER_FRAME} />;
   }
   return (
     <video

@@ -400,3 +400,17 @@ On the Resources site's **Rallies** page, signed-in people have a **Scheduled** 
 - A rally used before rallies had weeks, which says **No week set** in the admin, comes last and shows no week.
 
 To check it, sign in to the site, open Rallies, and press **Scheduled**.
+
+## 24. Full screen button on rally videos
+
+The full screen button of the JEM player did nothing on the Resources site. A browser lets a player from another site go full screen only if our page allows it, and our page did not. Now it does, for the **Video** and **Audio** players on **Rallies** and **Rally of the Week**, and for a player from another site that is put into a page's code or a Daily Chitas post.
+
+1. Update the checkout. **No migration is needed,** and no cache command.
+2. In the top folder, run `npm ci && npm run build`, and copy the new `dist/` folder as in section 10, step 4. This is the whole fix.
+
+`siteApi.php` and the `.htaccess` files did not change. None of them blocks full screen. If a `Permissions-Policy` header is ever added on the server or in Cloudflare, it must not contain `fullscreen=()` or `fullscreen=(self)`, or the button stops working again.
+
+- JEM's player is also built to go full screen by itself when a phone is turned sideways, and to leave full screen when it is turned back. The browser used to refuse that too, so this may start to happen.
+- The previews in the admin do not run players from other sites, on purpose, so a player there stays blank. Check it on the site.
+
+To check it, open **Rally of the Week** on a phone, press **Video**, tap the picture, and tap the full screen button at the bottom right of the player. If the button is below the edge of the player, swipe up inside the player first. Reload the page once if it was already open before the update.
