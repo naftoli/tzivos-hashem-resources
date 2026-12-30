@@ -907,6 +907,12 @@ video.rally-frame{display:block;object-fit:contain}
 .rally-tile-icon svg{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .rally-media > div{scroll-margin:70px 0 20px}
 .rally-media .rally-frame{height:auto;aspect-ratio:16/9;max-height:75vh;margin-top:22px;border-radius:14px}
+/* The whole JEM page down to its control bar: a 16:9 video and --jem-room. On a computer it is
+   narrowed to fit the window under the menu bar. On a phone held sideways it stays wide, and the page scrolls. */
+.jem-player{max-width:max(820px,calc((100vh - 70px - var(--jem-room)) * 16 / 9));margin:10px auto 0}
+.rally-media .jem-player{margin-top:22px}
+.jem-player > div{position:relative;padding-bottom:calc(56.25% + var(--jem-room))}
+.jem-player .rally-frame{position:absolute;inset:0;height:100%;max-height:none;aspect-ratio:auto;margin:0}
 .rally-frame:fullscreen{border-radius:0}
 @media(max-width:900px){.rally-tiles > *{flex-basis:45%}}
 @media(max-width:600px){

@@ -21,3 +21,17 @@ export function allowFrameFullscreen(html: string): string {
   });
   return box.innerHTML;
 }
+
+export function isJemPlayer(url: string): boolean {
+  return /^https:\/\/videos\.jem\.tv\//i.test(url);
+}
+
+/**
+ * JEM's page has its own header above a 16:9 video, so a 16:9 frame cuts off the
+ * control bar with the full screen button. This is the room, in pixels, the frame
+ * needs besides the video. JEM goes by the browser's name: a computer, and an iPad
+ * that calls itself a Mac, also get a "Sign in" bar above the video.
+ */
+export function jemFrameRoom(userAgent: string): number {
+  return /Android|iPhone|iPad|iPod/i.test(userAgent) ? 120 : 236;
+}

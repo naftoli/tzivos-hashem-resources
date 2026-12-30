@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useLanguage } from '@/components/LanguageProvider';
-import { PLAYER_FRAME } from '@/lib/embeds';
+import { isJemPlayer, jemFrameRoom, PLAYER_FRAME } from '@/lib/embeds';
 import { phpUrl } from '@/lib/phpUrl';
 import { openPdfViewer, pdfDownloadName } from '@/lib/pdfViewer';
 import { rallyLinkParts, type RallyLinkKind } from '@/lib/rallies';
@@ -152,7 +152,13 @@ export function RallyPlayer({ url, label }: { url: string; label: string }) {
   }, [url]);
 
   if (!isStream(url)) {
-    return <iframe className="rally-frame" src={url} title={label} {...PLAYER_FRAME} />;
+    const frame = <iframe className="rally-frame" src={url} title={label} {...PLAYER_FRAME} />;
+    if (!isJemPlayer(url)) return frame;
+    return (
+      <div className="jem-player" style={{ '--jem-room': `${jemFrameRoom(navigator.userAgent)}px` } as CSSProperties}>
+        <div>{frame}</div>
+      </div>
+    );
   }
   return (
     <video

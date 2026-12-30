@@ -413,4 +413,18 @@ The full screen button of the JEM player did nothing on the Resources site. A br
 - JEM's player is also built to go full screen by itself when a phone is turned sideways, and to leave full screen when it is turned back. The browser used to refuse that too, so this may start to happen.
 - The previews in the admin do not run players from other sites, on purpose, so a player there stays blank. Check it on the site.
 
-To check it, open **Rally of the Week** on a phone, press **Video**, tap the picture, and tap the full screen button at the bottom right of the player. If the button is below the edge of the player, swipe up inside the player first. Reload the page once if it was already open before the update.
+To check it, open **Rally of the Week** on a phone, press **Video**, tap the picture, and tap the full screen button at the bottom right of the player. If the button is below the edge of the player, swipe up inside the player first (section 25 fixes that). Reload the page once if it was already open before the update.
+
+## 25. Taller JEM player
+
+JEM's page has its own header above the video, so on **Rally of the Week**, and on **Rallies** with a phone held sideways or on a computer, the control bar with the full screen button was below the edge of the player. The player is now tall enough to show the whole video and its controls.
+
+1. Update the checkout. **No migration is needed,** and no cache command.
+2. In the top folder, run `npm ci && npm run build`, and copy the new `dist/` folder as in section 10, step 4. If section 24 was not done yet, this does both.
+
+- On a phone held sideways the player is taller than the screen, so scroll the page a little to reach the controls.
+- On a computer the player is narrower than before, so that all of it fits in the window.
+- The **Audio** player keeps its size.
+- The height goes by how JEM's page looks today. If JEM changes its header, change the two numbers in `jemFrameRoom` in `src/lib/embeds.ts`.
+
+To check it, open **Rally of the Week** on a phone, press **Video**, and tap the picture: the full screen button shows without swiping inside the player.
